@@ -1,5 +1,4 @@
 import type { Server, Socket } from "socket.io";
-import type { FastifyInstance } from "fastify";
 import { safeOn } from "./safeOn.js";
 import { db } from "../db/index.js";
 import { quizzes, questions, media } from "../db/schema.js";
@@ -19,7 +18,7 @@ import {
 import { getRoomOwner } from "../services/redisState.js";
 import { flushQuizResults } from "../services/syncService.js";
 
-export function registerQuizEvents(io: Server, socket: Socket, app: FastifyInstance) {
+export function registerQuizEvents(io: Server, socket: Socket) {
   safeOn<{ roomCode: string; quizId: string }>(socket, "start_quiz", async ({ roomCode, quizId }) => {
     const admin = socket.data.admin;
     if (!admin || !admin.admin_id) {

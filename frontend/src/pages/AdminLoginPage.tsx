@@ -22,10 +22,9 @@ export function AdminLoginPage() {
       const response = await api.post('/auth/login', { username, password })
       login(response.data.token, response.data.is_super_admin)
       navigate('/admin', { replace: true })
-    } catch (err: any) {
-      setError(
-        err.response?.data?.message || t('admin.login.loginFailed'),
-      )
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: { message?: string } } }
+      setError(axiosErr.response?.data?.message || t('admin.login.loginFailed'))
     } finally {
       setLoading(false)
     }

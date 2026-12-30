@@ -6,4 +6,6 @@ dist/
 drizzle/meta/
 uploads/*
 !uploads/.gitkeep
-data/
+data/test-results/
+playwright-report/
+e2e/.dist/

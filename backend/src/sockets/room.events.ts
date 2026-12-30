@@ -1,5 +1,4 @@
 import type { Server, Socket } from "socket.io";
-import type { FastifyInstance } from "fastify";
 import { safeOn } from "./safeOn.js";
 import { nanoid } from "nanoid";
 import {
@@ -15,7 +14,7 @@ import {
   getPolls,
 } from "../services/redisState.js";
 
-export function registerRoomEvents(io: Server, socket: Socket, app: FastifyInstance) {
+export function registerRoomEvents(io: Server, socket: Socket) {
   safeOn<{ code: string }>(socket, "join_room", async ({ code }) => {
     if (!code || typeof code !== "string") {
       return socket.emit("error", { message: "Invalid room code" });
@@ -26,7 +25,7 @@ export function registerRoomEvents(io: Server, socket: Socket, app: FastifyInsta
       return socket.emit("error", { message: "Room not found or expired" });
     }
 
-    socket.join(code);
+    await socket.join(code);
     const adminId: unknown = socket.data.admin?.admin_id;
     const isHost = !!adminId && (await getRoomOwner(code)) === adminId;
     socket.emit("joined", { roomCode: code, isHost });

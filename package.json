@@ -2,6 +2,7 @@
   "name": "lectureflow-monorepo",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "pnpm --filter @lectureflow/backend dev",
     "start": "pnpm --filter @lectureflow/backend start",
@@ -10,7 +11,22 @@
     "dev:frontend": "pnpm --filter @lectureflow/frontend dev",
     "db:generate": "pnpm --filter @lectureflow/backend db:generate",
     "db:push": "pnpm --filter @lectureflow/backend db:push",
-    "db:migrate": "pnpm --filter @lectureflow/backend db:migrate"
+    "db:migrate": "pnpm --filter @lectureflow/backend db:migrate",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test:services": "node scripts/test-services.mjs",
+    "test": "pnpm test:services && pnpm --filter @lectureflow/backend test",
+    "test:e2e": "pnpm test:services && pnpm --filter @lectureflow/e2e test",
+    "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
-  "packageManager": "pnpm@12.14.0"
+  "packageManager": "pnpm@12.14.0",
+  "devDependencies": {
+    "@eslint/js": "^9.39.4",
+    "eslint": "^9.39.4",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.26",
+    "globals": "^15.15.0",
+    "typescript": "~5.8.3",
+    "typescript-eslint": "^8.63.0"
+  }
 }

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { verifyJwt } from "../middlewares/auth.js";
-import { generateRoomCode, createLiveRoom, roomExists } from "../services/redisState.js";
+import { generateRoomCode, createLiveRoom } from "../services/redisState.js";
 import { isQuizActive } from "../services/redisQuizState.js";
 import { redis } from "../plugins/redis.js";
 

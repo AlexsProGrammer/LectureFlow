@@ -1,4 +1,5 @@
-import { Server } from "socket.io";
+import type { Server as HttpServer } from "http";
+import { Server, type Socket } from "socket.io";
 import { createAdapter } from "@socket.io/redis-adapter";
 import type Redis from "ioredis";
 import { nanoid } from "nanoid";
@@ -6,7 +7,7 @@ import type { FastifyInstance } from "fastify";
 import { registerRoomEvents } from "./room.events.js";
 import { registerQuizEvents } from "./quiz.events.js";
 
-export function initWebSockets(server: any, redisClient: Redis, app: FastifyInstance): Server {
+export function initWebSockets(server: HttpServer, redisClient: Redis, app: FastifyInstance) {
   const pubClient = redisClient.duplicate();
   const subClient = redisClient.duplicate();
 
@@ -22,7 +23,7 @@ export function initWebSockets(server: any, redisClient: Redis, app: FastifyInst
 
   io.adapter(createAdapter(pubClient, subClient));
 
-  io.use(async (socket, next) => {
+  const authenticate = async (socket: Socket) => {
     const existingSessionId = socket.handshake.auth.sessionId;
     if (existingSessionId) {
       socket.data.sessionId = existingSessionId;
@@ -41,8 +42,10 @@ export function initWebSockets(server: any, redisClient: Redis, app: FastifyInst
     } else {
       socket.data.admin = null;
     }
+  };
 
-    next();
+  io.use((socket, next) => {
+    authenticate(socket).then(() => next(), next);
   });
 
   io.on("connection", (socket) => {
@@ -50,9 +53,16 @@ export function initWebSockets(server: any, redisClient: Redis, app: FastifyInst
     // throw and stop the process.
     socket.on("error", (err) => console.error("socket error", err));
     socket.emit("session", { sessionId: socket.data.sessionId });
-    registerRoomEvents(io, socket, app);
-    registerQuizEvents(io, socket, app);
+    registerRoomEvents(io, socket);
+    registerQuizEvents(io, socket);
   });
 
-  return io;
+  const close = () => {
+    io.local.disconnectSockets(true);
+    io.engine.close();
+    pubClient.disconnect();
+    subClient.disconnect();
+  };
+
+  return { io, close };
 }
