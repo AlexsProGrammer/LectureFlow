@@ -1,6 +1,11 @@
 /** Every limit both sides have to agree on. */
 export const LIMITS = {
   chatMessage: 1000,
+  /** The character counter appears from this length on. */
+  chatCounterFrom: 800,
+  chatQuestions: 500,
+  chatRepliesPerQuestion: 50,
+  pollsPerRoom: 20,
   pollQuestion: 300,
   pollOption: 150,
   pollOptionsMax: 10,

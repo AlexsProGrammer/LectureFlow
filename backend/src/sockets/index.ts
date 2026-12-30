@@ -16,6 +16,7 @@ import { config } from "../config.js";
 import { SESSION_COOKIE } from "../services/sessionCookie.js";
 import { setSocketServer } from "../services/sessions.js";
 import { setRoomServer } from "../services/rooms.js";
+import { clearThrottles } from "../services/throttle.js";
 
 /**
  * Browsers send `Origin` with every WebSocket and cross-origin request, but not
@@ -75,6 +76,7 @@ export function initWebSockets(server: HttpServer, redisClient: Redis, app: Fast
   const close = () => {
     setSocketServer(null);
     setRoomServer(null);
+    clearThrottles();
     io.local.disconnectSockets(true);
     io.engine.close();
     pubClient.disconnect();

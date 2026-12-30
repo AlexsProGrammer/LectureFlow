@@ -12,14 +12,26 @@ export const RoomJoinSchema = z.object({
 })
 export const RoomLeaveSchema = nothing
 
-export const ChatSendSchema = z.object({ content: text(LIMITS.chatMessage) })
-export const ChatMessageIdSchema = z.object({ messageId: id })
+export const ChatSendSchema = z.object({ text: text(LIMITS.chatMessage), parentId: id.optional() })
+export const ChatMessageIdSchema = z.object({ id })
+export const ChatSetAnsweredSchema = z.object({ id, answered: z.boolean() })
+export const ChatBlockSchema = z.object({ messageId: id })
+export const ChatUnblockAllSchema = nothing
+export const ChatSetOptionsSchema = z
+  .strictObject({ paused: z.boolean().optional(), replies: z.enum(['everyone', 'host']).optional() })
+  .refine((options) => options.paused !== undefined || options.replies !== undefined)
 
 export const PollCreateSchema = z.object({
   question: text(LIMITS.pollQuestion),
-  options: z.array(text(LIMITS.pollOption)).min(2).max(LIMITS.pollOptionsMax),
+  options: z
+    .array(text(LIMITS.pollOption))
+    .min(2)
+    .max(LIMITS.pollOptionsMax)
+    .refine((options) => new Set(options.map((o) => o.toLowerCase())).size === options.length),
+  showResults: z.enum(['live', 'afterVote', 'afterClose']).default('afterVote'),
 })
-export const PollVoteSchema = z.object({ pollId: id, optionId: z.string().min(1).max(80) })
+export const PollVoteSchema = z.object({ pollId: id, optionId: id })
+export const PollIdSchema = z.object({ pollId: id })
 
 export const QuizStartSchema = z.object({ quizId: id })
 export const QuizAnswerSchema = z.object({ questionId: id, answer: text(LIMITS.openAnswer) })

@@ -23,6 +23,8 @@ Logins end after 14 days, or after 3 days without use. You can change your passw
 
 A room lasts 24 hours. On the dashboard you can name it, add time (up to 7 days ahead) or close it, which deletes its chat, polls and running quiz. End a quiz before closing to keep its results.
 
+In the room, students ask questions in the chat, reply to each other and vote in polls. The host marks questions as answered, deletes messages, blocks authors or pauses the chat, and decides when poll results are visible.
+
 Students need no account. Their browser keeps a random identity per room, which nobody else gets to see.
 
 ## Settings

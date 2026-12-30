@@ -15,7 +15,7 @@ export function Toaster() {
           key={toast.id}
           className="pointer-events-auto flex max-w-md items-center gap-3 rounded-lg bg-gray-900 px-4 py-3 text-sm text-white shadow-lg"
         >
-          <span>{t([`errors.${toast.code}`, 'errors.UNKNOWN'])}</span>
+          <span>{t([toast.key, 'errors.UNKNOWN'])}</span>
           <button onClick={() => dismiss(toast.id)} aria-label={t('common.close')} className="text-gray-300 hover:text-white">
             <X size={16} />
           </button>

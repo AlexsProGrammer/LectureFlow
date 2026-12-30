@@ -2,7 +2,7 @@ import { io } from 'socket.io-client'
 import type { JoinResult } from '@lectureflow/shared/events'
 import type { RoomInfo } from '../../features/room/types'
 import { useToastStore } from '../useToastStore'
-import { listenToChat } from './chat'
+import { defaultChatOptions, listenToChat } from './chat'
 import { listenToPolls } from './polls'
 import { listenToQuiz, quizFromSnapshot } from './quiz'
 import { connection, EventError, send, type RoomSocket } from './socket'
@@ -32,7 +32,7 @@ function storage<T>(action: () => T): T | undefined {
   }
 }
 
-const empty = { room: null, isHost: false, participants: null, messages: [], polls: [], quiz: null }
+const empty = { room: null, isHost: false, participants: null, messages: [], chatOptions: defaultChatOptions, polls: [], quiz: null }
 
 function close() {
   connection.socket?.disconnect()
@@ -108,6 +108,7 @@ export const createConnectionSlice: Slice<ConnectionSlice> = (set, get) => ({
         participants,
         isHost: role === 'host',
         messages: snapshot.chat,
+        chatOptions: snapshot.chatOptions,
         polls: snapshot.polls,
         quiz: quizFromSnapshot(snapshot.quiz),
       })

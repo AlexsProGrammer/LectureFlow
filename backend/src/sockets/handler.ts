@@ -35,6 +35,13 @@ type Handler<E extends ClientEvent, S extends z.ZodType, C> = (
   data: z.output<S>,
 ) => Promise<ClientEvents[E][1]>;
 
+/** For events that hosts and participants share. Asked anew, like for host events. */
+export async function stillHost(socket: AppSocket, room: Room): Promise<boolean> {
+  if (socket.data.role !== "host") return false;
+  const user = await socketUser(socket);
+  return !!user && can(user, "room.host", room);
+}
+
 async function joinedRoom(socket: AppSocket, needsHost: boolean) {
   const { room: joined, role, participantId } = socket.data;
   if (!joined || !role || !participantId) throw new AppError("NOT_JOINED", 409);

@@ -54,10 +54,15 @@ return 1`;
 // A write that arrives after the room is gone is undone here.
 const REGISTER = `
 local expires = redis.call('hget', KEYS[1], 'expiresAt')
-if not expires then redis.call('del', KEYS[3]) return 0 end
+if not expires then
+  for i = 3, #KEYS do redis.call('del', KEYS[i]) end
+  return 0
+end
 local at = tonumber(expires) + tonumber(ARGV[1])
-redis.call('sadd', KEYS[2], KEYS[3])
-redis.call('pexpireat', KEYS[3], at)
+for i = 3, #KEYS do
+  redis.call('sadd', KEYS[2], KEYS[i])
+  redis.call('pexpireat', KEYS[i], at)
+end
 redis.call('pexpireat', KEYS[2], at)
 return 1`;
 
@@ -141,8 +146,8 @@ export async function createRoom({
 }
 
 /** Call after every write to a key of this room. */
-export async function registerKey(code: string, key: string): Promise<void> {
-  await redis.eval(REGISTER, 3, roomKey(code), keySet(code), key, GRACE_MS);
+export async function registerKey(code: string, ...keys: string[]): Promise<void> {
+  await redis.eval(REGISTER, 2 + keys.length, roomKey(code), keySet(code), ...keys, GRACE_MS);
 }
 
 export async function closeRoom(code: string, reason: "closed" | "expired" = "closed"): Promise<void> {

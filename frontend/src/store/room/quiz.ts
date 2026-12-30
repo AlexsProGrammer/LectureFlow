@@ -1,6 +1,5 @@
 import type { QuizQuestion as PublicQuestion, QuizSnapshot } from '@lectureflow/shared/events'
 import type { QuizState } from '../../features/room/types'
-import { votes } from './polls'
 import { emit, type RoomSocket } from './socket'
 import type { SetRoom, Slice } from './store'
 
@@ -12,6 +11,8 @@ export interface QuizSlice {
   revealSolution: () => Promise<boolean>
   endQuiz: () => Promise<boolean>
 }
+
+const votes = (results: Record<string, number>) => Object.values(results).reduce((sum, v) => sum + v, 0)
 
 export const createQuizSlice: Slice<QuizSlice> = (set, get) => ({
   quiz: null,

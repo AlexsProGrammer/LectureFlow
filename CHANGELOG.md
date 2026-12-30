@@ -3,6 +3,41 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-30
+
+Chat and polls. Saved quiz results are still unfinished.
+
+### Upgrading from 0.5.0
+
+- Accounts and quizzes are kept. Open live rooms have to be created again; their chat and polls are not carried over.
+- Reload every open page: the chat and poll events have changed.
+
+### Added
+
+- Replies to questions, one level deep, with a "Host" badge and the time of each message.
+- The host can mark questions as answered or open them again, delete messages, block an author and unblock everyone, pause the chat, and limit replies to the host.
+- A filter for unanswered questions, a "New messages" button, and a character counter for long messages.
+- Polls can be closed, reopened and deleted, and the host chooses when results are visible: immediately, after voting (default) or after closing.
+
+### Changed
+
+- One vote per participant and poll, decided by the server.
+- Poll results arrive bundled, at most every quarter of a second.
+- The newest open poll is shown in full, the others are folded, and polls take at most 40 % of the screen.
+- The chat keeps the newest 500 questions with 50 replies each; a room holds at most 20 polls.
+- The chat only scrolls down if you are already at the end.
+
+### Fixed
+
+- Messages could get lost or come back when marking, deleting and writing happened at the same time.
+- Someone who joins late sees the existing poll results.
+- A few texts were English in the German interface.
+
+### Security
+
+- Poll results are only sent to those who may see them.
+- A participant can vote once per poll, also by script or double click.
+
 ## [0.5.0] - 2026-12-30
 
 The real-time core. Fair polls, chat moderation and saved quiz results are still unfinished.

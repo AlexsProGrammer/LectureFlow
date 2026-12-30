@@ -33,9 +33,21 @@ async function busyRoom(lifetimeMs?: number) {
   await joinRoom(hostSocket, code);
   const student = await t.connect();
   await joinRoom(student, code);
-  await send(student, "chat:send", { content: "hi" });
+  await send(student, "chat:send", { text: "hi" });
   const poll = await send(hostSocket, "poll:create", { question: "?", options: ["a", "b"] });
-  await send(student, "poll:vote", { pollId: poll.id, optionId: `${poll.id}-0` });
+  const [created] = (await joinRoom(hostSocket, code)).snapshot.polls;
+  await send(student, "poll:vote", { pollId: poll.id, optionId: created.options[0].id });
+  // One key of every other kind of the chat and the polls.
+  const { id: messageId } = await send(student, "chat:send", { text: "question" });
+  await send(student, "chat:send", { text: "reply", parentId: messageId });
+  await send(student, "chat:send", { text: "bye", parentId: messageId });
+  await send(student, "chat:delete", { id: messageId });
+  await send(hostSocket, "chat:setAnswered", { id: messageId, answered: true });
+  await send(hostSocket, "chat:block", { messageId });
+  await send(hostSocket, "chat:unblockAll", {});
+  await send(hostSocket, "chat:block", { messageId });
+  await send(hostSocket, "chat:setOptions", { replies: "host" });
+  await send(hostSocket, "poll:close", { pollId: poll.id });
 
   const headers = owner.headers;
   const quiz = await t.app.inject({ method: "POST", url: "/api/quizzes", headers, payload: { title: "Q" } });

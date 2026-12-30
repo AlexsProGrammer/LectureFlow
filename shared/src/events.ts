@@ -18,19 +18,39 @@ export interface RoomInfo {
 
 export interface ChatMessage {
   id: string
-  content: string
-  isAnswered: boolean
-  timestamp: number
+  /** Empty if the author removed it while others had already replied. */
+  text: string
+  removed: boolean
+  /** The question this is a reply to, `null` for a question. */
+  parentId: string | null
+  createdAt: number
+  /** Written by the host of the room. */
+  isHost: boolean
   /** Written by the receiver. Authors are never named. */
-  own: boolean
+  isMine: boolean
+  answered: boolean
 }
+
+export interface ChatOptions {
+  paused: boolean
+  /** Who may reply to questions. */
+  replies: 'everyone' | 'host'
+}
+
+export type ShowResults = 'live' | 'afterVote' | 'afterClose'
 
 export interface Poll {
   id: string
   question: string
-  options: string[]
-  /** Votes per option ID, `<pollId>-<index>`. */
-  results: Record<string, number>
+  options: { id: string; text: string }[]
+  showResults: ShowResults
+  createdAt: number
+  closed: boolean
+  /** Whether the receiver has voted. */
+  hasVoted: boolean
+  /** Votes per option ID, `null` while the receiver may not see them. */
+  counts: Record<string, number> | null
+  total: number | null
 }
 
 export interface QuizQuestion {
@@ -60,6 +80,7 @@ export interface QuizSnapshot {
 export interface Snapshot {
   room: RoomInfo & { participants?: number }
   chat: ChatMessage[]
+  chatOptions: ChatOptions
   polls: Poll[]
   quiz: QuizSnapshot | null
 }
@@ -92,9 +113,15 @@ export interface ClientEvents {
   'room:leave': [Record<string, never>, Record<string, never>]
   'chat:send': [z.input<typeof schemas.ChatSendSchema>, { id: string }]
   'chat:delete': [z.input<typeof schemas.ChatMessageIdSchema>, Record<string, never>]
-  'chat:answer': [z.input<typeof schemas.ChatMessageIdSchema>, Record<string, never>]
+  'chat:setAnswered': [z.input<typeof schemas.ChatSetAnsweredSchema>, Record<string, never>]
+  'chat:block': [z.input<typeof schemas.ChatBlockSchema>, Record<string, never>]
+  'chat:unblockAll': [Record<string, never>, Record<string, never>]
+  'chat:setOptions': [z.input<typeof schemas.ChatSetOptionsSchema>, Record<string, never>]
   'poll:create': [z.input<typeof schemas.PollCreateSchema>, { id: string }]
   'poll:vote': [z.input<typeof schemas.PollVoteSchema>, Record<string, never>]
+  'poll:close': [z.input<typeof schemas.PollIdSchema>, Record<string, never>]
+  'poll:reopen': [z.input<typeof schemas.PollIdSchema>, Record<string, never>]
+  'poll:delete': [z.input<typeof schemas.PollIdSchema>, Record<string, never>]
   'quiz:start': [z.input<typeof schemas.QuizStartSchema>, Record<string, never>]
   'quiz:answer': [z.input<typeof schemas.QuizAnswerSchema>, Record<string, never>]
   'quiz:next': [Record<string, never>, Record<string, never>]
@@ -113,11 +140,17 @@ export interface ServerToClientEvents {
   'room:updated': (payload: { name: string; expiresAt: number }) => void
   /** Host only. */
   'room:participants': (payload: { count: number }) => void
-  'chat:message': (message: ChatMessage) => void
-  'chat:deleted': (payload: { messageId: string }) => void
-  'chat:answered': (payload: { messageId: string }) => void
+  'chat:added': (payload: { message: ChatMessage }) => void
+  /** `gone` also takes the replies of a question with it. */
+  'chat:removed': (payload: { id: string; mode: 'gone' | 'placeholder' }) => void
+  'chat:answered': (payload: { id: string; answered: boolean }) => void
+  'chat:options': (payload: ChatOptions) => void
   'poll:created': (poll: Poll) => void
-  'poll:updated': (payload: { pollId: string; results: Record<string, number> }) => void
+  'poll:closed': (payload: { pollId: string }) => void
+  'poll:reopened': (payload: { pollId: string }) => void
+  'poll:deleted': (payload: { pollId: string }) => void
+  /** Only sent to those who may see the numbers. */
+  'poll:results': (payload: { pollId: string; counts: Record<string, number>; total: number }) => void
   'quiz:started': (payload: QuizStarted) => void
   'quiz:question': (payload: QuizQuestionChanged) => void
   /** Host only. */

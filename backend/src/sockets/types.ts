@@ -21,4 +21,6 @@ export const channels = {
   participants: (code: string) => `room:${code}:participants`,
   /** Every tab of one participant. */
   participant: (code: string, participantId: string) => `room:${code}:p:${participantId}`,
+  /** Participants who have voted in this poll. */
+  voted: (code: string, pollId: string) => `room:${code}:poll:${pollId}:voted`,
 };

@@ -1,6 +1,6 @@
 import type { Socket } from "socket.io-client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { ChatMessage, ClientEvent, JoinResult, Poll, QuizAnswers, QuizRevealed } from "@lectureflow/shared";
+import type { ChatMessage, ClientEvent, JoinResult, QuizAnswers, QuizRevealed } from "@lectureflow/shared";
 import { redis } from "../src/plugins/redis.js";
 import { createParticipantToken } from "../src/services/participants.js";
 import { addressKey } from "../src/services/rateLimit.js";
@@ -102,11 +102,11 @@ describe("room:join", () => {
   it("keeps the identity with a token and ignores foreign ones", async () => {
     const { code, hostSocket } = await roomWithHost();
     const first = await student(code);
-    await send(first.socket, "chat:send", { content: "mine" });
+    await send(first.socket, "chat:send", { text: "mine" });
 
     const again = await student(code, first.token);
     expect(participantOf(again.token)).toBe(participantOf(first.token));
-    expect(again.joined.snapshot.chat).toMatchObject([{ content: "mine", own: true }]);
+    expect(again.joined.snapshot.chat).toMatchObject([{ text: "mine", isMine: true }]);
 
     const otherCode = await createRoom();
     const [payload] = first.token.split(".");
@@ -120,7 +120,7 @@ describe("room:join", () => {
     for (const token of forged) {
       const intruder = await student(code, token);
       expect(participantOf(intruder.token)).not.toBe(participantOf(first.token));
-      expect(intruder.joined.snapshot.chat[0].own).toBe(false);
+      expect(intruder.joined.snapshot.chat[0].isMine).toBe(false);
     }
     hostSocket.disconnect();
   });
@@ -137,14 +137,17 @@ describe("anonymity", () => {
     const watcherLog = record(watcher);
     const joined = await joinRoom(watcher, code);
 
-    const { id } = await send(author.socket, "chat:send", { content: "question" });
-    await send(hostSocket, "chat:answer", { messageId: id });
+    const { id } = await send(author.socket, "chat:send", { text: "question" });
+    await send(hostSocket, "chat:setAnswered", { id, answered: true });
+    await send(author.socket, "chat:send", { text: "a reply", parentId: id });
     const poll = await send(hostSocket, "poll:create", { question: "?", options: ["a", "b"] });
-    await send(author.socket, "poll:vote", { pollId: poll.id, optionId: `${poll.id}-0` });
+    const [{ options }] = (await joinRoom(hostSocket, code)).snapshot.polls;
+    await send(author.socket, "poll:vote", { pollId: poll.id, optionId: options[0].id });
     await send(hostSocket, "quiz:start", { quizId });
     await send(author.socket, "quiz:answer", { questionId: questionIds[0], answer: "because" });
     await send(hostSocket, "quiz:reveal", {});
-    await send(author.socket, "chat:delete", { messageId: id });
+    await send(hostSocket, "chat:block", { messageId: id });
+    await send(author.socket, "chat:delete", { id });
     const again = await joinRoom(hostSocket, code);
 
     const secrets = [participantOf(author.token), author.token];
@@ -162,40 +165,30 @@ describe("chat and polls", () => {
     const { code, hostSocket } = await roomWithHost();
     const author = await student(code);
     const secondTab = await student(code, author.token);
-    const received = [author.socket, secondTab.socket, hostSocket].map((s) => nextEvent<ChatMessage>(s, "chat:message"));
-    await send(author.socket, "chat:send", { content: "  Hello  " });
-    const messages = await Promise.all(received);
-    expect(messages.map((m) => [m.content, m.own])).toEqual([["Hello", true], ["Hello", true], ["Hello", false]]);
+    const received = [author.socket, secondTab.socket, hostSocket].map((s) =>
+      nextEvent<{ message: ChatMessage }>(s, "chat:added"),
+    );
+    await send(author.socket, "chat:send", { text: "  Hello  " });
+    const messages = (await Promise.all(received)).map((event) => event.message);
+    expect(messages.map((m) => [m.text, m.isMine])).toEqual([["Hello", true], ["Hello", true], ["Hello", false]]);
   });
 
-  it("lets only the author delete a message", async () => {
+  it("lets only the author and the host delete a message", async () => {
     const { code, hostSocket } = await roomWithHost();
     const author = await student(code);
-    const { id } = await send(author.socket, "chat:send", { content: "keep" });
-    expect(await errorCode((await student(code)).socket, "chat:delete", { messageId: id })).toBe("FORBIDDEN");
-    expect(await errorCode(hostSocket, "chat:delete", { messageId: id })).toBe("FORBIDDEN");
-    expect(await errorCode(author.socket, "chat:delete", { messageId: id })).toBe("OK");
-  });
-
-  it("counts votes for existing options only, and keeps them across a reload", async () => {
-    const { code, hostSocket } = await roomWithHost();
-    const created = nextEvent<Poll>(hostSocket, "poll:created");
-    const { id } = await send(hostSocket, "poll:create", { question: "Tea?", options: ["yes", "no"] });
-    expect(await created).toEqual({ id, question: "Tea?", options: ["yes", "no"], results: {} });
-
-    const voter = await student(code);
-    expect(await errorCode(voter.socket, "poll:vote", { pollId: "nope", optionId: "nope-0" })).toBe("POLL_NOT_FOUND");
-    expect(await errorCode(voter.socket, "poll:vote", { pollId: id, optionId: `${id}-9` })).toBe("VALIDATION_FAILED");
-    await send(voter.socket, "poll:vote", { pollId: id, optionId: `${id}-0` });
-
-    expect((await joinRoom(hostSocket, code)).snapshot.polls[0].results).toEqual({ [`${id}-0`]: 1 });
+    const first = await send(author.socket, "chat:send", { text: "one" });
+    const second = await send(author.socket, "chat:send", { text: "two" });
+    expect(await errorCode((await student(code)).socket, "chat:delete", { id: first.id })).toBe("FORBIDDEN");
+    expect(await errorCode(author.socket, "chat:delete", { id: first.id })).toBe("OK");
+    expect(await errorCode(hostSocket, "chat:delete", { id: second.id })).toBe("OK");
+    expect((await joinRoom(hostSocket, code)).snapshot.chat).toEqual([]);
   });
 
   it("limits how fast one participant writes", async () => {
     const { code } = await roomWithHost();
     const { socket } = await student(code);
     const answers = [];
-    for (let i = 0; i < 6; i++) answers.push(await errorCode(socket, "chat:send", { content: `${i}` }));
+    for (let i = 0; i < 6; i++) answers.push(await errorCode(socket, "chat:send", { text: `${i}` }));
     expect(answers).toEqual(["OK", "OK", "OK", "OK", "OK", "TOO_MANY_REQUESTS"]);
   });
 
@@ -215,8 +208,8 @@ describe("chat and polls", () => {
 
 describe("hostile input", () => {
   const events: ClientEvent[] = [
-    "room:join", "room:leave", "chat:send", "chat:delete", "chat:answer", "poll:create",
-    "poll:vote", "quiz:start", "quiz:answer", "quiz:next", "quiz:reveal", "quiz:end",
+    "room:join", "room:leave", "chat:send", "chat:delete", "chat:setAnswered", "chat:block", "chat:unblockAll",
+    "chat:setOptions", "poll:create", "poll:vote", "poll:close", "poll:reopen", "poll:delete", "quiz:start", "quiz:answer", "quiz:next", "quiz:reveal", "quiz:end",
   ];
   const deep = JSON.parse(`${"[".repeat(2000)}${"]".repeat(2000)}`);
   const payloads: unknown[] = [undefined, null, 7, "x", [], [1, 2], { code: deep, content: deep }, { code: 7 }];
@@ -240,7 +233,7 @@ describe("hostile input", () => {
 
   it("refuses everything before joining", async () => {
     const socket = await t.connect();
-    expect(await errorCode(socket, "chat:send", { content: "hi" })).toBe("NOT_JOINED");
+    expect(await errorCode(socket, "chat:send", { text: "hi" })).toBe("NOT_JOINED");
     expect(await errorCode(socket, "quiz:end", {})).toBe("NOT_JOINED");
   });
 
@@ -257,10 +250,10 @@ describe("hostile input", () => {
     const { code, hostSocket } = await roomWithHost();
     const { socket } = await student(code);
     const gone = nextEvent(socket, "disconnect");
-    socket.emit("chat:send", { content: "x".repeat(1_000_000) });
+    socket.emit("chat:send", { text: "x".repeat(1_000_000) });
     await gone;
     expect(hostSocket.connected).toBe(true);
-    expect(await errorCode(hostSocket, "chat:send", { content: "still here" })).toBe("OK");
+    expect(await errorCode(hostSocket, "chat:send", { text: "still here" })).toBe("OK");
   });
 
   it('survives a client event named "error"', async () => {

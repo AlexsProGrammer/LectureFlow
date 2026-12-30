@@ -19,17 +19,13 @@ export const JOIN_LIMITS = {
 const tooMany = (retryAfter: number) => new AppError("TOO_MANY_REQUESTS", 429, { retryAfter });
 
 async function leaveRoom(io: AppServer, socket: AppSocket) {
-  const { room, participantId } = socket.data;
-  if (!room || !participantId) return;
+  const { room } = socket.data;
+  if (!room) return;
   const { code } = room;
   socket.data.room = socket.data.participantId = socket.data.role = undefined;
-  for (const channel of [
-    channels.all(code),
-    channels.host(code),
-    channels.participants(code),
-    channels.participant(code, participantId),
-  ]) {
-    await socket.leave(channel);
+  // Every channel of the room starts with the same name.
+  for (const channel of [...socket.rooms]) {
+    if (channel.startsWith(channels.all(code))) await socket.leave(channel);
   }
   announceParticipants(io, code);
 }
@@ -76,7 +72,7 @@ export function registerRoomEvents(socket: AppSocket) {
         role === "host" ? channels.host(room.code) : channels.participants(room.code),
         channels.participant(room.code, participantId),
       ]);
-      const snapshot = await buildSnapshot(io, room, { role, participantId });
+      const snapshot = await buildSnapshot(socket, room, { role, participantId });
       if (role === "participant") announceParticipants(io, room.code);
 
       return {

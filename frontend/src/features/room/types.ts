@@ -1,6 +1,6 @@
 import type { QuizQuestion as PublicQuestion } from '@lectureflow/shared/events'
 
-export type { ChatMessage, Poll, RoomInfo } from '@lectureflow/shared/events'
+export type { ChatMessage, ChatOptions, Poll, RoomInfo, ShowResults } from '@lectureflow/shared/events'
 
 export interface QuizQuestion extends PublicQuestion {
   /** Known once the solution is revealed. */

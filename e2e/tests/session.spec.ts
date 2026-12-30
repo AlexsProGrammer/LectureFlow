@@ -156,16 +156,46 @@ test('a host and two students run a full session', async ({ browser, page: dashb
   await expect(host.getByText('Is this on the exam?')).toBeVisible()
   await expect(ben.getByText('Is this on the exam?')).toBeVisible()
 
+  // Markup stays text, on the phone as everywhere else.
+  const markup = '<img src=x onerror=alert(1)>'
+  await anna.getByPlaceholder(de.room.chatwall.placeholder).fill(markup)
+  await anna.getByPlaceholder(de.room.chatwall.placeholder).press('Enter')
+  for (const page of [anna, ben, host]) await expect(page.getByText(markup)).toBeVisible()
+  await expect(host.locator('img[src="x"]')).toHaveCount(0)
+
+  // A reply, the host's answer mark, then the host removes the whole thread.
+  await ben.getByRole('button', { name: de.room.chatwall.reply }).last().click()
+  await ben.getByPlaceholder(de.room.chatwall.replyPlaceholder).fill('I wonder too')
+  await ben.getByPlaceholder(de.room.chatwall.replyPlaceholder).press('Enter')
+  await expect(anna.getByText('I wonder too')).toBeVisible()
+  const hostAction = async (name: string) => {
+    // The newest question is last; its own menu comes before those of its replies.
+    await host.getByRole('button', { name: de.room.chatwall.actions }).nth(1).click()
+    await host.getByRole('button', { name, exact: true }).click()
+  }
+  await hostAction(de.room.chatwall.markAnswered)
+  await anna.getByRole('button', { name: de.room.chatwall.filterOpen }).click()
+  await expect(anna.getByText(markup)).toHaveCount(0)
+  await anna.getByRole('button', { name: de.room.chatwall.filterAll }).click()
+  host.once('dialog', (dialog) => void dialog.accept())
+  await hostAction(de.room.chatwall.delete)
+  for (const page of [anna, ben]) {
+    await expect(page.getByText(markup)).toHaveCount(0)
+    await expect(page.getByText('I wonder too')).toHaveCount(0)
+  }
+
   // Poll
   await host.getByRole('button', { name: de.room.poll.create }).click()
-  await host.getByPlaceholder('What do you want to ask?').fill('Break now?')
+  await host.getByPlaceholder(de.room.poll.questionPlaceholder).fill('Break now?')
   await host.getByPlaceholder('Option 1').fill('Yes')
   await host.getByPlaceholder('Option 2').fill('No')
   await host.locator('.fixed').getByRole('button', { name: de.room.poll.submit }).click()
-  await anna.getByRole('button', { name: 'Yes' }).click()
-  await ben.getByRole('button', { name: 'No' }).click()
+  await anna.getByRole('button', { name: 'Yes', exact: true }).click()
+  // Without a vote of his own, Ben sees no numbers yet.
+  await expect(ben.getByText('(100%)')).toHaveCount(0)
+  await ben.getByRole('button', { name: 'No', exact: true }).click()
   await expect(host.getByText('1 (50%)')).toHaveCount(2)
-  await expect(host.getByText('2 votes')).toBeVisible()
+  await expect(host.getByText(de.room.poll.votes_other.replace('{{count}}', '2'))).toBeVisible()
 
   // Multiple-choice question
   for (const page of [host, anna, ben]) await openTab(page, de.room.tabs.quiz)
