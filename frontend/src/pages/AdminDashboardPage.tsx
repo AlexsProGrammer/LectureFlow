@@ -8,7 +8,7 @@ interface Room {
   code: string
   status: string
   createdAt: string
-  adminId: string
+  ownerId: string
   hasActiveQuiz: boolean
 }
 
@@ -141,6 +141,7 @@ export function AdminDashboardPage() {
               </p>
               <Link
                 to={`/room/${room.code}`}
+                target="_blank"
                 className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
               >
                 {t('admin.dashboard.joinRoom')}

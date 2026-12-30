@@ -21,9 +21,9 @@ export function generateRoomCode(): string {
   return nanoid(6).toLowerCase();
 }
 
-export async function createLiveRoom(adminId: string, code: string): Promise<string> {
+export async function createLiveRoom(ownerId: string, code: string): Promise<string> {
   await redis.hset(`room:${code}`, {
-    adminId,
+    ownerId,
     status: "active",
     createdAt: Date.now().toString(),
   });
@@ -37,7 +37,7 @@ export async function roomExists(code: string): Promise<boolean> {
 }
 
 export async function getRoomOwner(code: string): Promise<string | null> {
-  return redis.hget(`room:${code}`, "adminId");
+  return redis.hget(`room:${code}`, "ownerId");
 }
 
 export async function addChatMessage(roomId: string, message: ChatMessage): Promise<void> {

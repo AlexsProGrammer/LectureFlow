@@ -7,7 +7,7 @@ import api from '../../lib/api'
 interface Quiz {
   id: string
   title: string
-  admin_id: string
+  ownerId: string
   created_at: string
 }
 

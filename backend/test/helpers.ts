@@ -2,11 +2,18 @@ import type { AddressInfo } from "node:net";
 import { io, type Socket } from "socket.io-client";
 import { buildApp } from "../src/app.js";
 import { db, pool } from "../src/db/index.js";
-import { admins } from "../src/db/schema.js";
+import { users } from "../src/db/schema.js";
+import type { Role } from "../src/services/permissions.js";
 import { redis } from "../src/plugins/redis.js";
 import { hashPassword } from "../src/utils/hash.js";
+import { testEnv } from "./testEnv.js";
 
 export const PASSWORD = "test-password";
+export const ORIGIN = testEnv.PUBLIC_URL;
+
+// Every login gets its own address, so that rate limits never couple tests.
+let nextAddress = 0;
+export const freshAddress = () => `10.${Math.floor(Math.random() * 250)}.${Math.floor(nextAddress / 250)}.${nextAddress++ % 250}`;
 
 export async function startTestApp() {
   const logs: string[] = [];
@@ -20,20 +27,33 @@ export async function startTestApp() {
     url,
     logs,
 
-    async createAdmin(username: string) {
-      const password_hash = await hashPassword(PASSWORD);
-      await db.insert(admins).values({ username, password_hash });
+    /** Returns the cookie and the headers a browser on our own site would send. */
+    async login(username: string, password = PASSWORD) {
       const res = await app.inject({
         method: "POST",
         url: "/api/auth/login",
-        payload: { username, password: PASSWORD },
+        headers: { origin: ORIGIN },
+        remoteAddress: freshAddress(),
+        payload: { username, password },
       });
-      const { token } = res.json<{ token: string }>();
-      return { token, headers: { authorization: `Bearer ${token}` } };
+      if (res.statusCode !== 200) throw new Error(`login failed with ${res.statusCode}`);
+      const { name, value } = res.cookies[0];
+      const cookie = `${name}=${value}`;
+      return { cookie, headers: { cookie, origin: ORIGIN } };
     },
 
-    async connect(token?: string) {
-      const socket = io(url, { auth: { token }, transports: ["websocket"], reconnection: false });
+    async createUser(username: string, role: Role = "admin") {
+      const password_hash = await hashPassword(PASSWORD);
+      const [{ id }] = await db.insert(users).values({ username, password_hash, role }).returning();
+      return { id, username, ...(await this.login(username)) };
+    },
+
+    async connect(cookie?: string, origin = ORIGIN) {
+      const socket = io(url, {
+        extraHeaders: cookie ? { origin, cookie } : { origin },
+        transports: ["websocket"],
+        reconnection: false,
+      });
       sockets.push(socket);
       await nextEvent(socket, "connect");
       return socket;

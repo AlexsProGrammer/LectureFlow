@@ -12,9 +12,7 @@
       "title": "Admin Login",
       "username": "Username",
       "password": "Password",
-      "signIn": "Sign In",
-      "invalidCredentials": "Invalid credentials",
-      "loginFailed": "Login failed"
+      "signIn": "Sign In"
     },
     "dashboard": {
       "title": "Dashboard",
@@ -32,7 +30,8 @@
       "logout": "Logout",
       "sidebar": "Navigation",
       "quizzes": "Quizzes",
-      "rooms": "Rooms"
+      "rooms": "Rooms",
+      "account": "Account"
     },
     "setup": {
       "title": "First-Time Setup",
@@ -42,9 +41,6 @@
       "confirmPassword": "Confirm Password",
       "submit": "Create Super Admin",
       "passwordMismatch": "Passwords do not match",
-      "passwordTooShort": "Password must be at least 8 characters",
-      "alreadyExists": "Super Admin already exists",
-      "setupFailed": "Setup failed. Please try again.",
       "token": "Setup token",
       "tokenHint": "Printed in the server log at startup, or SETUP_TOKEN from your .env file."
     },
@@ -80,6 +76,15 @@
       "saveSuccess": "Quiz saved",
       "saveError": "Failed to save quiz",
       "optionLabel": "Option"
+    },
+    "account": {
+      "title": "Account",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "changePassword": "Change password",
+      "changed": "Password changed. All other devices were logged out.",
+      "logoutAll": "Log out everywhere",
+      "logoutAllHint": "Ends your login on every device, including this one."
     }
   },
   "common": {
@@ -89,7 +94,8 @@
     "cancel": "Cancel",
     "save": "Save",
     "delete": "Delete",
-    "edit": "Edit"
+    "edit": "Edit",
+    "retry": "Try again"
   },
   "room": {
     "title": "Live Room",
@@ -146,5 +152,20 @@
   "legal": {
     "imprint": "Legal notice",
     "privacy": "Privacy policy"
+  },
+  "errors": {
+    "INVALID_CREDENTIALS": "Wrong username or password",
+    "TOO_MANY_ATTEMPTS": "Too many attempts. Please try again in a few minutes.",
+    "TOO_MANY_REQUESTS": "Too many requests. Please wait a moment.",
+    "WRONG_PASSWORD": "The current password is wrong",
+    "INVALID_SETUP_TOKEN": "Wrong setup token",
+    "SUPER_ADMIN_EXISTS": "A super admin already exists",
+    "USERNAME_TAKEN": "This username is already taken",
+    "PASSWORD_TOO_SHORT": "The password must have at least 10 characters",
+    "PASSWORD_TOO_LONG": "The password is too long (72 bytes at most)",
+    "VALIDATION_FAILED": "Please check your input",
+    "BAD_ORIGIN": "This address is not allowed. Open the site under its official address.",
+    "UNREACHABLE": "The server cannot be reached",
+    "UNKNOWN": "Something went wrong"
   }
 }

@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../store/useAuthStore'
-import api from '../lib/api'
+import { errorText } from '../lib/errorText'
+import { safeNext } from '../lib/safeNext'
 import { LegalFooter } from '../components/LegalFooter'
 
 export function AdminLoginPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const user = useAuthStore((state) => state.user)
   const login = useAuthStore((state) => state.login)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -20,16 +22,16 @@ export function AdminLoginPage() {
     setLoading(true)
 
     try {
-      const response = await api.post('/auth/login', { username, password })
-      login(response.data.token, response.data.is_super_admin)
-      navigate('/admin', { replace: true })
-    } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { message?: string } } }
-      setError(axiosErr.response?.data?.message || t('admin.login.loginFailed'))
+      await login(username, password)
+    } catch (err) {
+      setError(errorText(t, err))
     } finally {
       setLoading(false)
     }
   }
+
+  // Also covers the moment right after a successful login.
+  if (user) return <Navigate to={safeNext(searchParams.get('next'))} replace />
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-gray-50 to-gray-200 px-4">

@@ -1,6 +1,6 @@
 {
   "name": "@lectureflow/backend",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,8 +13,8 @@
     "test:prepare": "tsx test/prepare.ts"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.6",
     "@fastify/helmet": "^13.2.1",
-    "@fastify/jwt": "^10.2.10",
     "@fastify/multipart": "^10.1.10",
     "@fastify/rate-limit": "^11.3.1",
     "@fastify/static": "^11.0.0",

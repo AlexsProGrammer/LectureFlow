@@ -1,9 +1,9 @@
 import type { Server, Socket } from "socket.io";
 import { safeOn } from "./safeOn.js";
+import { isHost, requireHost } from "./auth.js";
 import { nanoid } from "nanoid";
 import {
   roomExists,
-  getRoomOwner,
   addChatMessage,
   getChatMessages,
   removeChatMessage,
@@ -26,9 +26,7 @@ export function registerRoomEvents(io: Server, socket: Socket) {
     }
 
     await socket.join(code);
-    const adminId: unknown = socket.data.admin?.admin_id;
-    const isHost = !!adminId && (await getRoomOwner(code)) === adminId;
-    socket.emit("joined", { roomCode: code, isHost });
+    socket.emit("joined", { roomCode: code, isHost: await isHost(socket, code) });
 
     const chat = await getChatMessages(code);
     const polls = await getPolls(code);
@@ -71,15 +69,7 @@ export function registerRoomEvents(io: Server, socket: Socket) {
   });
 
   safeOn<{ roomId: string; messageId: string }>(socket, "mark_answered", async ({ roomId, messageId }) => {
-    const admin = socket.data.admin;
-    if (!admin || !admin.admin_id) {
-      return socket.emit("error", { message: "Admin access required" });
-    }
-
-    const owner = await getRoomOwner(roomId);
-    if (!owner || owner !== admin.admin_id) {
-      return socket.emit("error", { message: "You do not own this room" });
-    }
+    if (!(await requireHost(socket, roomId))) return;
 
     const marked = await markChatMessageAnswered(roomId, messageId);
     if (marked) {
@@ -94,15 +84,7 @@ export function registerRoomEvents(io: Server, socket: Socket) {
       return socket.emit("error", { message: "Poll requires a question and at least 2 options" });
     }
 
-    const admin = socket.data.admin;
-    if (!admin || !admin.admin_id) {
-      return socket.emit("error", { message: "Admin access required" });
-    }
-
-    const owner = await getRoomOwner(roomId);
-    if (!owner || owner !== admin.admin_id) {
-      return socket.emit("error", { message: "You do not own this room" });
-    }
+    if (!(await requireHost(socket, roomId))) return;
 
     const poll = {
       id: nanoid(),

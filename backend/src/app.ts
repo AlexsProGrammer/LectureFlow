@@ -1,7 +1,7 @@
 import Fastify, { type FastifyRequest } from "fastify";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
-import jwt from "@fastify/jwt";
+import cookie from "@fastify/cookie";
 import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import { config } from "./config.js";
@@ -15,6 +15,11 @@ import { setupRoutes } from "./api/setup.routes.js";
 import { configRoutes } from "./api/config.routes.js";
 import { healthRoutes } from "./api/health.routes.js";
 import { initWebSockets } from "./sockets/index.js";
+import { registerErrorHandler } from "./lib/errors.js";
+import { checkOrigin, loadUser } from "./middlewares/auth.js";
+import { deleteExpiredSessions } from "./services/sessions.js";
+
+const SESSION_CLEANUP_MS = 60 * 60 * 1000;
 
 export interface BuildAppOptions {
   /** Receives the raw JSON log lines instead of pretty output (used by tests). */
@@ -61,9 +66,12 @@ export async function buildApp(options: BuildAppOptions = {}) {
     redis: redis,
   });
 
-  await app.register(jwt, {
-    secret: config.APP_SECRET,
-  });
+  await app.register(cookie);
+  registerErrorHandler(app);
+  app.decorateRequest("user", null);
+  app.decorateRequest("sessionId", null);
+  app.addHook("onRequest", checkOrigin);
+  app.addHook("onRequest", loadUser);
 
   await app.register(multipart, {
     limits: {
@@ -87,6 +95,11 @@ export async function buildApp(options: BuildAppOptions = {}) {
 
   const webSockets: { close?: () => void } = {};
   app.addHook("preClose", async () => webSockets.close?.());
+
+  const cleanup = setInterval(() => {
+    deleteExpiredSessions().catch((err) => app.log.error(err, "session cleanup failed"));
+  }, SESSION_CLEANUP_MS).unref();
+  app.addHook("onClose", async () => clearInterval(cleanup));
 
   await app.ready();
   webSockets.close = initWebSockets(app.server, redis, app).close;

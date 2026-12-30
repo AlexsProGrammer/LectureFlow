@@ -1,24 +1,38 @@
-import { Outlet, Navigate, useLocation } from 'react-router-dom'
+import { Outlet, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../store/useAuthStore'
+import { errorText } from '../lib/errorText'
 import { useConfigStore } from '../store/useConfigStore'
-import { LayoutDashboard, BookOpen } from 'lucide-react'
+import { LayoutDashboard, BookOpen, UserCog } from 'lucide-react'
 
 export function AdminLayout() {
   const { t } = useTranslation()
   const location = useLocation()
   const instanceName = useConfigStore((state) => state.instanceName)
-  const token = useAuthStore((state) => state.token)
+  const navigate = useNavigate()
+  const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
-  const isSuperAdmin = useAuthStore((state) => state.isSuperAdmin)
+  const [logoutError, setLogoutError] = useState('')
 
-  if (!token) {
-    return <Navigate to="/admin/login" replace />
+  if (!user) {
+    const next = encodeURIComponent(location.pathname + location.search)
+    return <Navigate to={`/admin/login?next=${next}`} replace />
+  }
+
+  const handleLogout = async () => {
+    try {
+      await logout()
+      navigate('/admin/login', { replace: true })
+    } catch (err) {
+      setLogoutError(errorText(t, err))
+    }
   }
 
   const navItems = [
     { path: '/admin', label: t('admin.dashboard.title'), icon: LayoutDashboard },
     { path: '/admin/quizzes', label: t('admin.layout.quizzes'), icon: BookOpen },
+    { path: '/admin/account', label: t('admin.layout.account'), icon: UserCog },
   ]
 
   return (
@@ -26,7 +40,7 @@ export function AdminLayout() {
       <aside className="w-64 border-r border-gray-200 bg-white">
         <div className="flex h-16 items-center border-b border-gray-200 px-6">
           <span className="text-lg font-bold text-gray-900">{instanceName}</span>
-          {isSuperAdmin && (
+          {user.role === 'superadmin' && (
             <span className="ml-2 rounded bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-700">
               Super
             </span>
@@ -58,8 +72,9 @@ export function AdminLayout() {
         </nav>
 
         <div className="absolute bottom-4 left-4 right-4">
+          {logoutError && <p role="alert" className="mb-2 text-sm text-red-600">{logoutError}</p>}
           <button
-            onClick={logout}
+            onClick={handleLogout}
             className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
           >
             {t('admin.layout.logout')}

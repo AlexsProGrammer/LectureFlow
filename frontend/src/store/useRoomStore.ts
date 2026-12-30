@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import { io, type Socket } from 'socket.io-client'
 import type { ChatMessage, Poll, QuizState, QuizQuestion } from '../features/room/types'
-import { useAuthStore } from './useAuthStore'
 
 interface RoomStore {
   socket: Socket | null
@@ -74,15 +73,12 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
     if (existing) existing.disconnect()
     set({ lastError: null, isHost: false })
 
-    const token = useAuthStore.getState().token
     const sessionId = getSessionId()
 
+    // A logged-in host is recognised by the cookie sent with the handshake.
     const socket = io({
       autoConnect: false,
-      auth: {
-        sessionId,
-        token,
-      },
+      auth: { sessionId },
     })
 
     // Registered before connecting so that no server error is missed.
@@ -95,8 +91,11 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
       socket.emit('join_room', { code })
     })
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', (reason) => {
       set({ isConnected: false })
+      // The login ended. Socket.io does not come back by itself after the
+      // server closed the connection, so rejoin as whoever we are now.
+      if (reason === 'io server disconnect') socket.connect()
     })
 
     socket.on('session', ({ sessionId: sid }: { sessionId: string }) => {

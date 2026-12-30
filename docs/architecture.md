@@ -13,6 +13,8 @@ Do not deviate from these technologies unless explicitly instructed by the user.
 
 - **Infrastructure:** Docker Compose (Self-hosted on Hetzner VM, Germany).
 - **One domain:** Caddy serves the frontend and forwards `/api`, `/uploads` and `/socket.io` to the backend; only Caddy publishes ports. The frontend uses relative URLs. In development the Vite proxy takes Caddy's role.
+- **Logins:** server-side sessions, the browser only holds an `HttpOnly` cookie. Every change needs an `Origin` equal to `PUBLIC_URL`, and so does the Socket.io handshake. Who may do what is decided only by `can()` in `backend/src/services/permissions.ts`.
+- **Errors:** new routes validate with zod and throw `AppError`; clients get a code, the texts live in the translation files.
 - **Configuration:** one `.env` in the repository root, validated in `backend/src/config.ts`, the only place that reads `process.env`.
 - **Database changes:** edit `schema.ts`, run `pnpm db:generate`, commit the migration. The backend applies migrations at startup.
 - **Backend (API & WebSockets):** Node.js, Fastify, Socket.io.
@@ -93,7 +95,7 @@ This represents the intended monorepo structure. AI agents should build towards 
 The project is divided into 7 strict, sequential phases to avoid merge conflicts and ensure a stable architectural foundation.
 
 * **Part 1: Infrastructure & DB Setup** (Docker, Postgres, Redis, Drizzle Schema).
-* **Part 2: Backend Core & REST API** (Fastify, Auth, Admin CRUD, Rate Limiting).
+* **Part 2: Backend Core & REST API** (Fastify, Sessions, Admin CRUD, Rate Limiting).
 * **Part 3: The Real-time Engine** (Socket.io, Redis state management, Room codes).
 * **Part 4: Frontend Base** (React, Vite, Zustand, i18n, Local Assets/Fonts).
 * **Part 5: Live Rooms & Chatwall** (WS integration, Anonymous Chat, Ad-hoc Polls).

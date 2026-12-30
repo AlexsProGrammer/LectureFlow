@@ -6,6 +6,7 @@ import { LobbyPage } from '../pages/LobbyPage'
 import { LiveRoomPage } from '../features/room/LiveRoomPage'
 import { AdminLoginPage } from '../pages/AdminLoginPage'
 import { AdminDashboardPage } from '../pages/AdminDashboardPage'
+import { AdminAccountPage } from '../pages/AdminAccountPage'
 import { AdminSetupPage } from '../pages/AdminSetupPage'
 import { QuizList } from '../features/admin/QuizList'
 import { QuizEditor } from '../features/admin/QuizEditor'
@@ -43,6 +44,10 @@ export const router = createBrowserRouter([
           {
             index: true,
             element: <AdminDashboardPage />,
+          },
+          {
+            path: 'account',
+            element: <AdminAccountPage />,
           },
           {
             path: 'quizzes',

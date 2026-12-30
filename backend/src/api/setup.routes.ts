@@ -1,16 +1,21 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { eq, sql } from "drizzle-orm";
+import { z } from "zod";
 import { config } from "../config.js";
 import { db } from "../db/index.js";
-import { admins } from "../db/schema.js";
+import { users } from "../db/schema.js";
+import { newPasswordSchema, usernameSchema } from "../lib/credentials.js";
+import { AppError, parse } from "../lib/errors.js";
 import { hashPassword } from "../utils/hash.js";
+
+const accountSchema = z.object({ username: usernameSchema, password: newPasswordSchema });
 
 /** Arbitrary, but the same for every instance. */
 const SETUP_LOCK = 727_002;
 
 async function hasSuperAdmin(executor: Pick<typeof db, "select"> = db) {
-  const existing = await executor.select().from(admins).where(eq(admins.is_super_admin, true)).limit(1);
+  const existing = await executor.select().from(users).where(eq(users.role, "superadmin")).limit(1);
   return existing.length > 0;
 }
 
@@ -37,23 +42,13 @@ export async function setupRoutes(fastify: FastifyInstance) {
   const limited = { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } };
 
   fastify.post("/init", limited, async (request, reply) => {
-    const { username, password, token } = (request.body ?? {}) as Record<string, unknown>;
+    const { token } = (request.body ?? {}) as Record<string, unknown>;
 
+    // Checked first: without the token nothing else is worth an answer.
     if (!setupToken || typeof token !== "string" || !sameToken(token, setupToken)) {
-      return reply.code(403).send({ error: "Forbidden", message: "Invalid setup token" });
+      throw new AppError("INVALID_SETUP_TOKEN", 403);
     }
-
-    if (typeof username !== "string" || typeof password !== "string" || !username || !password) {
-      return reply.code(400).send({ error: "Bad Request", message: "Username and password are required" });
-    }
-
-    if (username.length > 100) {
-      return reply.code(400).send({ error: "Bad Request", message: "Username is too long" });
-    }
-
-    if (password.length < 8) {
-      return reply.code(400).send({ error: "Bad Request", message: "Password must be at least 8 characters" });
-    }
+    const { username, password } = parse(accountSchema, request.body);
 
     const password_hash = await hashPassword(password);
 
@@ -62,18 +57,18 @@ export async function setupRoutes(fastify: FastifyInstance) {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(${SETUP_LOCK})`);
       if (await hasSuperAdmin(tx)) return "exists";
       const inserted = await tx
-        .insert(admins)
-        .values({ username, password_hash, is_super_admin: true })
+        .insert(users)
+        .values({ username, password_hash, role: "superadmin" })
         .onConflictDoNothing()
         .returning();
       return inserted.length > 0 ? "created" : "taken";
     });
 
     if (outcome === "exists") {
-      return reply.code(403).send({ error: "Forbidden", message: "Super Admin already exists" });
+      throw new AppError("SUPER_ADMIN_EXISTS", 403);
     }
     if (outcome === "taken") {
-      return reply.code(409).send({ error: "Conflict", message: "Username is already taken" });
+      throw new AppError("USERNAME_TAKEN", 409);
     }
 
     setupToken = null;

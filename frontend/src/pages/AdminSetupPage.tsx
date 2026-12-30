@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useSetupStore } from '../store/useSetupStore'
 import api from '../lib/api'
+import { errorText } from '../lib/errorText'
 import { LegalFooter } from '../components/LegalFooter'
 
 export function AdminSetupPage() {
@@ -25,8 +26,8 @@ export function AdminSetupPage() {
       return
     }
 
-    if (password.length < 8) {
-      setError(t('admin.setup.passwordTooShort'))
+    if (password.length < 10) {
+      setError(t('errors.PASSWORD_TOO_SHORT'))
       return
     }
 
@@ -35,9 +36,8 @@ export function AdminSetupPage() {
       await api.post('/setup/init', { username, password, token: token.trim() })
       await checkStatus()
       navigate('/admin/login', { replace: true })
-    } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { message?: string } } }
-      setError(axiosErr.response?.data?.message || t('admin.setup.setupFailed'))
+    } catch (err) {
+      setError(errorText(t, err))
     } finally {
       setLoading(false)
     }

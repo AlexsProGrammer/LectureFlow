@@ -3,13 +3,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { joinRoom, nextEvent, startTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
-let host: Awaited<ReturnType<TestApp["createAdmin"]>>;
-let other: Awaited<ReturnType<TestApp["createAdmin"]>>;
+let host: Awaited<ReturnType<TestApp["createUser"]>>;
+let other: Awaited<ReturnType<TestApp["createUser"]>>;
 
 beforeAll(async () => {
   t = await startTestApp();
-  host = await t.createAdmin("socket-host");
-  other = await t.createAdmin("socket-other");
+  host = await t.createUser("socket-host");
+  other = await t.createUser("socket-other");
 });
 afterAll(() => t.close());
 
@@ -41,7 +41,7 @@ async function createQuiz(questions: object[]) {
 
 async function roomWithHost() {
   const code = await createRoom();
-  const hostSocket = await t.connect(host.token);
+  const hostSocket = await t.connect(host.cookie);
   await joinRoom(hostSocket, code);
   return { code, hostSocket };
 }
@@ -52,8 +52,8 @@ describe("join_room", () => {
   it("marks only the room owner as host", async () => {
     const code = await createRoom();
     const flags = [];
-    for (const token of [host.token, undefined, other.token]) {
-      flags.push((await joinRoom(await t.connect(token), code)).isHost);
+    for (const cookie of [host.cookie, undefined, other.cookie]) {
+      flags.push((await joinRoom(await t.connect(cookie), code)).isHost);
     }
     expect(flags).toEqual([true, false, false]);
   });
@@ -135,6 +135,16 @@ describe("quiz", () => {
     const error = errorOf(hostSocket);
     hostSocket.emit("start_quiz", { roomCode: code, quizId });
     expect((await error).message).toBe("Quiz has no questions");
+  });
+
+  it("refuses to start a foreign quiz", async () => {
+    const { quizId } = await createQuiz([{ content: "Secret", options: ["A"] }]);
+    const room = await t.app.inject({ method: "POST", url: "/api/rooms", headers: other.headers });
+    const socket = await t.connect(other.cookie);
+    await joinRoom(socket, room.json<{ code: string }>().code);
+    const error = errorOf(socket);
+    socket.emit("start_quiz", { roomCode: room.json<{ code: string }>().code, quizId });
+    expect((await error).message).toBe("You do not own this quiz");
   });
 
   it("rejects an answer when no quiz is active", async () => {

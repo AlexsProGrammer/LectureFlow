@@ -1,19 +1,19 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "../src/db/index.js";
-import { admins } from "../src/db/schema.js";
-import { startTestApp, type TestApp } from "./helpers.js";
+import { users } from "../src/db/schema.js";
+import { ORIGIN, startTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
-const superAdmins = () => db.select().from(admins).where(eq(admins.is_super_admin, true));
+const superAdmins = () => db.select().from(users).where(eq(users.role, "superadmin"));
 
 beforeAll(async () => {
   // The token is only active when no super admin exists at startup.
-  await db.delete(admins).where(eq(admins.is_super_admin, true));
+  await db.delete(users).where(eq(users.role, "superadmin"));
   t = await startTestApp();
 });
 afterAll(async () => {
-  await db.delete(admins).where(eq(admins.is_super_admin, true));
+  await db.delete(users).where(eq(users.role, "superadmin"));
   await t.close();
 });
 
@@ -22,7 +22,7 @@ const init = (token: unknown, remoteAddress: string, forwardedFor?: string) =>
     method: "POST",
     url: "/api/setup/init",
     remoteAddress,
-    headers: forwardedFor ? { "x-forwarded-for": forwardedFor } : {},
+    headers: { origin: ORIGIN, ...(forwardedFor ? { "x-forwarded-for": forwardedFor } : {}) },
     payload: { username: `setup-${remoteAddress}`, password: "test-password", token },
   });
 
@@ -46,6 +46,21 @@ describe("first setup", () => {
     const statuses = [];
     for (let i = 0; i < 6; i++) statuses.push((await init("wrong", "198.51.100.9", `203.0.113.${50 + i}`)).statusCode);
     expect(statuses.at(-1)).toBe(429);
+  });
+
+  it("refuses weak passwords", async () => {
+    for (const [i, password] of ["short", "ä".repeat(37)].entries()) {
+      const res = await t.app.inject({
+        method: "POST",
+        url: "/api/setup/init",
+        headers: { origin: ORIGIN },
+        remoteAddress: `192.0.2.${200 + i}`,
+        payload: { username: "weak", password, token: "test-setup-token" },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe("VALIDATION_FAILED");
+      expect(res.body).not.toContain(password);
+    }
   });
 
   it("creates exactly one super admin for 10 parallel requests", async () => {

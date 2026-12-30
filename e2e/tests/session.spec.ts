@@ -4,7 +4,7 @@ import { expect, test, type APIRequestContext, type Browser, type Page } from '@
 import pg from 'pg'
 import { io, type Socket } from 'socket.io-client'
 import { testEnv } from '../../backend/test/testEnv.js'
-import { API_URL, EXTERNAL_URL, PASSWORD, USERNAME } from '../urls.js'
+import { API_URL, EXTERNAL_URL, PASSWORD, USERNAME, WEB_URL } from '../urls.js'
 
 // The app starts in German, so labels are read from the translation file.
 const de = JSON.parse(
@@ -39,10 +39,13 @@ async function savedResults(code: string): Promise<unknown[]> {
 }
 
 async function createQuiz(request: APIRequestContext) {
+  // The API requests act like our own page: the cookie is kept, the Origin is added.
+  const headers = { Origin: WEB_URL }
   const login = await request.post(`${API_URL}/api/auth/login`, {
+    headers,
     data: { username: USERNAME, password: PASSWORD },
   })
-  const headers = { Authorization: `Bearer ${(await login.json()).token}` }
+  expect(login.status()).toBe(200)
   const quiz = await request.post(`${API_URL}/api/quizzes`, { headers, data: { title: 'E2E quiz' } })
   const { id } = await quiz.json()
   const add = async (data: object) => {
@@ -83,7 +86,7 @@ async function joinAsStudent(browser: Browser, code: string, viewport: { width: 
 
 /** Extra voters without a browser. */
 async function voteWithoutBrowser(code: string, questionId: string, answer: string): Promise<Socket> {
-  const socket = io(API_URL, { transports: ['websocket'] })
+  const socket = io(API_URL, { transports: ['websocket'], extraHeaders: { origin: WEB_URL } })
   await new Promise<void>((resolve) => {
     socket.once('joined', () => resolve())
     socket.emit('join_room', { code })
@@ -94,19 +97,23 @@ async function voteWithoutBrowser(code: string, questionId: string, answer: stri
 
 const openTab = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
 
-test('a host and two students run a full session', async ({ browser, page: host, request }) => {
+test('a host and two students run a full session', async ({ browser, page: dashboard, request }) => {
   const { choiceId } = await createQuiz(request)
 
-  watchPolicy(host)
+  watchPolicy(dashboard)
 
   // Log in, create a room and open it from the dashboard.
-  await host.goto('/admin/login')
-  await host.locator('#username').fill(USERNAME)
-  await host.locator('#password').fill(PASSWORD)
-  await host.getByRole('button', { name: de.admin.login.signIn }).click()
-  await host.getByRole('button', { name: de.admin.dashboard.createRoom }).click()
-  const code = (await host.locator('strong').innerText()).toLowerCase()
-  await host.getByRole('link', { name: de.admin.dashboard.joinRoom }).click()
+  await dashboard.goto('/admin/login')
+  await dashboard.locator('#username').fill(USERNAME)
+  await dashboard.locator('#password').fill(PASSWORD)
+  await dashboard.getByRole('button', { name: de.admin.login.signIn }).click()
+  await dashboard.getByRole('button', { name: de.admin.dashboard.createRoom }).click()
+  const code = (await dashboard.locator('strong').innerText()).toLowerCase()
+  // The room opens in a new tab, where the cookie still makes us the host.
+  const newTab = dashboard.waitForEvent('popup')
+  await dashboard.getByRole('link', { name: de.admin.dashboard.joinRoom }).click()
+  const host = await newTab
+  watchPolicy(host)
   await expect(host.getByRole('button', { name: de.room.poll.create })).toBeVisible()
 
   const anna = await joinAsStudent(browser, code, { width: 390, height: 844 })

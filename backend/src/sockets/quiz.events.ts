@@ -1,7 +1,10 @@
 import type { Server, Socket } from "socket.io";
 import { safeOn } from "./safeOn.js";
+import { requireHost, socketMessage } from "./auth.js";
+import { AppError } from "../lib/errors.js";
+import { requireQuiz } from "../services/quizAccess.js";
 import { db } from "../db/index.js";
-import { quizzes, questions, media } from "../db/schema.js";
+import { questions, media } from "../db/schema.js";
 import { eq } from "drizzle-orm";
 import {
   initQuiz,
@@ -15,29 +18,19 @@ import {
   isQuizActive,
   type QuizQuestionData,
 } from "../services/redisQuizState.js";
-import { getRoomOwner } from "../services/redisState.js";
 import { flushQuizResults } from "../services/syncService.js";
 
 export function registerQuizEvents(io: Server, socket: Socket) {
   safeOn<{ roomCode: string; quizId: string }>(socket, "start_quiz", async ({ roomCode, quizId }) => {
-    const admin = socket.data.admin;
-    if (!admin || !admin.admin_id) {
-      return socket.emit("error", { message: "Admin access required" });
-    }
+    const user = await requireHost(socket, roomCode);
+    if (!user) return;
 
-    const owner = await getRoomOwner(roomCode);
-    if (!owner || owner !== admin.admin_id) {
-      return socket.emit("error", { message: "You do not own this room" });
-    }
-
-    const quiz = await db
-      .select()
-      .from(quizzes)
-      .where(eq(quizzes.id, quizId))
-      .limit(1);
-
-    if (quiz.length === 0) {
-      return socket.emit("error", { message: "Quiz not found" });
+    let quiz;
+    try {
+      quiz = await requireQuiz(quizId, user);
+    } catch (err) {
+      if (!(err instanceof AppError)) throw err;
+      return socket.emit("error", { message: socketMessage(err) });
     }
 
     const quizQuestions = await db
@@ -77,14 +70,14 @@ export function registerQuizEvents(io: Server, socket: Socket) {
       };
     });
 
-    await initQuiz(roomCode, quizId, quiz[0].title, questionsWithData);
+    await initQuiz(roomCode, quizId, quiz.title, questionsWithData);
 
     const firstQuestion = questionsWithData[0];
     const { correct_answer: _, ...questionForStudents } = firstQuestion;
 
     io.to(roomCode).emit("quiz_started", {
       quizId,
-      title: quiz[0].title,
+      title: quiz.title,
       question: questionForStudents,
       totalQuestions: questionsWithData.length,
       currentQuestionIndex: 0,
@@ -124,15 +117,7 @@ export function registerQuizEvents(io: Server, socket: Socket) {
   });
 
   safeOn<{ roomCode: string }>(socket, "next_question", async ({ roomCode }) => {
-    const admin = socket.data.admin;
-    if (!admin || !admin.admin_id) {
-      return socket.emit("error", { message: "Admin access required" });
-    }
-
-    const owner = await getRoomOwner(roomCode);
-    if (!owner || owner !== admin.admin_id) {
-      return socket.emit("error", { message: "You do not own this room" });
-    }
+    if (!(await requireHost(socket, roomCode))) return;
 
     const state = await getQuizState(roomCode);
     if (!state || state.status !== "active") {
@@ -161,15 +146,7 @@ export function registerQuizEvents(io: Server, socket: Socket) {
   });
 
   safeOn<{ roomCode: string }>(socket, "reveal_solution", async ({ roomCode }) => {
-    const admin = socket.data.admin;
-    if (!admin || !admin.admin_id) {
-      return socket.emit("error", { message: "Admin access required" });
-    }
-
-    const owner = await getRoomOwner(roomCode);
-    if (!owner || owner !== admin.admin_id) {
-      return socket.emit("error", { message: "You do not own this room" });
-    }
+    if (!(await requireHost(socket, roomCode))) return;
 
     const state = await getQuizState(roomCode);
     if (!state || state.status !== "active") {
@@ -195,15 +172,7 @@ export function registerQuizEvents(io: Server, socket: Socket) {
   });
 
   safeOn<{ roomCode: string }>(socket, "end_quiz", async ({ roomCode }) => {
-    const admin = socket.data.admin;
-    if (!admin || !admin.admin_id) {
-      return socket.emit("error", { message: "Admin access required" });
-    }
-
-    const owner = await getRoomOwner(roomCode);
-    if (!owner || owner !== admin.admin_id) {
-      return socket.emit("error", { message: "You do not own this room" });
-    }
+    if (!(await requireHost(socket, roomCode))) return;
 
     const state = await getQuizState(roomCode);
     if (!state) {

@@ -15,6 +15,8 @@ In `.env`, set `PUBLIC_URL` to `https://your-domain`, and fill `APP_SECRET`, `PO
 
 Then create the first account at `https://your-domain/admin/setup`. It asks for a setup token: either `SETUP_TOKEN` from your `.env`, or, if that is empty, the one printed by `docker compose logs app`.
 
+Logins end after 14 days, or after 3 days without use. You can change your password and log out everywhere under **Account**. The site only accepts changes when opened under exactly the address in `PUBLIC_URL`.
+
 **Try it on your own machine:** use `PUBLIC_URL=http://localhost` and open exactly that address. Plain HTTP works for `localhost` only.
 
 ## Settings

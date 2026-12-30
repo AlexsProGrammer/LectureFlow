@@ -4,7 +4,7 @@ import { EXTERNAL_URL, PASSWORD, USERNAME } from './urls.js'
 /** A fresh deployment has no account yet: create one through the first-time setup. */
 export default async function setup() {
   if (!EXTERNAL_URL) return // local runs seed the database directly
-  const api = await request.newContext({ baseURL: EXTERNAL_URL })
+  const api = await request.newContext({ baseURL: EXTERNAL_URL, extraHTTPHeaders: { origin: EXTERNAL_URL } })
   const res = await api.post('/api/setup/init', {
     data: { username: USERNAME, password: PASSWORD, token: process.env.E2E_SETUP_TOKEN },
   })

@@ -3,23 +3,18 @@ import { stringify } from "csv-stringify/sync";
 import { db } from "../db/index.js";
 import { quizzes, questions } from "../db/schema.js";
 import { eq } from "drizzle-orm";
-import { verifyJwt } from "../middlewares/auth.js";
+import { AppError } from "../lib/errors.js";
+import { currentUser, requireUser } from "../middlewares/auth.js";
+import { can } from "../services/permissions.js";
+import { requireQuiz } from "../services/quizAccess.js";
 import { isQuestionType, type QuestionType } from "../utils/questionType.js";
 
 export async function exportRoutes(fastify: FastifyInstance) {
-  fastify.get("/export/quizzes/:id", { preHandler: [verifyJwt] }, async (request, reply) => {
+  fastify.get("/export/quizzes/:id", { preHandler: [requireUser] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const format = (request.query as { format?: string }).format || "json";
 
-    const quiz = await db
-      .select()
-      .from(quizzes)
-      .where(eq(quizzes.id, id))
-      .limit(1);
-
-    if (quiz.length === 0) {
-      return reply.code(404).send({ error: "Not Found", message: "Quiz not found" });
-    }
+    const quiz = await requireQuiz(id, currentUser(request));
 
     const quizQuestions = await db
       .select()
@@ -27,7 +22,7 @@ export async function exportRoutes(fastify: FastifyInstance) {
       .where(eq(questions.quiz_id, id));
 
     const result = {
-      ...quiz[0],
+      ...quiz,
       questions: quizQuestions,
     };
 
@@ -51,8 +46,9 @@ export async function exportRoutes(fastify: FastifyInstance) {
     return reply.send(result);
   });
 
-  fastify.post("/import/quizzes", { preHandler: [verifyJwt] }, async (request, reply) => {
-    const user = request.user as { admin_id: string; is_super_admin: boolean };
+  fastify.post("/import/quizzes", { preHandler: [requireUser] }, async (request, reply) => {
+    const user = currentUser(request);
+    if (!can(user, "quiz.create")) throw new AppError("FORBIDDEN", 403);
     const body = request.body as { title: string; questions?: Array<{ type?: QuestionType; content: string; options?: unknown; correct_answer?: string }> };
 
     if (!body.title) {
@@ -65,7 +61,7 @@ export async function exportRoutes(fastify: FastifyInstance) {
 
     const [quiz] = await db
       .insert(quizzes)
-      .values({ admin_id: user.admin_id, title: body.title })
+      .values({ ownerId: user.id, title: body.title })
       .returning();
 
     if (body.questions && body.questions.length > 0) {

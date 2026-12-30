@@ -3,6 +3,45 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-30
+
+Logins and sessions. Anonymity, vote limits and live-room safety are still unfinished, so this is not ready for a public server yet.
+
+### Upgrading from 0.3.0
+
+- The database is migrated automatically. Accounts and quizzes are kept; make a backup first.
+- Everyone has to log in again, and open live rooms have to be created again.
+- Usernames are now lowercase. If two accounts differ only in upper and lower case, rename one before upgrading.
+- Open the site under exactly the address in `PUBLIC_URL`, otherwise logging in and every other change is refused.
+
+### Added
+
+- Account page: change the password, or log out on every device.
+- User roles (`superadmin`, `admin`, `user`) and one central permission check.
+- The page you wanted opens after logging in.
+- An error with "Try again" if the server cannot be reached, instead of endless loading.
+
+### Changed
+
+- Logins are stored on the server and travel in an `HttpOnly` cookie. They end after 14 days, or after 3 days without use.
+- New passwords need at least 10 characters and at most 72 bytes.
+- Rooms open in a new tab again.
+- The super admin may host every room.
+- Login and setup errors are returned as codes (`{ "error": { "code": ... } }`) and translated in the interface.
+- The room list and quiz data use `ownerId` instead of `adminId` and `admin_id`.
+
+### Removed
+
+- JSON Web Tokens: no token is stored in the browser or returned by the API.
+
+### Security
+
+- Logging out, changing the password and deactivating an account end access at once, including open live connections.
+- Changes and live connections from other websites are refused.
+- Failed logins are limited per account and address, and slowed down for accounts attacked from many addresses.
+- Unknown users and wrong passwords get the same answer in about the same time.
+- Exporting a quiz, starting it and uploading media now require that the quiz is your own.
+
 ## [0.3.0] - 2026-12-30
 
 Configuration and deployment. Login, anonymity and live-room safety are still unfinished, so this is not ready for a public server yet.

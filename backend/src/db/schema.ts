@@ -1,20 +1,37 @@
-import { pgTable, uuid, varchar, boolean, text, jsonb, timestamp, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, boolean, char, text, jsonb, timestamp, pgEnum } from "drizzle-orm/pg-core";
 
 export const questionTypeEnum = pgEnum("question_type", ["multiple_choice", "open_text"]);
 export const mediaTypeEnum = pgEnum("media_type", ["image", "document"]);
 
-export const admins = pgTable("admins", {
+export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
+  /** Always lowercase, see `usernameSchema`. */
   username: varchar("username", { length: 100 }).notNull().unique(),
+  email: varchar("email", { length: 255 }).unique(),
   password_hash: varchar("password_hash", { length: 255 }).notNull(),
-  is_super_admin: boolean("is_super_admin").notNull().default(false),
+  /** One of `ROLES`, checked in the application. */
+  role: varchar("role", { length: 20 }).notNull().default("user"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const sessions = pgTable("sessions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** SHA-256 of the cookie value: a leaked database does not leak logins. */
+  tokenHash: char("token_hash", { length: 64 }).notNull().unique(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
 export const quizzes = pgTable("quizzes", {
   id: uuid("id").primaryKey().defaultRandom(),
-  admin_id: uuid("admin_id")
+  ownerId: uuid("owner_id")
     .notNull()
-    .references(() => admins.id, { onDelete: "cascade" }),
+    .references(() => users.id, { onDelete: "cascade" }),
   title: varchar("title", { length: 255 }).notNull(),
   created_at: timestamp("created_at").notNull().defaultNow(),
 });
