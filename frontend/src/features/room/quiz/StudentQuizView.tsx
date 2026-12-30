@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRoomStore } from '../../../store/useRoomStore'
 import { CheckCircle, XCircle, MinusCircle } from 'lucide-react'
@@ -6,6 +7,12 @@ export function StudentQuizView() {
   const { t } = useTranslation()
   const quiz = useRoomStore((state) => state.quiz)
   const submitAnswer = useRoomStore((state) => state.submitAnswer)
+  const [draft, setDraft] = useState('')
+  const questionId = quiz?.currentQuestion?.id
+
+  useEffect(() => {
+    setDraft('')
+  }, [questionId])
 
   if (!quiz) {
     return (
@@ -49,6 +56,8 @@ export function StudentQuizView() {
         </div>
       )
     }
+    // Open-text questions have no correct answer.
+    if (question.type === 'open_text') return null
     if (quiz.myAnswer === question.correctAnswer) {
       return (
         <div className="mt-4 flex items-center gap-2 rounded-lg bg-green-100 px-4 py-2 text-sm font-medium text-green-700">
@@ -117,21 +126,18 @@ export function StudentQuizView() {
             {question.type === 'open_text' && (
               <div className="mt-6">
                 <textarea
-                  value={quiz.myAnswer || ''}
-                  onChange={(e) => {
-                    if (!isAnswered) {
-                      useRoomStore.setState({ quiz: { ...quiz, myAnswer: e.target.value } })
-                    }
-                  }}
+                  value={quiz.myAnswer ?? draft}
+                  onChange={(e) => setDraft(e.target.value)}
                   placeholder={t('room.quiz.openTextPlaceholder')}
                   disabled={isAnswered}
                   className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-60"
                   rows={4}
                 />
-                {!isAnswered && quiz.myAnswer && (
+                {!isAnswered && (
                   <button
-                    onClick={() => submitAnswer(question.id, quiz.myAnswer!)}
-                    className="mt-3 rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
+                    onClick={() => submitAnswer(question.id, draft.trim())}
+                    disabled={!draft.trim()}
+                    className="mt-3 rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {t('room.quiz.submitAnswer')}
                   </button>
@@ -139,7 +145,7 @@ export function StudentQuizView() {
               </div>
             )}
 
-            {isAnswered && question.type === 'multiple_choice' && (
+            {isAnswered && (
               <p className="mt-3 text-sm text-gray-500">{t('room.quiz.answerSent')}</p>
             )}
 
