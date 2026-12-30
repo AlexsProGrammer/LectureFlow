@@ -1,4 +1,5 @@
 import { redis } from "../plugins/redis.js";
+import { toCounts } from "../utils/redisCounts.js";
 
 export interface QuizQuestionData {
   id: string;
@@ -74,8 +75,8 @@ export async function pushOpenTextAnswer(
 export async function getQuestionAnswers(
   roomCode: string,
   questionId: string
-): Promise<Record<string, string>> {
-  return redis.hgetall(`quiz_answers:${roomCode}:${questionId}`);
+): Promise<Record<string, number>> {
+  return toCounts(await redis.hgetall(`quiz_answers:${roomCode}:${questionId}`));
 }
 
 export async function getOpenTextAnswers(

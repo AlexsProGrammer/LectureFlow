@@ -1,5 +1,6 @@
 import { redis } from "../plugins/redis.js";
 import { nanoid } from "nanoid";
+import { toCounts } from "../utils/redisCounts.js";
 
 export interface ChatMessage {
   id: string;
@@ -78,8 +79,8 @@ export async function incrementPollOption(roomId: string, questionId: string, op
   return redis.hincrby(`poll:${roomId}:${questionId}`, optionId, 1);
 }
 
-export async function getPollResults(roomId: string, questionId: string): Promise<Record<string, string>> {
-  return redis.hgetall(`poll:${roomId}:${questionId}`);
+export async function getPollResults(roomId: string, questionId: string): Promise<Record<string, number>> {
+  return toCounts(await redis.hgetall(`poll:${roomId}:${questionId}`));
 }
 
 export async function createPoll(roomId: string, poll: Poll): Promise<void> {

@@ -93,7 +93,7 @@ export function registerQuizEvents(io: Server, socket: Socket, app: FastifyInsta
   });
 
   safeOn<{ roomCode: string; questionId: string; answer: string }>(socket, "submit_answer", async ({ roomCode, questionId, answer }) => {
-    if (!isQuizActive(roomCode)) {
+    if (!(await isQuizActive(roomCode))) {
       return socket.emit("error", { message: "No active quiz in this room" });
     }
 
@@ -182,8 +182,7 @@ export function registerQuizEvents(io: Server, socket: Socket, app: FastifyInsta
 
     let results: Record<string, number> | string[] = {};
     if (currentQuestion.type === "multiple_choice") {
-      const raw = await getQuestionAnswers(roomCode, currentQuestion.id);
-      results = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Number(v)]));
+      results = await getQuestionAnswers(roomCode, currentQuestion.id);
     } else {
       results = await getOpenTextAnswers(roomCode, currentQuestion.id);
     }

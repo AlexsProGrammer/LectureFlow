@@ -9,11 +9,7 @@ export async function flushQuizResults(roomCode: string, state: QuizStateData): 
     let aggregated_results: Record<string, unknown>;
 
     if (question.type === "multiple_choice") {
-      const raw = await getQuestionAnswers(roomCode, question.id);
-      const votes: Record<string, number> = {};
-      for (const [key, value] of Object.entries(raw)) {
-        votes[key] = Number(value);
-      }
+      const votes = await getQuestionAnswers(roomCode, question.id);
       aggregated_results = { votes };
     } else {
       const answers = await getOpenTextAnswers(roomCode, question.id);
