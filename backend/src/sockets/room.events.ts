@@ -1,5 +1,6 @@
 import type { Server, Socket } from "socket.io";
 import type { FastifyInstance } from "fastify";
+import { safeOn } from "./safeOn.js";
 import { nanoid } from "nanoid";
 import {
   roomExists,
@@ -15,7 +16,7 @@ import {
 } from "../services/redisState.js";
 
 export function registerRoomEvents(io: Server, socket: Socket, app: FastifyInstance) {
-  socket.on("join_room", async ({ code }: { code: string }) => {
+  safeOn<{ code: string }>(socket, "join_room", async ({ code }) => {
     if (!code || typeof code !== "string") {
       return socket.emit("error", { message: "Invalid room code" });
     }
@@ -33,7 +34,7 @@ export function registerRoomEvents(io: Server, socket: Socket, app: FastifyInsta
     socket.emit("room_state", { chat, polls });
   });
 
-  socket.on("send_chat", async ({ roomId, content }: { roomId: string; content: string }) => {
+  safeOn<{ roomId: string; content: string }>(socket, "send_chat", async ({ roomId, content }) => {
     if (!content || typeof content !== "string" || content.trim().length === 0) {
       return socket.emit("error", { message: "Message cannot be empty" });
     }
@@ -50,7 +51,7 @@ export function registerRoomEvents(io: Server, socket: Socket, app: FastifyInsta
     io.to(roomId).emit("new_message", message);
   });
 
-  socket.on("delete_chat", async ({ roomId, messageId }: { roomId: string; messageId: string }) => {
+  safeOn<{ roomId: string; messageId: string }>(socket, "delete_chat", async ({ roomId, messageId }) => {
     const messages = await getChatMessages(roomId);
     const target = messages.find((m) => m.id === messageId);
 
@@ -68,7 +69,7 @@ export function registerRoomEvents(io: Server, socket: Socket, app: FastifyInsta
     }
   });
 
-  socket.on("mark_answered", async ({ roomId, messageId }: { roomId: string; messageId: string }) => {
+  safeOn<{ roomId: string; messageId: string }>(socket, "mark_answered", async ({ roomId, messageId }) => {
     const admin = socket.data.admin;
     if (!admin || !admin.admin_id) {
       return socket.emit("error", { message: "Admin access required" });
@@ -87,7 +88,7 @@ export function registerRoomEvents(io: Server, socket: Socket, app: FastifyInsta
     }
   });
 
-  socket.on("create_poll", async ({ roomId, question, options }: { roomId: string; question: string; options: string[] }) => {
+  safeOn<{ roomId: string; question: string; options: string[] }>(socket, "create_poll", async ({ roomId, question, options }) => {
     if (!question || !options || options.length < 2) {
       return socket.emit("error", { message: "Poll requires a question and at least 2 options" });
     }
@@ -113,7 +114,7 @@ export function registerRoomEvents(io: Server, socket: Socket, app: FastifyInsta
     io.to(roomId).emit("poll_created", poll);
   });
 
-  socket.on("submit_poll", async ({ roomId, questionId, optionId }: { roomId: string; questionId: string; optionId: string }) => {
+  safeOn<{ roomId: string; questionId: string; optionId: string }>(socket, "submit_poll", async ({ roomId, questionId, optionId }) => {
     await incrementPollOption(roomId, questionId, optionId);
     const results = await getPollResults(roomId, questionId);
     io.to(roomId).emit("poll_update", { questionId, results });

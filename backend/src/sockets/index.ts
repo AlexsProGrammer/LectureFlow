@@ -46,6 +46,9 @@ export function initWebSockets(server: any, redisClient: Redis, app: FastifyInst
   });
 
   io.on("connection", (socket) => {
+    // A client may send an event named "error"; without a listener Node would
+    // throw and stop the process.
+    socket.on("error", (err) => console.error("socket error", err));
     socket.emit("session", { sessionId: socket.data.sessionId });
     registerRoomEvents(io, socket, app);
     registerQuizEvents(io, socket, app);

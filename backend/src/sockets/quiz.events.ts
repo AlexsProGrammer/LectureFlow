@@ -1,5 +1,6 @@
 import type { Server, Socket } from "socket.io";
 import type { FastifyInstance } from "fastify";
+import { safeOn } from "./safeOn.js";
 import { db } from "../db/index.js";
 import { quizzes, questions, media } from "../db/schema.js";
 import { eq } from "drizzle-orm";
@@ -19,7 +20,7 @@ import { getRoomOwner } from "../services/redisState.js";
 import { flushQuizResults } from "../services/syncService.js";
 
 export function registerQuizEvents(io: Server, socket: Socket, app: FastifyInstance) {
-  socket.on("start_quiz", async ({ roomCode, quizId }: { roomCode: string; quizId: string }) => {
+  safeOn<{ roomCode: string; quizId: string }>(socket, "start_quiz", async ({ roomCode, quizId }) => {
     const admin = socket.data.admin;
     if (!admin || !admin.admin_id) {
       return socket.emit("error", { message: "Admin access required" });
@@ -50,6 +51,10 @@ export function registerQuizEvents(io: Server, socket: Socket, app: FastifyInsta
       })
       .from(questions)
       .where(eq(questions.quiz_id, quizId));
+
+    if (quizQuestions.length === 0) {
+      return socket.emit("error", { message: "Quiz has no questions" });
+    }
 
     const questionIds = quizQuestions.map((q) => q.id);
     const mediaRecords = questionIds.length > 0
@@ -87,7 +92,7 @@ export function registerQuizEvents(io: Server, socket: Socket, app: FastifyInsta
     });
   });
 
-  socket.on("submit_answer", async ({ roomCode, questionId, answer }: { roomCode: string; questionId: string; answer: string }) => {
+  safeOn<{ roomCode: string; questionId: string; answer: string }>(socket, "submit_answer", async ({ roomCode, questionId, answer }) => {
     if (!isQuizActive(roomCode)) {
       return socket.emit("error", { message: "No active quiz in this room" });
     }
@@ -119,7 +124,7 @@ export function registerQuizEvents(io: Server, socket: Socket, app: FastifyInsta
     }
   });
 
-  socket.on("next_question", async ({ roomCode }: { roomCode: string }) => {
+  safeOn<{ roomCode: string }>(socket, "next_question", async ({ roomCode }) => {
     const admin = socket.data.admin;
     if (!admin || !admin.admin_id) {
       return socket.emit("error", { message: "Admin access required" });
@@ -156,7 +161,7 @@ export function registerQuizEvents(io: Server, socket: Socket, app: FastifyInsta
     });
   });
 
-  socket.on("reveal_solution", async ({ roomCode }: { roomCode: string }) => {
+  safeOn<{ roomCode: string }>(socket, "reveal_solution", async ({ roomCode }) => {
     const admin = socket.data.admin;
     if (!admin || !admin.admin_id) {
       return socket.emit("error", { message: "Admin access required" });
@@ -191,7 +196,7 @@ export function registerQuizEvents(io: Server, socket: Socket, app: FastifyInsta
     });
   });
 
-  socket.on("end_quiz", async ({ roomCode }: { roomCode: string }) => {
+  safeOn<{ roomCode: string }>(socket, "end_quiz", async ({ roomCode }) => {
     const admin = socket.data.admin;
     if (!admin || !admin.admin_id) {
       return socket.emit("error", { message: "Admin access required" });
