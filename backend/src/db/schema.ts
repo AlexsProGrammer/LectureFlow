@@ -95,6 +95,7 @@ export const questions = pgTable(
     explanation: text("explanation"),
     timeLimitSeconds: integer("time_limit_seconds"),
     mediaId: uuid("media_id").references(() => media.id, { onDelete: "set null" }),
+    imageAlt: varchar("image_alt", { length: 300 }),
   },
   (table) => [index("questions_quiz_position_idx").on(table.quizId, table.position)],
 );

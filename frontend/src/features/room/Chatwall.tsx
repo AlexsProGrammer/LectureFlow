@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, Pause, Play } from 'lucide-react'
+import { ArrowDown, Pause, Play, SlidersHorizontal } from 'lucide-react'
+import { Button, IconButton } from '../../components/ui/Button'
+import { controlClass } from '../../components/ui/styles'
 import { useRoomStore } from '../../store/room'
 import { useToastStore } from '../../store/useToastStore'
 import { QuestionCard } from './ChatMessage'
@@ -16,35 +18,40 @@ function HostControls() {
   const setChatOptions = useRoomStore((state) => state.setChatOptions)
   const unblockAll = useRoomStore((state) => state.unblockAll)
   const showNotice = useToastStore((state) => state.showNotice)
-  const button = 'flex items-center gap-1 rounded-md border border-gray-300 px-2 py-1 hover:bg-gray-50'
+  // On a phone they would leave hardly any room for the messages.
+  const [open, setOpen] = useState(false)
+  const id = useId()
 
   return (
-    <div className="flex flex-wrap items-center gap-2 text-xs text-gray-700">
-      <button type="button" className={button} onClick={() => void setChatOptions({ paused: !paused })}>
-        {paused ? <Play size={14} /> : <Pause size={14} />}
+    <>
+    <IconButton label={t('room.chatwall.settings')} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="sm:hidden">
+      <SlidersHorizontal aria-hidden size={18} />
+    </IconButton>
+    <div id={id} className={`${open ? 'flex' : 'hidden'} w-full flex-wrap items-center gap-2 text-sm text-fg-soft sm:flex sm:w-auto`}>
+      <Button onClick={() => void setChatOptions({ paused: !paused })}>
+        {paused ? <Play aria-hidden size={14} /> : <Pause aria-hidden size={14} />}
         {t(paused ? 'room.chatwall.resume' : 'room.chatwall.pause')}
-      </button>
-      <label className="flex items-center gap-1">
+      </Button>
+      <label className="flex items-center gap-2">
         {t('room.chatwall.repliesLabel')}
         <select
           value={replies}
           onChange={(e) => void setChatOptions({ replies: e.target.value as 'everyone' | 'host' })}
-          className="rounded-md border border-gray-300 bg-white px-1 py-1"
+          className={`${controlClass} !w-auto`}
         >
           <option value="everyone">{t('room.chatwall.repliesEveryone')}</option>
           <option value="host">{t('room.chatwall.repliesHost')}</option>
         </select>
       </label>
-      <button
-        type="button"
-        className={button}
+      <Button
         onClick={async () => {
           if (await unblockAll()) showNotice('room.chatwall.unblocked')
         }}
       >
         {t('room.chatwall.unblockAll')}
-      </button>
+      </Button>
     </div>
+    </>
   )
 }
 
@@ -92,11 +99,20 @@ export function Chatwall() {
 
   useEffect(() => toBottom(), [onlyOpen])
 
+  // Also when the keyboard of a phone takes space away, or the tab is shown again.
+  useEffect(() => {
+    const observer = new ResizeObserver(() => {
+      if (atBottom.current) toBottom()
+    })
+    observer.observe(list.current!)
+    return () => observer.disconnect()
+  }, [])
+
   const filter = (active: boolean) =>
-    `rounded-full px-3 py-1 text-xs font-medium ${active ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-700'}`
+    `min-h-11 rounded-full px-4 text-sm font-medium ${active ? 'bg-primary text-white' : 'bg-subtle text-fg-soft'}`
 
   return (
-    <div className="flex flex-col flex-1 min-h-0">
+    <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-2">
         <div className="flex gap-1">
           <button type="button" aria-pressed={!onlyOpen} className={filter(!onlyOpen)} onClick={() => setOnlyOpen(false)}>
@@ -109,18 +125,24 @@ export function Chatwall() {
         {isHost && <HostControls />}
       </div>
 
-      <div className="relative flex-1 min-h-0">
+      <div className="relative min-h-0 flex-1">
         <div
           ref={list}
+          role="log"
+          aria-label={t('room.chatwall.log')}
+          // Reachable by keyboard, to scroll with the arrows.
+          tabIndex={0}
           onScroll={(e) => {
             const { scrollHeight, scrollTop, clientHeight } = e.currentTarget
+            // A hidden list measures nothing.
+            if (!clientHeight) return
             atBottom.current = scrollHeight - scrollTop - clientHeight < BOTTOM_PX
             if (atBottom.current) setUnread(false)
           }}
-          className="h-full overflow-y-auto px-4 py-4 space-y-3"
+          className="h-full space-y-3 overflow-y-auto px-4 py-4"
         >
           {shown.length === 0 ? (
-            <p className="text-center text-gray-400 mt-12">
+            <p className="mt-12 text-center text-muted">
               {t(all.length === 0 ? 'room.chatwall.empty' : 'room.chatwall.noneOpen')}
             </p>
           ) : (
@@ -131,21 +153,21 @@ export function Chatwall() {
           <button
             type="button"
             onClick={toBottom}
-            className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-indigo-600 px-4 py-2 text-xs font-medium text-white shadow-lg"
+            className="absolute bottom-2 left-1/2 flex min-h-11 -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-primary px-4 text-sm font-medium text-white shadow-lg"
           >
-            <ArrowDown size={14} />
+            <ArrowDown aria-hidden size={14} />
             {t('room.chatwall.newMessages')}
           </button>
         )}
       </div>
 
-      <div className="border-t border-gray-200 bg-white px-4 py-3 shrink-0">
-        <div className="max-w-3xl mx-auto">
+      <div className="shrink-0 border-t border-line bg-surface px-3 py-2">
+        <div className="mx-auto max-w-3xl">
           {paused && (
-            <p className="mb-2 text-xs text-amber-700">{t(isHost ? 'room.chatwall.pausedHost' : 'room.chatwall.paused')}</p>
+            <p className="mb-2 text-xs text-warning">{t(isHost ? 'room.chatwall.pausedHost' : 'room.chatwall.paused')}</p>
           )}
           {!paused && replies === 'host' && !isHost && (
-            <p className="mb-2 text-xs text-gray-500">{t('room.chatwall.hostRepliesOnly')}</p>
+            <p className="mb-2 text-xs text-muted">{t('room.chatwall.hostRepliesOnly')}</p>
           )}
           <Composer placeholder={t('room.chatwall.placeholder')} disabled={paused && !isHost} />
         </div>

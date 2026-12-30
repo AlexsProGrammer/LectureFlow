@@ -1,27 +1,25 @@
 import { useState, type FormEvent } from 'react'
-import { useTranslation } from 'react-i18next'
-import { errorText } from './errorText'
+import { useFormError } from './useFormError'
 
 /** The state every small form needs: running, failed, done. */
-export function useSubmit(send: () => Promise<unknown>) {
-  const { t } = useTranslation()
+export function useSubmit(send: () => Promise<unknown>, fallback: string, fields?: Record<string, string>) {
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
-  const [error, setError] = useState('')
+  const problem = useFormError()
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    setError('')
+    problem.clear()
     setBusy(true)
     try {
       await send()
       setDone(true)
     } catch (err) {
-      setError(errorText(t, err))
+      problem.failWith(err, fallback, fields)
     } finally {
       setBusy(false)
     }
   }
 
-  return { busy, done, error, submit }
+  return { busy, done, errorOf: problem.errorOf, submit }
 }

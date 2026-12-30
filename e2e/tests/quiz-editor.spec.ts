@@ -117,8 +117,8 @@ test('a quiz with image, code, formula and two correct answers survives editing'
   expect(scripts.filter((url) => url.includes('example.invalid'))).toEqual([])
 
   // Leaving with unsaved changes asks first.
-  page.once('dialog', (dialog) => void dialog.dismiss())
   await page.getByRole('button', { name: list.title }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: de.common.cancel }).click()
   await expect(page).toHaveURL(/\/edit$/)
 
   // Another tab saves first: nothing is overwritten, a copy is offered.
@@ -153,11 +153,10 @@ test('a quiz with image, code, formula and two correct answers survives editing'
     buffer: readFileSync(file),
   })
   await expect(items).toHaveCount(4)
-  page.once('dialog', (dialog) => {
-    expect(dialog.message()).toContain(title)
-    void dialog.accept()
-  })
   await original.first().getByRole('button', { name: list.delete }).click()
+  const question = page.getByRole('alertdialog')
+  await expect(question).toContainText(title)
+  await question.getByRole('button', { name: de.common.delete }).click()
   await expect(items).toHaveCount(3)
 
   expect(problems).toEqual([])

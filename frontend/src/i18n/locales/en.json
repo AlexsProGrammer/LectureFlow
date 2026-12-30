@@ -1,6 +1,5 @@
 {
   "lobby": {
-    "title": "LectureFlow",
     "subtitle": "Join a Session",
     "enterCode": "Enter 6-digit code",
     "join": "Join",
@@ -9,20 +8,18 @@
     "createRoom": "Create a room",
     "login": "Log in",
     "register": "Register",
-    "dashboard": "My dashboard"
+    "dashboard": "My dashboard",
+    "codeExample": "ABC234"
   },
   "admin": {
     "login": {
       "title": "Login",
-      "username": "Username",
-      "password": "Password",
       "signIn": "Sign In",
       "forgot": "Forgot password?",
       "joinHint": "This room requires a login. You are anonymous to others in the room. The operator could technically link answers to accounts while the room is open."
     },
     "dashboard": {
       "title": "Dashboard",
-      "welcome": "Welcome, Admin",
       "rooms": "Rooms",
       "active": "Active",
       "createRoom": "Create Room",
@@ -37,20 +34,22 @@
       "closeConfirm": "Close room {{code}}? Chat, polls and a running quiz will be deleted.",
       "extend": "+{{hours}} h",
       "remaining": "{{time}} left",
-      "quizActive": "Quiz running"
+      "quizActive": "Quiz running",
+      "toQuizzes": "Go to the quizzes",
+      "activeRooms": "Active rooms"
     },
     "layout": {
       "logout": "Logout",
       "sidebar": "Navigation",
       "quizzes": "Quizzes",
-      "rooms": "Rooms",
-      "account": "Account"
+      "account": "Account",
+      "superBadge": "Super",
+      "openMenu": "Open menu"
     },
     "setup": {
       "title": "First-Time Setup",
       "subtitle": "Create your Super Admin account",
       "username": "Super Admin Username",
-      "password": "Password",
       "confirmPassword": "Confirm Password",
       "submit": "Create Super Admin",
       "passwordMismatch": "Passwords do not match",
@@ -95,8 +94,8 @@
         "multiple_choice": "Several correct answers",
         "open_text": "Open text"
       },
-      "markOne": "mark the correct one",
-      "markSeveral": "mark all correct ones",
+      "markOne": "Answer options – mark the correct one",
+      "markSeveral": "Answer options – mark all correct ones",
       "isCorrect": "{{option}} is correct",
       "clearCorrect": "Remove mark",
       "survey": "Survey question, no right answer",
@@ -137,12 +136,14 @@
         "UNKNOWN_CORRECT": "The marked option does not exist",
         "OPEN_TEXT_OPTIONS": "Open text questions have no options",
         "TIME_LIMIT": "Between 5 and 3600 seconds"
-      }
+      },
+      "imageAlt": "Image description (optional)",
+      "imageAltHint": "Read out to those who cannot see the image.",
+      "leave": "Leave"
     },
     "account": {
       "title": "Account",
       "currentPassword": "Current password",
-      "newPassword": "New password",
       "changePassword": "Change password",
       "changed": "Password changed. All other devices were logged out.",
       "logoutAll": "Log out everywhere",
@@ -157,13 +158,11 @@
       "participants_other": "{{count}} participants",
       "answered_one": "{{count}} answer",
       "answered_other": "{{count}} answers",
-      "correctShare": "{{percent}} % answered correctly",
+      "correctShare": "{{percent}} answered correctly",
       "export": "Export CSV",
       "delete": "Delete",
       "deleteConfirm": "Delete these results for good?",
-      "noAnswers": "No answers",
       "room": "Room: {{name}}",
-      "view": "View",
       "quizDeleted": "The quiz has been deleted."
     },
     "users": {
@@ -184,8 +183,7 @@
       "deactivate": "Deactivate",
       "resetPassword": "Reset password",
       "delete": "Delete",
-      "deleteConfirm": "Delete “{{name}}” for good? This also deletes {{quizzes}} quizzes and {{results}} saved results, and closes their rooms. Deactivating keeps all of it.",
-      "owns": "{{quizzes}} quizzes, {{results}} results",
+      "deleteConfirm": "Delete “{{name}}” for good? This also deletes {{quizzes}} and {{results}}, and closes their rooms. Deactivating keeps all of it.",
       "linkTitle": "Link to set the password of {{name}}",
       "linkHint": "Works once, within 24 hours. Hand it over personally. It is shown only now.",
       "copy": "Copy link",
@@ -195,20 +193,28 @@
       "inviteHint": "Valid for 7 days and one account. It is shown only now.",
       "noInvites": "No open invites",
       "expires": "valid until {{date}}",
-      "withdraw": "Withdraw"
+      "withdraw": "Withdraw",
+      "roleOf": "Role of {{name}}",
+      "quizCount_one": "{{count}} quiz",
+      "quizCount_other": "{{count}} quizzes",
+      "resultCount_one": "{{count}} result",
+      "resultCount_other": "{{count}} results"
     }
   },
   "common": {
     "language": "Language",
     "loading": "Loading...",
-    "error": "Error",
     "cancel": "Cancel",
     "save": "Save",
     "delete": "Delete",
-    "edit": "Edit",
     "retry": "Try again",
     "back": "Back",
-    "close": "Close"
+    "close": "Close",
+    "confirmTitle": "Are you sure?",
+    "continue": "Continue",
+    "skipToContent": "Skip to content",
+    "reload": "Reload",
+    "reloadHint": "Reload the page to carry on."
   },
   "room": {
     "title": "Live Room",
@@ -216,7 +222,11 @@
     "notFound": "Room not found or expired",
     "tabs": {
       "chatwall": "Chatwall",
-      "quiz": "Quiz"
+      "quiz": "Quiz",
+      "label": "Sections of the room",
+      "unread_one": "{{count}} new message",
+      "unread_other": "{{count}} new messages",
+      "quizRunning": "Quiz running"
     },
     "chatwall": {
       "placeholder": "Type your question...",
@@ -228,7 +238,6 @@
       "removed": "Message removed",
       "reply": "Reply",
       "replyPlaceholder": "Your reply...",
-      "showReplies": "Show all {{count}} replies",
       "hideReplies": "Show less",
       "actions": "Actions",
       "markOpen": "Open again",
@@ -251,7 +260,11 @@
       "paused": "The chatwall is paused. New messages are not possible at the moment.",
       "pausedHost": "The chatwall is paused. Only you can write.",
       "hostRepliesOnly": "Only the host can reply to questions.",
-      "cancel": "Cancel"
+      "log": "Messages",
+      "answered": "Answered",
+      "showReplies_one": "Show {{count}} reply",
+      "showReplies_other": "Show all {{count}} replies",
+      "settings": "Chat settings"
     },
     "poll": {
       "create": "Create Poll",
@@ -262,7 +275,6 @@
       "removeOption": "Remove option",
       "duplicate": "Each option may appear only once.",
       "submit": "Create Poll",
-      "cancel": "Cancel",
       "results": "Results visible",
       "showResults": {
         "live": "Immediately",
@@ -301,20 +313,15 @@
         "noAnswer": "No Answer"
       },
       "noActiveQuiz": "No active quiz",
-      "question": "Question",
-      "of": "of",
       "openTextPlaceholder": "Enter your answer...",
       "liveAnswers": "Live Answers",
       "noAnswersYet": "No answers yet",
-      "selectQuizToStart": "Select a quiz from the list",
       "searchQuiz": "Search quizzes...",
-      "totalVotes": "Responses",
-      "image": "Image of the question",
       "finish": "Finish quiz",
       "confirm": "Confirm answer",
       "several": "Several answers possible",
       "endConfirm": "End the quiz for everyone? The results are saved.",
-      "answeredOf": "{{answered}} of {{participants}} answered",
+      "answeredOf": "Answered: {{answered}} of {{participants}}",
       "timeLeft": "Time left",
       "timeUp": "Time is up",
       "addTime": "+{{seconds}} seconds",
@@ -325,20 +332,37 @@
       "hide": "Hide",
       "hideAnswer": "Hide the answer “{{answer}}”",
       "times": "{{count}}×",
-      "score": "You answered {{correct}} of {{total}} questions correctly.",
       "saved": "The results are saved.",
-      "saving": "Saving the results…",
       "viewResults": "View results",
       "startAnother": "Start another quiz",
       "questions_one": "{{count}} question asked",
-      "questions_other": "{{count}} questions asked"
+      "questions_other": "{{count}} questions asked",
+      "started": "A quiz has started.",
+      "goTo": "Go to the quiz",
+      "options": "Answers",
+      "questionNumber": "Question {{number}}",
+      "questionOf": "Question {{number}} of {{total}}",
+      "imageOf": "Image for question {{number}}",
+      "secondsLeft_one": "{{count}} second left",
+      "secondsLeft_other": "{{count}} seconds left",
+      "score_one": "You answered {{correct}} of {{count}} question correctly.",
+      "score_other": "You answered {{correct}} of {{count}} questions correctly."
     },
     "closed": "This room has ended",
     "reconnecting": "Connection lost. Trying again...",
     "participants_one": "{{count}} participant",
     "participants_other": "{{count}} participants",
     "memberNotice": "You are anonymous to others in this room. The operator could technically link answers to accounts while the room is open.",
-    "full": "This room is full. Trying again…"
+    "full": "This room is full. Trying again…",
+    "state": {
+      "connected": "Connected",
+      "offline": "Offline"
+    },
+    "menu": {
+      "label": "Room menu",
+      "dashboard": "To the dashboard",
+      "close": "Close room"
+    }
   },
   "legal": {
     "imprint": "Legal notice",

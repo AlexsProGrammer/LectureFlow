@@ -2,32 +2,32 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Eye, Flag, SkipForward, Square, TimerOff, TimerReset } from 'lucide-react'
 import { LIMITS } from '@lectureflow/shared/limits'
+import { AnswerBar } from '../../../components/AnswerBar'
+import { Button } from '../../../components/ui/Button'
+import { Card } from '../../../components/ui/Card'
+import { buttonClass } from '../../../components/ui/styles'
 import { useRoomStore } from '../../../store/room'
 import type { QuizView } from '../../../store/room/quiz'
-import { AnswerBar } from '../../../components/AnswerBar'
+import { confirm } from '../../../store/useConfirmStore'
 import { Countdown } from './Countdown'
 import { OpenTextFeed } from './OpenTextFeed'
 import { Explanation, QuestionBody } from './QuestionBody'
 import { QuizHeader } from './QuizHeader'
+import { StartQuizDialog } from './StartQuizDialog'
 import { useSecondsLeft } from './useSecondsLeft'
-
-import { StartQuizModal } from './StartQuizModal'
-
-const button = 'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition'
-const primary = `${button} bg-indigo-600 text-white hover:bg-indigo-700`
-const secondary = `${button} border border-gray-300 bg-white text-gray-700 hover:bg-gray-50`
 
 function EndButton() {
   const { t } = useTranslation()
   const endQuiz = useRoomStore((state) => state.endQuiz)
+  const end = async () => {
+    const message = t('room.quiz.endConfirm')
+    if (await confirm({ message, confirmLabel: t('room.quiz.endQuiz'), danger: true })) await endQuiz()
+  }
   return (
-    <button
-      onClick={() => window.confirm(t('room.quiz.endConfirm')) && void endQuiz()}
-      className={`${button} ml-auto border border-red-300 bg-white text-red-600 hover:bg-red-50`}
-    >
-      <Square className="h-4 w-4" />
+    <Button variant="danger" className="ml-auto" onClick={() => void end()}>
+      <Square aria-hidden className="h-4 w-4" />
       {t('room.quiz.endQuiz')}
-    </button>
+    </Button>
   )
 }
 
@@ -41,15 +41,15 @@ function Question({ quiz }: { quiz: QuizView }) {
   const last = quiz.index + 1 === quiz.total
 
   return (
-    <div className="flex h-full flex-col bg-gray-50">
+    <div className="flex h-full flex-col">
       <QuizHeader quiz={quiz}>
         <Countdown seconds={seconds} />
       </QuizHeader>
 
-      <div className="flex-1 overflow-auto p-6">
+      <div tabIndex={0} className="flex-1 overflow-auto p-4 sm:p-6">
         <div className="mx-auto max-w-3xl space-y-6">
-          <div className="rounded-2xl bg-white p-6 shadow-sm">
-            <QuestionBody question={question} />
+          <Card>
+            <QuestionBody question={question} number={quiz.index + 1} />
             {!open && (
               <div className="mt-4 space-y-2">
                 {question.options.map((option) => (
@@ -63,37 +63,37 @@ function Question({ quiz }: { quiz: QuizView }) {
                 ))}
               </div>
             )}
-            <p className="mt-4 text-sm text-gray-500">
+            <p className="mt-4 text-sm text-muted">
               {t('room.quiz.answeredOf', { answered: quiz.answered, participants: Math.max(participants, quiz.answered) })}
-              {seconds === 0 && <span className="ml-2 font-medium text-red-600">{t('room.quiz.timeUp')}</span>}
+              {seconds === 0 && <span className="ml-2 font-medium text-danger">{t('room.quiz.timeUp')}</span>}
             </p>
             <Explanation text={quiz.solution?.explanation} />
-          </div>
+          </Card>
 
           {open && <OpenTextFeed answers={quiz.openAnswers ?? []} onHide={(id) => void hideAnswer(id)} />}
 
           <div className="flex flex-wrap gap-3">
             {quiz.phase === 'question' ? (
-              <button onClick={() => void revealSolution()} className={primary}>
-                <Eye className="h-4 w-4" />
+              <Button variant="primary" onClick={() => void revealSolution()}>
+                <Eye aria-hidden className="h-4 w-4" />
                 {t('room.quiz.revealSolution')}
-              </button>
+              </Button>
             ) : (
-              <button onClick={() => void nextQuestion()} className={primary}>
-                {last ? <Flag className="h-4 w-4" /> : <SkipForward className="h-4 w-4" />}
+              <Button variant="primary" onClick={() => void nextQuestion()}>
+                {last ? <Flag aria-hidden className="h-4 w-4" /> : <SkipForward aria-hidden className="h-4 w-4" />}
                 {t(last ? 'room.quiz.finish' : 'room.quiz.nextQuestion')}
-              </button>
+              </Button>
             )}
             {quiz.phase === 'question' && quiz.deadline !== null && (
               <>
-                <button onClick={() => void addTime()} className={secondary}>
-                  <TimerReset className="h-4 w-4" />
+                <Button onClick={() => void addTime()}>
+                  <TimerReset aria-hidden className="h-4 w-4" />
                   {t('room.quiz.addTime', { seconds: LIMITS.quizAddSeconds })}
-                </button>
-                <button onClick={() => void stopTimer()} className={secondary}>
-                  <TimerOff className="h-4 w-4" />
+                </Button>
+                <Button onClick={() => void stopTimer()}>
+                  <TimerOff aria-hidden className="h-4 w-4" />
                   {t('room.quiz.stopTimer')}
-                </button>
+                </Button>
               </>
             )}
             <EndButton />
@@ -108,19 +108,19 @@ export function AdminQuizControl() {
   const { t } = useTranslation()
   const quiz = useRoomStore((state) => state.quiz)
   const saveResults = useRoomStore((state) => state.saveResults)
-  const [showModal, setShowModal] = useState(false)
+  const [choosing, setChoosing] = useState(false)
 
-  const modal = <StartQuizModal open={showModal} onClose={() => setShowModal(false)} />
+  const dialog = choosing && <StartQuizDialog onClose={() => setChoosing(false)} />
 
   if (!quiz) {
     return (
-      <div className="flex h-full items-center justify-center bg-gray-50">
+      <div className="flex h-full items-center justify-center p-4">
         <div className="text-center">
-          <p className="mb-4 text-gray-500">{t('room.quiz.noActiveQuiz')}</p>
-          <button onClick={() => setShowModal(true)} className={`${primary} mx-auto px-6 py-3`}>
+          <p className="mb-4 text-muted">{t('room.quiz.noActiveQuiz')}</p>
+          <Button variant="primary" onClick={() => setChoosing(true)}>
             {t('room.quiz.start')}
-          </button>
-          {modal}
+          </Button>
+          {dialog}
         </div>
       </div>
     )
@@ -129,42 +129,37 @@ export function AdminQuizControl() {
   if (quiz.phase !== 'finished') return <Question quiz={quiz} />
 
   return (
-    <div className="flex h-full items-center justify-center overflow-auto bg-gray-50 p-6">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-xl">
-        <h2 className="text-2xl font-bold text-green-700">{t('room.quiz.quizEnded')}</h2>
-        <p className="mt-2 break-words font-medium text-gray-900">{quiz.title}</p>
-        <p className="text-gray-600">{t('room.quiz.questions', { count: quiz.total })}</p>
+    <div tabIndex={0} className="flex h-full justify-center overflow-auto p-4 sm:p-6">
+      <Card className="my-auto w-full max-w-md text-center">
+        <h2 className="text-2xl font-bold text-success">{t('room.quiz.quizEnded')}</h2>
+        <p className="mt-2 break-words font-medium">{quiz.title}</p>
+        <p className="text-muted">{t('room.quiz.questions', { count: quiz.total })}</p>
         {quiz.saved ? (
           <>
-            <p className="mt-4 text-sm text-gray-600">{t('room.quiz.saved')}</p>
+            <p className="mt-4 text-sm text-muted">{t('room.quiz.saved')}</p>
             {/* A new tab, so that the room stays open. */}
-            <a
-              href={`/admin/results/${quiz.runId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-2 inline-block text-sm font-medium text-indigo-600 underline"
-            >
+            <a href={`/admin/results/${quiz.runId}`} target="_blank" rel="noopener noreferrer" className={buttonClass('link')}>
               {t('room.quiz.viewResults')}
             </a>
           </>
         ) : (
-          <div role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          <div role="alert" className="mt-4 rounded-lg bg-danger-soft p-3 text-sm text-danger">
             <p>{t('errors.SAVE_FAILED')}</p>
-            <button onClick={() => void saveResults()} className={`${secondary} mx-auto mt-2`}>
+            <Button className="mt-2" onClick={() => void saveResults()}>
               {t('common.retry')}
-            </button>
+            </Button>
           </div>
         )}
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           {quiz.saved && (
-            <button onClick={() => setShowModal(true)} className={primary}>
+            <Button variant="primary" onClick={() => setChoosing(true)}>
               {t('room.quiz.startAnother')}
-            </button>
+            </Button>
           )}
           <EndButton />
         </div>
-        {modal}
-      </div>
+        {dialog}
+      </Card>
     </div>
   )
 }

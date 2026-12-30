@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBlocker, useNavigate, useParams, type BlockerFunction } from 'react-router-dom'
-import { isAxiosError } from 'axios'
 import { ArrowLeft, Loader2, Plus } from 'lucide-react'
 import { LIMITS } from '@lectureflow/shared/limits'
 import type { Quiz } from '@lectureflow/shared/quiz'
+import { PageHeader } from '../../../components/PageHeader'
+import { Button } from '../../../components/ui/Button'
+import { ErrorState, Spinner } from '../../../components/ui/States'
 import api from '../../../lib/api'
-import { errorText } from '../../../lib/errorText'
+import { errorCode, errorText } from '../../../lib/errorText'
+import { confirm } from '../../../store/useConfirmStore'
 import { useToastStore } from '../../../store/useToastStore'
 import { copyQuestion, newQuestion, problemsOf, toDraft, toInput, type Draft, type Problems } from './draft'
 import { FieldProblem } from './FieldProblem'
@@ -88,10 +91,16 @@ export function QuizEditorPage() {
       [],
     ),
   )
+  const asking = useRef(false)
   useEffect(() => {
-    if (blocker.state !== 'blocked') return
-    if (window.confirm(t('admin.quizEditor.leaveConfirm'))) blocker.proceed()
-    else blocker.reset()
+    if (blocker.state !== 'blocked' || asking.current) return
+    asking.current = true
+    const question = { message: t('admin.quizEditor.leaveConfirm'), confirmLabel: t('admin.quizEditor.leave'), danger: true }
+    void confirm(question).then((leave) => {
+      asking.current = false
+      if (leave) blocker.proceed()
+      else blocker.reset()
+    })
   }, [blocker, t])
 
   const actions = useMemo<QuestionActions>(() => {
@@ -124,7 +133,7 @@ export function QuizEditorPage() {
       setShowProblems(true)
       setSaveError(t('admin.quizEditor.fixProblems'))
       // After the messages are on the page.
-      requestAnimationFrame(() => document.querySelector('[data-problem]')?.scrollIntoView({ block: 'center' }))
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
       return
     }
 
@@ -138,7 +147,7 @@ export function QuizEditorPage() {
       showNotice('admin.quizEditor.saveSuccess')
       if (res.data.id !== quizId) navigate(`/admin/quizzes/${res.data.id}/edit`, { replace: true })
     } catch (err) {
-      if (isAxiosError(err) && err.response?.data?.error?.code === 'QUIZ_CHANGED') setConflict(true)
+      if (errorCode(err) === 'QUIZ_CHANGED') setConflict(true)
       else setSaveError(errorText(t, err))
     } finally {
       setSaving(false)
@@ -146,50 +155,28 @@ export function QuizEditorPage() {
   }
 
   const back = (
-    <button
-      type="button"
-      onClick={() => navigate('/admin/quizzes')}
-      className="mb-4 flex items-center gap-2 text-sm text-gray-600 transition hover:text-gray-900"
-    >
-      <ArrowLeft className="h-4 w-4" />
+    <Button variant="link" className="mb-4" onClick={() => navigate('/admin/quizzes')}>
+      <ArrowLeft aria-hidden className="h-4 w-4" />
       {t('admin.quizzes.title')}
-    </button>
+    </Button>
   )
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center p-8">
-        <Loader2 className="h-6 w-6 animate-spin text-indigo-600" />
-        <span className="ml-2 text-gray-600">{t('common.loading')}</span>
-      </div>
-    )
-  }
+  if (loading) return <Spinner />
 
   // Saving an empty form over a quiz that failed to load would erase it.
   if (loadError) {
     return (
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         {back}
-        <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
-          {loadError}
-        </div>
-        <button
-          type="button"
-          onClick={() => quizId && void load(quizId)}
-          className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-        >
-          {t('common.retry')}
-        </button>
+        <ErrorState message={loadError} onRetry={() => quizId && void load(quizId)} />
       </div>
     )
   }
 
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
       {back}
-      <h1 className="mb-6 text-2xl font-bold text-gray-900">
-        {t(quizId ? 'admin.quizEditor.titleEdit' : 'admin.quizEditor.titleNew')}
-      </h1>
+      <PageHeader title={t(quizId ? 'admin.quizEditor.titleEdit' : 'admin.quizEditor.titleNew')} />
 
       {/* Nothing may change while the request is on its way. */}
       <fieldset disabled={saving} className="min-w-0">
@@ -202,15 +189,16 @@ export function QuizEditorPage() {
               onChange={(e) => setDraft((current) => ({ ...current, title: e.target.value }))}
               maxLength={LIMITS.quizTitle}
               aria-invalid={!!problems.title}
+              aria-describedby={problems.title && 'quiz-title-problem'}
               className={input}
             />
           </label>
-          <FieldProblem problem={problems.title} />
+          <FieldProblem problem={problems.title} id="quiz-title-problem" />
         </div>
 
-        <details className="mb-6 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">
-          <summary className="cursor-pointer font-medium">{t('admin.quizEditor.help.title')}</summary>
-          <dl className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-[auto_1fr]">
+        <details className="mb-6 rounded-lg border border-line bg-surface px-4 text-sm text-fg-soft">
+          <summary className="min-h-11 cursor-pointer py-3 font-medium">{t('admin.quizEditor.help.title')}</summary>
+          <dl className="grid gap-x-4 gap-y-2 pb-3 sm:grid-cols-[auto_1fr]">
             {[
               ['**bold**  *italic*', 'emphasis'],
               ['`x = 1`', 'inlineCode'],
@@ -219,8 +207,8 @@ export function QuizEditorPage() {
               ['$$\n\\sum_{i=1}^{n} i\n$$', 'blockFormula'],
             ].map(([example, key]) => (
               <div key={key} className="contents">
-                <dt>
-                  <code className="whitespace-pre rounded bg-gray-100 px-1 text-xs">{example}</code>
+                <dt className="min-w-0">
+                  <code className="whitespace-pre-wrap rounded bg-subtle px-1 text-xs">{example}</code>
                 </dt>
                 <dd>{t(`admin.quizEditor.help.${key}`)}</dd>
               </div>
@@ -243,58 +231,37 @@ export function QuizEditorPage() {
           type="button"
           onClick={() => setDraft((current) => ({ ...current, questions: [...current.questions, newQuestion()] }))}
           disabled={draft.questions.length >= LIMITS.quizQuestions}
-          className="mb-6 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 py-3 text-sm font-medium text-gray-600 transition hover:border-indigo-400 hover:text-indigo-600 disabled:opacity-50"
+          className="mb-6 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-control py-3 text-sm font-medium text-muted transition hover:border-primary-text hover:text-primary-text disabled:opacity-50"
         >
-          <Plus className="h-4 w-4" />
+          <Plus aria-hidden className="h-4 w-4" />
           {t('admin.quizEditor.addQuestion')}
         </button>
       </fieldset>
 
       {conflict && (
-        <div role="alert" className="mb-4 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">
+        <div role="alert" className="mb-4 rounded-lg bg-warning-soft p-4 text-sm text-warning">
           <p>{t('errors.QUIZ_CHANGED')}</p>
           <div className="mt-3 flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => quizId && void load(quizId)}
-              className="rounded-lg border border-amber-400 px-3 py-1.5 font-medium hover:bg-amber-100"
-            >
-              {t('admin.quizEditor.reload')}
-            </button>
-            <button
-              type="button"
-              onClick={() => void save(true)}
-              className="rounded-lg bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700"
-            >
+            <Button onClick={() => quizId && void load(quizId)}>{t('admin.quizEditor.reload')}</Button>
+            <Button variant="primary" onClick={() => void save(true)}>
               {t('admin.quizEditor.saveAsCopy')}
-            </button>
+            </Button>
           </div>
         </div>
       )}
       {saveError && (
-        <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
+        <p role="alert" className="mb-4 rounded-lg bg-danger-soft p-3 text-sm text-danger">
           {saveError}
-        </div>
+        </p>
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={() => void save()}
-          disabled={saving || uploads > 0 || conflict}
-          className="flex items-center gap-2 rounded-lg bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
-        >
-          {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+        <Button variant="primary" onClick={() => void save()} disabled={saving || uploads > 0 || conflict}>
+          {saving && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
           {t(saving ? 'admin.quizEditor.saving' : 'admin.quizEditor.save')}
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/admin/quizzes')}
-          className="rounded-lg border border-gray-300 px-6 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-        >
-          {t('common.back')}
-        </button>
-        {dirty && <span className="text-sm text-gray-500">{t('admin.quizEditor.unsaved')}</span>}
+        </Button>
+        <Button onClick={() => navigate('/admin/quizzes')}>{t('common.back')}</Button>
+        {dirty && <span className="text-sm text-muted">{t('admin.quizEditor.unsaved')}</span>}
       </div>
     </div>
   )

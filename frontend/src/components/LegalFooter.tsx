@@ -13,9 +13,9 @@ export function LegalFooter() {
   if (links.length === 0) return null
 
   return (
-    <footer className="fixed bottom-1 right-4 z-40 flex gap-4 text-xs text-gray-500">
+    <footer className="flex flex-wrap justify-center gap-4 text-sm text-muted">
       {links.map((link) => (
-        <a key={link.label} href={link.href!} target="_blank" rel="noreferrer" className="hover:underline">
+        <a key={link.label} href={link.href!} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center hover:underline">
           {link.label}
         </a>
       ))}

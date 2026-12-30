@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Invite } from '@lectureflow/shared/access'
+import { SecretLink } from '../../../components/SecretLink'
+import { Button } from '../../../components/ui/Button'
+import { Select } from '../../../components/ui/Field'
+import { EmptyState, ErrorState, Spinner } from '../../../components/ui/States'
 import api from '../../../lib/api'
 import { errorText } from '../../../lib/errorText'
-import { SecretLink } from './SecretLink'
-
-const action = 'rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50'
+import { formatDateTime } from '../../../lib/format'
 
 export function InviteList() {
   const { t, i18n } = useTranslation()
-  const [invites, setInvites] = useState<Invite[]>([])
+  const [invites, setInvites] = useState<Invite[] | null>(null)
   const [role, setRole] = useState<Invite['role']>('user')
   const [link, setLink] = useState('')
   const [error, setError] = useState('')
@@ -38,30 +40,32 @@ export function InviteList() {
 
   return (
     <section className="mt-10">
-      <h2 className="mb-3 text-lg font-semibold text-gray-800">{t('admin.users.invites')}</h2>
+      <h2 className="mb-3 text-lg font-semibold">{t('admin.users.invites')}</h2>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <select value={role} onChange={(e) => setRole(e.target.value as Invite['role'])} aria-label={t('admin.users.role')} className={action}>
+        <Select label={t('admin.users.role')} hideLabel value={role} onChange={(e) => setRole(e.target.value as Invite['role'])}>
           <option value="user">{t('admin.users.roles.user')}</option>
           <option value="admin">{t('admin.users.roles.admin')}</option>
-        </select>
-        <button onClick={() => void run(async () => setLink((await api.post('/invites', { role })).data.link))} className={action}>
+        </Select>
+        <Button onClick={() => void run(async () => setLink((await api.post('/invites', { role })).data.link))}>
           {t('admin.users.invite')}
-        </button>
+        </Button>
       </div>
-      {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
+      {error && invites && <p role="alert" className="mb-3 text-sm text-danger">{error}</p>}
       {link && <SecretLink key={link} title={t('admin.users.inviteTitle')} hint={t('admin.users.inviteHint')} link={link} copyLabel={t('admin.users.copy')} />}
-      {invites.length === 0 ? (
-        <p className="mt-3 text-sm text-gray-500">{t('admin.users.noInvites')}</p>
+      {!invites ? (
+        error ? <ErrorState message={error} onRetry={() => void run(async () => {})} /> : <Spinner />
+      ) : invites.length === 0 ? (
+        <EmptyState>{t('admin.users.noInvites')}</EmptyState>
       ) : (
-        <ul className="mt-3 divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
+        <ul className="mt-3 divide-y divide-line rounded-xl border border-line bg-surface">
           {invites.map((invite) => (
-            <li key={invite.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
+            <li key={invite.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-sm">
               <span>
-                {t(`admin.users.roles.${invite.role}`)} · {t('admin.users.expires', { date: new Date(invite.expiresAt).toLocaleString(i18n.language) })}
+                {t(`admin.users.roles.${invite.role}`)} · {t('admin.users.expires', { date: formatDateTime(invite.expiresAt, i18n.language) })}
               </span>
-              <button onClick={() => void run(() => api.delete(`/invites/${invite.id}`))} className="text-red-600 hover:underline">
+              <Button variant="danger" onClick={() => void run(() => api.delete(`/invites/${invite.id}`))}>
                 {t('admin.users.withdraw')}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

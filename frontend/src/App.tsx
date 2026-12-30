@@ -1,5 +1,6 @@
 import { RouterProvider } from 'react-router-dom'
-import { Toaster } from './components/Toaster'
+import { ConfirmDialog } from './components/ui/ConfirmDialog'
+import { Toaster } from './components/ui/Toaster'
 import { router } from './router'
 
 function App() {
@@ -7,6 +8,7 @@ function App() {
     <>
       <RouterProvider router={router} />
       <Toaster />
+      <ConfirmDialog />
     </>
   )
 }

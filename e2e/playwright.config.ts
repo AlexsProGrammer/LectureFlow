@@ -8,13 +8,14 @@ if (!EXTERNAL_URL) applyTestEnv()
 export default defineConfig({
   testDir: './tests',
   globalSetup: './setup.ts',
-  // Both files share one server.
+  // All files share one server.
   workers: 1,
   timeout: 90_000,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL: WEB_URL, trace: 'retain-on-failure' },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // The app follows the browser; the tests read the German texts.
+  use: { baseURL: WEB_URL, trace: 'retain-on-failure', locale: 'de-DE' },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], locale: 'de-DE' } }],
   webServer: EXTERNAL_URL ? [] : [
     {
       command: 'pnpm --filter @lectureflow/backend test:prepare && pnpm --filter @lectureflow/backend start',

@@ -1,6 +1,6 @@
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useToastStore } from '../store/useToastStore'
+import { useToastStore } from '../../store/useToastStore'
 
 export function Toaster() {
   const { t } = useTranslation()
@@ -13,11 +13,16 @@ export function Toaster() {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="pointer-events-auto flex max-w-md items-center gap-3 rounded-lg bg-gray-900 px-4 py-3 text-sm text-white shadow-lg"
+          className="pointer-events-auto flex max-w-md items-center gap-2 rounded-lg bg-gray-900 py-1 pl-4 pr-1 text-sm text-white shadow-lg"
         >
           <span>{t([toast.key, 'errors.UNKNOWN'])}</span>
-          <button onClick={() => dismiss(toast.id)} aria-label={t('common.close')} className="text-gray-300 hover:text-white">
-            <X size={16} />
+          <button
+            type="button"
+            onClick={() => dismiss(toast.id)}
+            aria-label={t('common.close')}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded text-gray-300 hover:text-white"
+          >
+            <X size={16} aria-hidden />
           </button>
         </div>
       ))}

@@ -2,6 +2,86 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Every text colour reaches 4.5:1 on the surfaces it is used on. */
+:root {
+  color-scheme: light dark;
+  --c-canvas: 249 250 251;
+  --c-surface: 255 255 255;
+  --c-subtle: 243 244 246;
+  --c-line: 229 231 235;
+  --c-control: 107 114 128;
+  --c-fg: 17 24 39;
+  --c-fg-soft: 55 65 81;
+  --c-muted: 75 85 99;
+  --c-primary: 79 70 229;
+  --c-primary-hover: 67 56 202;
+  --c-primary-text: 67 56 202;
+  --c-primary-soft: 238 242 255;
+  --c-danger: 185 28 28;
+  --c-danger-soft: 254 242 242;
+  --c-danger-solid: 185 28 28;
+  --c-success: 22 101 52;
+  --c-success-soft: 240 253 244;
+  --c-warning: 146 64 14;
+  --c-warning-soft: 255 251 235;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --c-canvas: 11 15 25;
+    --c-surface: 24 31 46;
+    --c-subtle: 38 46 63;
+    --c-line: 55 65 81;
+    --c-control: 136 146 164;
+    --c-fg: 243 244 246;
+    --c-fg-soft: 209 213 219;
+    --c-muted: 176 184 198;
+    --c-primary-hover: 67 56 202;
+    --c-primary-text: 165 180 252;
+    --c-primary-soft: 39 38 84;
+    --c-danger: 252 165 165;
+    --c-danger-soft: 69 26 30;
+    --c-success: 134 239 172;
+    --c-success-soft: 17 54 37;
+    --c-warning: 252 211 77;
+    --c-warning-soft: 64 45 14;
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-canvas text-fg;
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--c-primary-text));
+    outline-offset: 2px;
+  }
+  /* Only reached by the skip link or by script, never by tabbing. */
+  [tabindex='-1']:focus-visible {
+    outline: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+.drawer[open] {
+  animation: slide-in 0.2s ease-out;
+}
+
 /* Markdown of questions, options and explanations (Tailwind resets these). */
 .rich-text {
   min-width: 0;
@@ -19,7 +99,7 @@
   padding-left: 1.5em;
 }
 .rich-text a {
-  color: #4f46e5;
+  color: rgb(var(--c-primary-text));
   text-decoration: underline;
 }
 .rich-text table {
@@ -29,21 +109,23 @@
 }
 .rich-text th,
 .rich-text td {
-  border: 1px solid #d1d5db;
+  border: 1px solid rgb(var(--c-line));
   padding: 0.25em 0.75em;
 }
 .rich-text :not(pre) > code {
   border-radius: 0.25rem;
-  background: #f3f4f6;
+  background: rgb(var(--c-subtle));
   padding: 0.1em 0.3em;
   font-size: 0.9em;
 }
-/* Long lines scroll sideways instead of widening the page on phones. */
+/* Long lines scroll sideways instead of widening the page on phones.
+   Code stays light in both modes: the highlighting colours are made for that. */
 .rich-text pre {
   overflow-x: auto;
   border: 1px solid #e5e7eb;
   border-radius: 0.5rem;
   background: #f9fafb;
+  color: #24292e;
   text-align: left;
   font-weight: 400;
   font-size: 0.875rem;
@@ -53,6 +135,10 @@
   width: max-content;
   min-width: 100%;
   background: transparent;
+}
+/* The stock comment grey is below 4.5:1. */
+.rich-text .hljs-comment {
+  color: #57606a;
 }
 .rich-text .katex-display {
   overflow-x: auto;

@@ -3,8 +3,15 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Clock, Pencil, Trash2 } from 'lucide-react'
 import { LIMITS, ROOM_EXTEND_HOURS } from '@lectureflow/shared/limits'
+import { Badge } from '../../components/ui/Badge'
+import { Button, IconButton } from '../../components/ui/Button'
+import { Card } from '../../components/ui/Card'
+import { Input } from '../../components/ui/Field'
+import { buttonClass } from '../../components/ui/styles'
 import api from '../../lib/api'
 import { errorText } from '../../lib/errorText'
+import { formatDuration } from '../../lib/format'
+import { confirm } from '../../store/useConfirmStore'
 
 export interface Room {
   code: string
@@ -32,17 +39,9 @@ function useMinutesLeft(expiresAt: number) {
 }
 
 export function RoomCard({ room, onChanged, onError }: RoomCardProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [name, setName] = useState<string | null>(null)
   const minutes = useMinutesLeft(room.expiresAt)
-  const time = [
-    [Math.floor(minutes / 1440), 'd'],
-    [Math.floor((minutes % 1440) / 60), 'h'],
-    [minutes % 60, 'min'],
-  ]
-    .filter(([value]) => value)
-    .map((part) => part.join(' '))
-    .join(' ')
 
   const run = async (change: () => Promise<unknown>) => {
     try {
@@ -60,72 +59,57 @@ export function RoomCard({ room, onChanged, onError }: RoomCardProps) {
     void run(() => api.patch(`/rooms/${room.code}`, { name: next.trim() }))
   }
 
-  const closeRoom = () => {
-    if (!window.confirm(t('admin.dashboard.closeConfirm', { code: room.code.toUpperCase() }))) return
+  const closeRoom = async () => {
+    const message = t('admin.dashboard.closeConfirm', { code: room.code.toUpperCase() })
+    if (!(await confirm({ message, confirmLabel: t('admin.dashboard.close'), danger: true }))) return
     void run(() => api.delete(`/rooms/${room.code}`))
   }
 
-  const action = 'flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium transition hover:bg-gray-50'
-
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
+    <Card>
       {name === null ? (
         <div className="flex items-center justify-between gap-2">
-          <h3 className="min-w-0 truncate text-lg font-bold text-gray-900">{room.name || room.code.toUpperCase()}</h3>
-          <button
-            onClick={() => setName(room.name)}
-            className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-            title={t('admin.dashboard.rename')}
-          >
-            <Pencil className="h-4 w-4" />
-          </button>
+          <h3 className="min-w-0 truncate text-lg font-bold">{room.name || room.code.toUpperCase()}</h3>
+          <IconButton label={t('admin.dashboard.rename')} onClick={() => setName(room.name)}>
+            <Pencil aria-hidden className="h-4 w-4" />
+          </IconButton>
         </div>
       ) : (
         <form onSubmit={rename} className="flex gap-2">
-          <input
+          <Input
+            label={t('admin.dashboard.roomName')}
+            hideLabel
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && setName(null)}
             maxLength={LIMITS.roomName}
-            aria-label={t('admin.dashboard.roomName')}
-            className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-1 text-sm"
+            className="flex-1"
           />
-          <button type="submit" className={action}>
-            {t('common.save')}
-          </button>
+          <Button type="submit">{t('common.save')}</Button>
         </form>
       )}
-      <p className="mt-1 text-sm text-gray-500">
+      <p className="mt-1 text-sm text-muted">
         {t('admin.dashboard.roomCode')}: <span className="font-mono">{room.code.toUpperCase()}</span>
       </p>
-      {room.hasActiveQuiz && (
-        <span className="mt-1 inline-block rounded bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-700">
-          {t('admin.dashboard.quizActive')}
-        </span>
-      )}
-      <p className="mt-2 text-xs text-gray-400">{t('admin.dashboard.remaining', { time: time || '0 min' })}</p>
-      <Link
-        to={`/room/${room.code}`}
-        target="_blank"
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-      >
+      {room.hasActiveQuiz && <Badge tone="primary">{t('admin.dashboard.quizActive')}</Badge>}
+      <p className="mt-2 text-xs text-muted">
+        {t('admin.dashboard.remaining', { time: formatDuration(minutes, i18n.language) })}
+      </p>
+      <Link to={`/room/${room.code}`} target="_blank" className={buttonClass('secondary', 'mt-3 w-full')}>
         {t('admin.dashboard.joinRoom')}
-        <ArrowRight className="h-3.5 w-3.5" />
+        <ArrowRight aria-hidden className="h-3.5 w-3.5" />
       </Link>
-      <div className="mt-2 flex justify-between gap-2">
-        <button
-          onClick={() => void run(() => api.post(`/rooms/${room.code}/extend`, { hours: ROOM_EXTEND_HOURS }))}
-          className={`${action} text-gray-700`}
-        >
-          <Clock className="h-3.5 w-3.5" />
+      <div className="mt-2 flex flex-wrap justify-between gap-2">
+        <Button onClick={() => void run(() => api.post(`/rooms/${room.code}/extend`, { hours: ROOM_EXTEND_HOURS }))}>
+          <Clock aria-hidden className="h-3.5 w-3.5" />
           {t('admin.dashboard.extend', { hours: ROOM_EXTEND_HOURS })}
-        </button>
-        <button onClick={closeRoom} className={`${action} text-red-600`}>
-          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+        <Button variant="danger" onClick={() => void closeRoom()}>
+          <Trash2 aria-hidden className="h-3.5 w-3.5" />
           {t('admin.dashboard.close')}
-        </button>
+        </Button>
       </div>
-    </div>
+    </Card>
   )
 }

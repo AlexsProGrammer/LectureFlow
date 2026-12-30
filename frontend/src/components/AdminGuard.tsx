@@ -4,6 +4,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../store/useAuthStore'
 import { useConfigStore } from '../store/useConfigStore'
 import { useSetupStore } from '../store/useSetupStore'
+import { ErrorState, Spinner } from './ui/States'
 
 /** Waits for the server before any admin page is shown. */
 export function AdminGuard() {
@@ -22,26 +23,23 @@ export function AdminGuard() {
 
   if (status === 'error' || (failed && hasSuperAdmin === null)) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 px-4 text-center">
-        <p role="alert" className="text-red-600">{t('errors.UNREACHABLE')}</p>
-        <button
-          onClick={() => {
+      <main className="flex min-h-dvh items-center justify-center bg-canvas px-4">
+        <ErrorState
+          message={t('errors.UNREACHABLE')}
+          onRetry={() => {
             checkStatus()
             load()
           }}
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700"
-        >
-          {t('common.retry')}
-        </button>
-      </div>
+        />
+      </main>
     )
   }
 
   if (hasSuperAdmin === null || status === 'loading') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50">
-        <p className="text-gray-500">{t('common.loading')}</p>
-      </div>
+      <main className="flex min-h-dvh items-center justify-center bg-canvas">
+        <Spinner />
+      </main>
     )
   }
 

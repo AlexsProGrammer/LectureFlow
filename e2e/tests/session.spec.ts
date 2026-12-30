@@ -119,7 +119,8 @@ async function cuttableNetwork(page: Page) {
   }
 }
 
-const openTab = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
+const confirmWith = (page: Page, name: string) =>
+  page.getByRole('alertdialog').getByRole('button', { name, exact: true }).click()
 
 test('a host and two students run a full session', async ({ browser, page: dashboard, request }) => {
   const { title, choiceId } = await createQuiz(request)
@@ -135,7 +136,7 @@ test('a host and two students run a full session', async ({ browser, page: dashb
   const code = (await dashboard.locator('strong').innerText()).toLowerCase()
   // The room opens in a new tab, where the cookie still makes us the host.
   const newTab = dashboard.waitForEvent('popup')
-  await dashboard.getByRole('link', { name: de.admin.dashboard.joinRoom }).click()
+  await dashboard.locator(`a[href="/room/${code}"]`).click()
   const host = await newTab
   watchPolicy(host)
   await expect(host.getByRole('button', { name: de.room.poll.create })).toBeVisible()
@@ -174,8 +175,8 @@ test('a host and two students run a full session', async ({ browser, page: dashb
   await anna.getByRole('button', { name: de.room.chatwall.filterOpen }).click()
   await expect(anna.getByText(markup)).toHaveCount(0)
   await anna.getByRole('button', { name: de.room.chatwall.filterAll }).click()
-  host.once('dialog', (dialog) => void dialog.accept())
   await hostAction(de.room.chatwall.delete)
+  await confirmWith(host, de.common.delete)
   for (const page of [anna, ben]) {
     await expect(page.getByText(markup)).toHaveCount(0)
     await expect(page.getByText('I wonder too')).toHaveCount(0)
@@ -186,23 +187,23 @@ test('a host and two students run a full session', async ({ browser, page: dashb
   await host.getByPlaceholder(de.room.poll.questionPlaceholder).fill('Break now?')
   await host.getByPlaceholder('Option 1').fill('Yes')
   await host.getByPlaceholder('Option 2').fill('No')
-  await host.locator('.fixed').getByRole('button', { name: de.room.poll.submit }).click()
+  await host.getByRole('dialog').getByRole('button', { name: de.room.poll.submit }).click()
   await anna.getByRole('button', { name: 'Yes', exact: true }).click()
   // Without a vote of his own, Ben sees no numbers yet.
-  await expect(ben.getByText('(100%)')).toHaveCount(0)
+  await expect(ben.getByText('(100 %)')).toHaveCount(0)
   await ben.getByRole('button', { name: 'No', exact: true }).click()
-  await expect(host.getByText('1 (50%)')).toHaveCount(2)
+  await expect(host.getByText('1 (50 %)')).toHaveCount(2)
   await expect(host.getByText(de.room.poll.votes_other.replace('{{count}}', '2'))).toBeVisible()
 
   // The quiz. A reload brings back the current question for everyone.
-  const quizTab = async (page: Page) => openTab(page, de.room.tabs.quiz)
-  const reload = async (page: Page) => {
-    await page.reload()
-    await quizTab(page)
-  }
-  for (const page of [host, anna, ben]) await quizTab(page)
+  // The wide host sees chat and quiz side by side, without tabs.
+  await expect(host.getByRole('tablist')).toHaveCount(0)
   await host.getByRole('button', { name: quizText.start }).click()
   await host.getByRole('button', { name: title }).click()
+  // The quiz takes the students there by itself.
+  for (const page of [anna, ben]) {
+    await expect(page.getByRole('tab', { name: new RegExp(`^${de.room.tabs.quiz}`) })).toHaveAttribute('aria-selected', 'true')
+  }
   // The verdict below the options, not the tag on a single option.
   const verdict = (page: Page, name: string) => page.getByRole('paragraph').filter({ hasText: new RegExp(`^${name}$`) })
   const next = () => host.getByRole('button', { name: quizText.nextQuestion }).click()
@@ -223,8 +224,8 @@ test('a host and two students run a full session', async ({ browser, page: dashb
   await ben.getByRole('button', { name: quizText.confirm }).click()
   await expect(anna.getByText(quizText.answerSent)).toBeVisible()
   const voters = await Promise.all(Array.from({ length: 4 }, () => voteWithoutBrowser(code, choiceId, 'paris')))
-  await expect(host.getByText('5 (83%)')).toBeVisible()
-  await expect(host.getByText('1 (17%)')).toBeVisible()
+  await expect(host.getByText('5 (83 %)')).toBeVisible()
+  await expect(host.getByText('1 (17 %)')).toBeVisible()
   await expect(host.getByText(answeredOf(6, 6))).toBeVisible()
   voters.forEach((socket) => socket.disconnect())
   await reveal()
@@ -240,10 +241,10 @@ test('a host and two students run a full session', async ({ browser, page: dashb
   await ben.getByRole('checkbox', { name: 'Mars' }).check()
   await ben.getByRole('button', { name: quizText.submitAnswer }).click()
   await expect(ben.getByText(quizText.answerSent)).toBeVisible()
-  for (const page of [host, anna, ben]) await reload(page)
+  for (const page of [host, anna, ben]) await page.reload()
   await expect(anna.getByRole('checkbox', { name: 'Venus' })).toBeChecked()
   await expect(anna.getByRole('checkbox', { name: 'Venus' })).toBeDisabled()
-  await expect(host.getByText('2 (100%)')).toBeVisible()
+  await expect(host.getByText('2 (100 %)')).toBeVisible()
   await reveal()
   await expect(verdict(anna, quizText.result.incorrect)).toHaveCount(0)
   await expect(verdict(ben, quizText.result.incorrect)).toBeVisible()
@@ -274,7 +275,7 @@ test('a host and two students run a full session', async ({ browser, page: dashb
 
   // Finish: everyone gets a summary, and the results are stored.
   await host.getByRole('button', { name: quizText.finish }).click()
-  const score = (correct: number) => quizText.score.replace('{{correct}}', `${correct}`).replace('{{total}}', '2')
+  const score = (correct: number) => quizText.score_other.replace('{{correct}}', `${correct}`).replace('{{count}}', '2')
   await expect(anna.getByText(score(2))).toBeVisible()
   await expect(ben.getByText(score(0))).toBeVisible()
   await expect(host.getByText(quizText.saved)).toBeVisible()
@@ -283,11 +284,11 @@ test('a host and two students run a full session', async ({ browser, page: dashb
   await host.getByRole('link', { name: quizText.viewResults }).click()
   const results = await opened
   watchPolicy(results)
-  const question = (number: number) => results.getByRole('region', { name: `${quizText.question} ${number}` })
-  await expect(question(1).getByText('5 (83%)')).toBeVisible()
-  await expect(question(2).getByText(de.admin.results.correctShare.replace('{{percent}}', '50'))).toBeVisible()
+  const question = (number: number) => results.getByRole('region', { name: quizText.questionNumber.replace('{{number}}', `${number}`) })
+  await expect(question(1).getByText('5 (83 %)')).toBeVisible()
+  await expect(question(2).getByText(de.admin.results.correctShare.replace('{{percent}}', '50 %'))).toBeVisible()
   await expect(question(3).getByText('No idea', { exact: true })).toBeVisible()
-  await expect(question(4).getByText('1 (100%)')).toBeVisible()
+  await expect(question(4).getByText('1 (100 %)')).toBeVisible()
 
   const download = results.waitForEvent('download')
   await results.getByRole('link', { name: de.admin.results.export }).click()
@@ -304,8 +305,8 @@ test('a host and two students run a full session', async ({ browser, page: dashb
     '4;Liked it?;single_choice;Not really;;0;1;0',
   ])
 
-  host.once('dialog', (dialog) => void dialog.accept())
   await host.getByRole('button', { name: quizText.endQuiz }).click()
+  await confirmWith(host, quizText.endQuiz)
   await expect(anna.getByText(quizText.waiting)).toBeVisible()
 
   expect(violations).toEqual([])

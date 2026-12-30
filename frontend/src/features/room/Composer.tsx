@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Send } from 'lucide-react'
 import { LIMITS } from '@lectureflow/shared/limits'
+import { controlClass } from '../../components/ui/styles'
 import { useRoomStore } from '../../store/room'
 
 interface ComposerProps {
@@ -46,6 +47,7 @@ export function Composer({ placeholder, disabled, autoFocus, parentId, onSent }:
             }
           }}
           placeholder={placeholder}
+          aria-label={placeholder}
           disabled={disabled}
           autoFocus={autoFocus}
           spellCheck={false}
@@ -54,21 +56,21 @@ export function Composer({ placeholder, disabled, autoFocus, parentId, onSent }:
           data-gramm="false"
           rows={1}
           maxLength={LIMITS.chatMessage}
-          className="min-w-0 flex-1 resize-none rounded-lg border border-gray-300 px-4 py-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-gray-100"
+          className={`${controlClass} flex-1 resize-none`}
         />
         <button
           type="button"
           onClick={() => void submit()}
           disabled={!canSend}
-          className="rounded-lg bg-indigo-600 p-3 text-white transition hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
           aria-label={t('room.chatwall.send')}
         >
-          <Send size={18} />
+          <Send aria-hidden size={18} />
         </button>
       </div>
       {input.length >= LIMITS.chatCounterFrom && (
-        <p className="mt-1 text-right text-xs text-gray-500">
-          {input.length} / {LIMITS.chatMessage}
+        <p className="mt-1 text-right text-xs text-muted">
+          {input.length} {'/'} {LIMITS.chatMessage}
         </p>
       )}
     </div>

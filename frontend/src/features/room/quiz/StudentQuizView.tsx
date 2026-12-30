@@ -6,6 +6,10 @@ import { useRoomStore } from '../../../store/room'
 import type { Answer, QuizView } from '../../../store/room/quiz'
 import { AnswerBar } from '../../../components/AnswerBar'
 import { LazyRichText } from '../../../components/LazyRichText'
+import { Badge } from '../../../components/ui/Badge'
+import { Button } from '../../../components/ui/Button'
+import { Card } from '../../../components/ui/Card'
+import { controlClass } from '../../../components/ui/styles'
 import { Countdown } from './Countdown'
 import { OpenTextFeed } from './OpenTextFeed'
 import { Explanation, QuestionBody } from './QuestionBody'
@@ -17,9 +21,6 @@ function isRight(answer: Answer | undefined, correct: string[]) {
   const chosen = answer?.optionIds ?? []
   return chosen.length === correct.length && correct.every((id) => chosen.includes(id))
 }
-
-const submitButton =
-  'mt-4 rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50'
 
 /** The phase `question`: choose, then confirm, so that a slip of the finger does not count. */
 function Answering({ quiz, closed }: { quiz: QuizView; closed: boolean }) {
@@ -49,13 +50,13 @@ function Answering({ quiz, closed }: { quiz: QuizView; closed: boolean }) {
           aria-label={t('room.quiz.yourAnswer')}
           disabled={locked}
           maxLength={LIMITS.openAnswer}
-          className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-60"
+          className={controlClass}
           rows={4}
         />
         {!quiz.hasAnswered && (
-          <button onClick={() => void submit({ text: draft.trim() })} disabled={locked || !draft.trim()} className={submitButton}>
+          <Button variant="primary" className="mt-4" onClick={() => void submit({ text: draft.trim() })} disabled={locked || !draft.trim()}>
             {t('room.quiz.submitAnswer')}
-          </button>
+          </Button>
         )}
       </div>
     )
@@ -64,13 +65,15 @@ function Answering({ quiz, closed }: { quiz: QuizView; closed: boolean }) {
   const selected = quiz.hasAnswered ? (mine?.optionIds ?? []) : chosen
   return (
     <fieldset className="mt-6 space-y-3">
-      <legend className="mb-2 text-sm text-gray-500">{several && t('room.quiz.several')}</legend>
+      <legend className={several ? 'mb-2 text-sm text-muted' : 'sr-only'}>
+        {t(several ? 'room.quiz.several' : 'room.quiz.options')}
+      </legend>
       {question.options.map((option) => (
         <label
           key={option.id}
-          className={`flex items-center gap-3 rounded-lg border-2 px-4 py-3 text-sm font-medium transition focus-within:ring-2 focus-within:ring-indigo-300 ${
-            selected.includes(option.id) ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-gray-200 bg-white text-gray-700'
-          } ${locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-indigo-300'}`}
+          className={`flex min-h-11 items-center gap-3 rounded-lg border-2 px-4 py-3 text-sm font-medium transition ${
+            selected.includes(option.id) ? 'border-primary-text bg-primary-soft text-primary-text' : 'border-line'
+          } ${locked ? 'cursor-not-allowed' : 'cursor-pointer hover:border-primary-text'}`}
         >
           <input
             type={several ? 'checkbox' : 'radio'}
@@ -82,7 +85,7 @@ function Answering({ quiz, closed }: { quiz: QuizView; closed: boolean }) {
                 !several ? [option.id] : e.target.checked ? [...chosen, option.id] : chosen.filter((id) => id !== option.id),
               )
             }
-            className="shrink-0 accent-indigo-600"
+            className="h-5 w-5 shrink-0 accent-indigo-600"
           />
           <span className="min-w-0">
             <LazyRichText text={option.text} inline />
@@ -90,9 +93,9 @@ function Answering({ quiz, closed }: { quiz: QuizView; closed: boolean }) {
         </label>
       ))}
       {!quiz.hasAnswered && (
-        <button onClick={() => void submit({ optionIds: chosen })} disabled={locked || !chosen.length} className={submitButton}>
+        <Button variant="primary" onClick={() => void submit({ optionIds: chosen })} disabled={locked || !chosen.length}>
           {t(several ? 'room.quiz.submitAnswer' : 'room.quiz.confirm')}
-        </button>
+        </Button>
       )}
     </fieldset>
   )
@@ -107,22 +110,22 @@ function Verdict({ quiz }: { quiz: QuizView }) {
 
   if (!quiz.hasAnswered) {
     return (
-      <p className={`${badge} bg-gray-100 text-gray-600`}>
-        <MinusCircle className="h-5 w-5" />
+      <p className={`${badge} bg-subtle text-fg-soft`}>
+        <MinusCircle aria-hidden className="h-5 w-5" />
         {t('room.quiz.result.noAnswer')}
       </p>
     )
   }
   // Open-text and survey questions have no right answer. Without the stored answer nothing can be said.
-  if (!correct.length || !mine) return <p className="mt-3 text-sm text-gray-500">{t('room.quiz.answerSent')}</p>
+  if (!correct.length || !mine) return <p className="mt-3 text-sm text-muted">{t('room.quiz.answerSent')}</p>
   return isRight(mine, correct) ? (
-    <p className={`${badge} bg-green-100 text-green-700`}>
-      <CheckCircle className="h-5 w-5" />
+    <p className={`${badge} bg-success-soft text-success`}>
+      <CheckCircle aria-hidden className="h-5 w-5" />
       {t('room.quiz.result.correct')}
     </p>
   ) : (
-    <p className={`${badge} bg-red-100 text-red-700`}>
-      <XCircle className="h-5 w-5" />
+    <p className={`${badge} bg-danger-soft text-danger`}>
+      <XCircle aria-hidden className="h-5 w-5" />
       {t('room.quiz.result.incorrect')}
     </p>
   )
@@ -138,12 +141,16 @@ function Revealed({ quiz }: { quiz: QuizView }) {
   const note = (id: string) => {
     const chosen = mine?.optionIds?.includes(id)
     const right = correct.includes(id)
-    const tag = 'rounded px-2 py-0.5 text-xs font-medium'
     return (
       <>
-        {chosen && <span className={`${tag} bg-indigo-100 text-indigo-700`}>{t('room.quiz.yourAnswer')}</span>}
-        {chosen && correct.length > 0 && !right && <span className={`${tag} bg-red-100 text-red-700`}>{t('room.quiz.wrong')}</span>}
-        {!chosen && right && mine && <span className={`${tag} bg-amber-100 text-amber-800`}>{t('room.quiz.missed')}</span>}
+        {chosen && <Badge tone="primary">{t('room.quiz.yourAnswer')}</Badge>}
+        {chosen && correct.length > 0 && !right && (
+          <Badge tone="danger">
+            <XCircle aria-hidden className="h-3 w-3" />
+            {t('room.quiz.wrong')}
+          </Badge>
+        )}
+        {!chosen && right && mine && <Badge tone="warning">{t('room.quiz.missed')}</Badge>}
       </>
     )
   }
@@ -165,8 +172,8 @@ function Revealed({ quiz }: { quiz: QuizView }) {
         </div>
       )}
       {question.type === 'open_text' && mine?.text && (
-        <p className="mt-4 whitespace-pre-wrap break-words rounded-lg bg-indigo-50 px-4 py-2 text-sm text-gray-800">
-          <span className="block text-xs font-medium text-indigo-700">{t('room.quiz.yourAnswer')}</span>
+        <p className="mt-4 whitespace-pre-wrap break-words rounded-lg bg-primary-soft px-4 py-2 text-sm">
+          <span className="block text-xs font-medium text-primary-text">{t('room.quiz.yourAnswer')}</span>
           {mine.text}
         </p>
       )}
@@ -181,16 +188,14 @@ function Summary({ quiz }: { quiz: QuizView }) {
   const graded = (quiz.summary ?? []).filter((question) => question.correctOptionIds.length > 0)
   const right = graded.filter((question) => isRight(quiz.myAnswers[question.questionId], question.correctOptionIds))
   return (
-    <div className="flex h-full items-center justify-center bg-gradient-to-br from-green-50 to-emerald-100 p-6">
-      <div className="rounded-2xl bg-white p-8 text-center shadow-xl">
-        <h2 className="text-2xl font-bold text-green-700">{t('room.quiz.quizEnded')}</h2>
-        <p className="mt-2 text-gray-600">{t('room.quiz.finished')}</p>
+    <div className="flex h-full items-center justify-center p-4">
+      <Card className="text-center">
+        <h2 className="text-2xl font-bold text-success">{t('room.quiz.quizEnded')}</h2>
+        <p className="mt-2 text-muted">{t('room.quiz.finished')}</p>
         {graded.length > 0 && (
-          <p className="mt-4 font-medium text-gray-900">
-            {t('room.quiz.score', { correct: right.length, total: graded.length })}
-          </p>
+          <p className="mt-4 font-medium">{t('room.quiz.score', { correct: right.length, count: graded.length })}</p>
         )}
-      </div>
+      </Card>
     </div>
   )
 }
@@ -202,26 +207,28 @@ function Question({ quiz }: { quiz: QuizView }) {
   const timeUp = seconds === 0
 
   return (
-    <div className="flex h-full flex-col bg-gray-50">
+    <div className="flex h-full flex-col">
       <QuizHeader quiz={quiz}>
         <Countdown seconds={seconds} />
       </QuizHeader>
-      <div className="flex-1 overflow-auto p-6">
+      <div tabIndex={0} className="flex-1 overflow-auto p-4 sm:p-6">
         <div className="mx-auto max-w-2xl space-y-6">
-          <div className="rounded-2xl bg-white p-6 shadow-sm">
-            <QuestionBody question={question} />
+          <Card>
+            <QuestionBody question={question} number={quiz.index + 1} />
             {quiz.phase === 'question' ? (
               <>
                 {/* Keyed, so that the selection does not carry over to the next question. */}
                 <Answering key={question.id} quiz={quiz} closed={timeUp} />
-                <p aria-live="polite" className="mt-3 text-sm text-gray-500">
-                  {quiz.hasAnswered ? t('room.quiz.answerSent') : timeUp && t('room.quiz.timeUp')}
+                <p aria-live="polite" className="mt-3 text-sm text-muted">
+                  {quiz.hasAnswered && t('room.quiz.answerSent')}
                 </p>
+                {/* The countdown announces this itself. */}
+                {!quiz.hasAnswered && timeUp && <p className="text-sm text-muted">{t('room.quiz.timeUp')}</p>}
               </>
             ) : (
               <Revealed quiz={quiz} />
             )}
-          </div>
+          </Card>
           {quiz.phase === 'revealed' && question.type === 'open_text' && <OpenTextFeed answers={quiz.openAnswers ?? []} />}
         </div>
       </div>
@@ -235,10 +242,8 @@ export function StudentQuizView() {
 
   if (!quiz) {
     return (
-      <div className="flex h-full items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
-        <div className="rounded-2xl bg-white p-8 text-center shadow-xl">
-          <p className="text-lg font-medium text-gray-600">{t('room.quiz.waiting')}</p>
-        </div>
+      <div className="flex h-full items-center justify-center p-4">
+        <p className="text-center text-lg font-medium text-muted">{t('room.quiz.waiting')}</p>
       </div>
     )
   }

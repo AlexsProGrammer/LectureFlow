@@ -24,7 +24,6 @@ export const useConfigStore = create<ConfigState>((set) => ({
     try {
       const { data } = await api.get<PublicConfig>('/config')
       set({ ...data, loaded: true })
-      document.title = data.instanceName
     } catch {
       // The strict defaults stay; the page works without them.
       set({ loaded: true })

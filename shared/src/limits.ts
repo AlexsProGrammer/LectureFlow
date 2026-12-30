@@ -17,6 +17,7 @@ export const LIMITS = {
   questionContent: 5000,
   quizOption: 500,
   quizOptionsMax: 10,
+  imageAlt: 300,
   explanation: 5000,
   /** Seconds. */
   timeLimitMin: 5,

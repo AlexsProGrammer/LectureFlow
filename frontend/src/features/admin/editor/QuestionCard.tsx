@@ -1,14 +1,17 @@
-import { memo, useState } from 'react'
+import { memo, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowDown, ArrowUp, CheckCircle, Copy, Trash2 } from 'lucide-react'
 import { LIMITS } from '@lectureflow/shared/limits'
 import { QUESTION_TYPES, type QuestionType } from '@lectureflow/shared/quiz'
 import { LazyRichText } from '../../../components/LazyRichText'
+import { IconButton } from '../../../components/ui/Button'
+import { Card } from '../../../components/ui/Card'
+import { confirm } from '../../../store/useConfirmStore'
 import { newOption, type DraftQuestion, type Problems } from './draft'
 import { FieldProblem } from './FieldProblem'
 import { ImageField } from './ImageField'
 import { OptionList } from './OptionList'
-import { iconButton, input, label } from './styles'
+import { input, label } from './styles'
 
 export interface QuestionActions {
   change: (key: string, change: (question: DraftQuestion) => DraftQuestion) => void
@@ -29,21 +32,21 @@ interface QuestionCardProps {
 function Preview({ question }: { question: DraftQuestion }) {
   const { t } = useTranslation()
   return (
-    <div className="space-y-3 text-sm text-gray-900">
+    <div className="space-y-3 text-sm">
       {question.content.trim() ? (
         <div className="text-base font-medium">
           <LazyRichText text={question.content} />
         </div>
       ) : (
-        <p className="text-gray-400">{t('admin.quizEditor.previewEmpty')}</p>
+        <p className="text-muted">{t('admin.quizEditor.previewEmpty')}</p>
       )}
       {question.media && (
         <img
           src={question.media.url}
           width={question.media.width}
           height={question.media.height}
-          alt={t('admin.quizEditor.image')}
-          className="h-auto max-h-48 w-auto max-w-full rounded-lg border border-gray-200"
+          alt={question.imageAlt || t('admin.quizEditor.image')}
+          className="h-auto max-h-48 w-auto max-w-full rounded-lg border border-line"
         />
       )}
       {question.options.map((option) => {
@@ -52,18 +55,18 @@ function Preview({ question }: { question: DraftQuestion }) {
           <div
             key={option.id}
             className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
-              correct ? 'border-green-400 bg-green-50' : 'border-gray-200'
+              correct ? 'border-green-600 bg-success-soft' : 'border-line'
             }`}
           >
             <LazyRichText text={option.text} inline />
             {correct && (
-              <CheckCircle aria-label={t('room.quiz.result.correct')} className="h-4 w-4 shrink-0 text-green-600" />
+              <CheckCircle role="img" aria-label={t('room.quiz.result.correct')} className="h-4 w-4 shrink-0 text-success" />
             )}
           </div>
         )
       })}
       {question.explanation.trim() && (
-        <div className="rounded-lg bg-blue-50 px-3 py-2">
+        <div className="rounded-lg bg-primary-soft px-3 py-2">
           <LazyRichText text={question.explanation} />
         </div>
       )}
@@ -81,11 +84,21 @@ export const QuestionCard = memo(function QuestionCard({
   const { t } = useTranslation()
   const [tab, setTab] = useState<'edit' | 'preview'>('edit')
   const path = `questions.${index}`
+  const id = useId()
   const change = (update: (q: DraftQuestion) => DraftQuestion) => actions.change(question.key, update)
 
-  const changeType = (type: QuestionType) => {
+  // A marked field has to be visible, also on a phone that shows the preview.
+  const invalid = Object.keys(problems).some((key) => key.startsWith(`${path}.`))
+  useEffect(() => {
+    if (invalid) setTab('edit')
+  }, [invalid, problems])
+
+  const changeType = async (type: QuestionType) => {
     const hasText = question.options.some((option) => option.text.trim())
-    if (type === 'open_text' && hasText && !window.confirm(t('admin.quizEditor.typeChangeConfirm'))) return
+    if (type === 'open_text' && hasText) {
+      const message = t('admin.quizEditor.typeChangeConfirm')
+      if (!(await confirm({ message, confirmLabel: t('common.continue'), danger: true }))) return
+    }
     change((q) => {
       if (type === 'open_text') return { ...q, type, options: [], correctOptionIds: [] }
       return {
@@ -97,29 +110,25 @@ export const QuestionCard = memo(function QuestionCard({
     })
   }
 
-  const heading = `${t('admin.quizEditor.questionContent')} ${index + 1}`
+  const heading = t('room.quiz.questionNumber', { number: index + 1 })
+  const contentProblem = problems[`${path}.content`]
+  const explanationProblem = problems[`${path}.explanation`]
   const action = (name: string, icon: React.ReactNode, run: () => void, disabled = false) => (
-    <button
-      type="button"
-      onClick={run}
-      disabled={disabled}
-      aria-label={t(name)}
-      title={t(name)}
-      className={iconButton}
-    >
+    <IconButton label={t(name)} onClick={run} disabled={disabled}>
       {icon}
-    </button>
+    </IconButton>
   )
 
   return (
-    <section aria-label={heading} className="mb-6 rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
+    <section aria-label={heading} className="mb-6">
+      <Card>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-gray-700">{heading}</h2>
+        <h2 className="text-sm font-semibold text-fg-soft">{heading}</h2>
         <div className="flex gap-1">
-          {action('admin.quizEditor.moveUp', <ArrowUp className="h-4 w-4" />, () => actions.move(question.key, -1), index === 0)}
-          {action('admin.quizEditor.moveDown', <ArrowDown className="h-4 w-4" />, () => actions.move(question.key, 1), index === total - 1)}
-          {action('admin.quizEditor.duplicateQuestion', <Copy className="h-4 w-4" />, () => actions.duplicate(question.key), total >= LIMITS.quizQuestions)}
-          {action('admin.quizEditor.removeQuestion', <Trash2 className="h-4 w-4 text-red-500" />, () => actions.remove(question.key))}
+          {action('admin.quizEditor.moveUp', <ArrowUp aria-hidden className="h-4 w-4" />, () => actions.move(question.key, -1), index === 0)}
+          {action('admin.quizEditor.moveDown', <ArrowDown aria-hidden className="h-4 w-4" />, () => actions.move(question.key, 1), index === total - 1)}
+          {action('admin.quizEditor.duplicateQuestion', <Copy aria-hidden className="h-4 w-4" />, () => actions.duplicate(question.key), total >= LIMITS.quizQuestions)}
+          {action('admin.quizEditor.removeQuestion', <Trash2 aria-hidden className="h-4 w-4 text-danger" />, () => actions.remove(question.key))}
         </div>
       </div>
 
@@ -131,7 +140,7 @@ export const QuestionCard = memo(function QuestionCard({
             type="button"
             aria-pressed={tab === name}
             onClick={() => setTab(name)}
-            className="rounded-lg px-3 py-1 text-sm font-medium text-gray-600 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-700"
+            className="min-h-11 rounded-lg px-4 text-sm font-medium text-muted aria-pressed:bg-primary-soft aria-pressed:text-primary-text"
           >
             {t(`admin.quizEditor.${name}`)}
           </button>
@@ -142,7 +151,7 @@ export const QuestionCard = memo(function QuestionCard({
         <div className={tab === 'edit' ? 'min-w-0' : 'hidden min-w-0 lg:block'}>
           <label className="mb-3 block">
             <span className={label}>{t('admin.quizEditor.questionType')}</span>
-            <select value={question.type} onChange={(e) => changeType(e.target.value as QuestionType)} className={input}>
+            <select value={question.type} onChange={(e) => void changeType(e.target.value as QuestionType)} className={input}>
               {QUESTION_TYPES.map((type) => (
                 <option key={type} value={type}>
                   {t(`admin.quizEditor.types.${type}`)}
@@ -158,12 +167,13 @@ export const QuestionCard = memo(function QuestionCard({
                 value={question.content}
                 onChange={(e) => change((q) => ({ ...q, content: e.target.value }))}
                 maxLength={LIMITS.questionContent}
-                aria-invalid={!!problems[`${path}.content`]}
+                aria-invalid={!!contentProblem}
+                aria-describedby={contentProblem && `${id}-content`}
                 rows={4}
                 className={input}
               />
             </label>
-            <FieldProblem problem={problems[`${path}.content`]} />
+            <FieldProblem problem={contentProblem} id={`${id}-content`} />
           </div>
 
           {question.type !== 'open_text' && (
@@ -177,16 +187,22 @@ export const QuestionCard = memo(function QuestionCard({
                 value={question.explanation}
                 onChange={(e) => change((q) => ({ ...q, explanation: e.target.value }))}
                 maxLength={LIMITS.explanation}
+                aria-invalid={!!explanationProblem}
+                aria-describedby={explanationProblem && `${id}-explanation`}
                 rows={2}
                 className={input}
               />
             </label>
-            <FieldProblem problem={problems[`${path}.explanation`]} />
+            <FieldProblem problem={explanationProblem} id={`${id}-explanation`} />
           </div>
 
           <ImageField
             media={question.media}
-            onChange={(media) => change((q) => ({ ...q, media }))}
+            // A new image needs its own description.
+            onChange={(media) => change((q) => ({ ...q, media, imageAlt: '' }))}
+            alt={question.imageAlt}
+            onAltChange={(imageAlt) => change((q) => ({ ...q, imageAlt }))}
+            altProblem={problems[`${path}.imageAlt`]}
             onUploading={actions.uploading}
           />
         </div>
@@ -194,13 +210,14 @@ export const QuestionCard = memo(function QuestionCard({
         <div
           aria-label={t('admin.quizEditor.preview')}
           role="region"
-          className={`min-w-0 rounded-lg border border-dashed border-gray-300 p-4 ${
+          className={`min-w-0 rounded-lg border border-dashed border-control p-4 ${
             tab === 'preview' ? '' : 'hidden lg:block'
           }`}
         >
           <Preview question={question} />
         </div>
       </div>
+      </Card>
     </section>
   )
 })

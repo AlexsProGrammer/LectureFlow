@@ -43,6 +43,13 @@
       "when": 1798633037364,
       "tag": "0005_access_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798634489095,
+      "tag": "0006_image_alt",
+      "breakpoints": true
     }
   ]
 }

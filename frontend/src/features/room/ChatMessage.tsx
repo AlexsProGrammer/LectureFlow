@@ -1,7 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CheckCheck, MoreVertical, Reply, Trash2 } from 'lucide-react'
+import { Badge } from '../../components/ui/Badge'
+import { Button, IconButton } from '../../components/ui/Button'
+import { Menu, MenuItem } from '../../components/ui/Menu'
+import { formatTime } from '../../lib/format'
 import { useRoomStore } from '../../store/room'
+import { confirm } from '../../store/useConfirmStore'
 import { useToastStore } from '../../store/useToastStore'
 import { Composer } from './Composer'
 import type { ChatMessage } from './types'
@@ -14,64 +19,28 @@ function HostMenu({ message }: { message: ChatMessage }) {
   const deleteMessage = useRoomStore((state) => state.deleteMessage)
   const blockAuthor = useRoomStore((state) => state.blockAuthor)
   const showNotice = useToastStore((state) => state.showNotice)
-  const [open, setOpen] = useState(false)
   const question = message.parentId === null
 
-  const item = 'block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100'
-  const choose = (action: () => unknown) => () => {
-    setOpen(false)
-    void action()
+  const remove = async () => {
+    const text = question ? 'room.chatwall.deleteQuestionConfirm' : 'room.chatwall.deleteConfirm'
+    if (await confirm({ message: t(text), confirmLabel: t('common.delete'), danger: true })) await deleteMessage(message.id)
+  }
+  const block = async () => {
+    const text = t('room.chatwall.blockConfirm')
+    if (!(await confirm({ message: text, confirmLabel: t('room.chatwall.block'), danger: true }))) return
+    if (await blockAuthor(message.id)) showNotice('room.chatwall.blocked')
   }
 
   return (
-    <div
-      className="relative"
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false)
-      }}
-      onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
-    >
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-label={t('room.chatwall.actions')}
-        className="p-1.5 rounded-md text-gray-500 hover:bg-gray-100"
-      >
-        <MoreVertical size={16} />
-      </button>
-      {open && (
-        <div className="absolute right-0 z-20 w-56 rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
-          {question && (
-            <button type="button" className={item} onClick={choose(() => setAnswered(message.id, !message.answered))}>
-              {t(message.answered ? 'room.chatwall.markOpen' : 'room.chatwall.markAnswered')}
-            </button>
-          )}
-          <button
-            type="button"
-            className={item}
-            onClick={choose(() => {
-              const text = question ? 'room.chatwall.deleteQuestionConfirm' : 'room.chatwall.deleteConfirm'
-              if (window.confirm(t(text))) return deleteMessage(message.id)
-            })}
-          >
-            {t('room.chatwall.delete')}
-          </button>
-          {!message.isHost && (
-            <button
-              type="button"
-              className={item}
-              onClick={choose(async () => {
-                if (!window.confirm(t('room.chatwall.blockConfirm'))) return
-                if (await blockAuthor(message.id)) showNotice('room.chatwall.blocked')
-              })}
-            >
-              {t('room.chatwall.block')}
-            </button>
-          )}
-        </div>
+    <Menu label={t('room.chatwall.actions')} icon={<MoreVertical aria-hidden size={16} />}>
+      {question && (
+        <MenuItem onSelect={() => setAnswered(message.id, !message.answered)}>
+          {t(message.answered ? 'room.chatwall.markOpen' : 'room.chatwall.markAnswered')}
+        </MenuItem>
       )}
-    </div>
+      <MenuItem onSelect={remove}>{t('room.chatwall.delete')}</MenuItem>
+      {!message.isHost && <MenuItem onSelect={block}>{t('room.chatwall.block')}</MenuItem>}
+    </Menu>
   )
 }
 
@@ -84,54 +53,45 @@ function MessageBody({ message, onReply }: MessageBodyProps) {
   const { t, i18n } = useTranslation()
   const isHost = useRoomStore((state) => state.isHost)
   const deleteMessage = useRoomStore((state) => state.deleteMessage)
-  const time = new Date(message.createdAt).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
+  const time = formatTime(message.createdAt, i18n.language)
 
   return (
     <div className="flex items-start justify-between gap-2">
-      <div className={`min-w-0 flex-1 ${message.answered ? 'opacity-60' : ''}`}>
-        <div className="flex items-center gap-2 text-xs text-gray-400">
-          {message.isHost && (
-            <span className="rounded bg-indigo-100 px-1.5 py-0.5 font-medium text-indigo-700">
-              {t('room.chatwall.host')}
-            </span>
-          )}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+          {message.isHost && <Badge tone="primary">{t('room.chatwall.host')}</Badge>}
           <time dateTime={new Date(message.createdAt).toISOString()}>{time}</time>
-          {message.answered && <CheckCheck size={14} className="text-green-600" />}
+          {message.answered && (
+            <Badge tone="success">
+              <CheckCheck aria-hidden size={14} />
+              {t('room.chatwall.answered')}
+            </Badge>
+          )}
         </div>
         {/* Plain text on purpose: nothing a student writes is interpreted. */}
         {message.removed ? (
-          <p className="text-sm italic text-gray-400">{t('room.chatwall.removed')}</p>
+          <p className="text-sm italic text-muted">{t('room.chatwall.removed')}</p>
         ) : (
-          <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm text-gray-800">{message.text}</p>
+          <p className={`whitespace-pre-wrap text-sm [overflow-wrap:anywhere] ${message.answered ? 'text-muted' : ''}`}>
+            {message.text}
+          </p>
         )}
       </div>
 
-      <div className="flex items-center gap-1 shrink-0">
+      <div className="flex shrink-0 items-center gap-1">
         {onReply && (
-          <button
-            type="button"
-            onClick={onReply}
-            className="p-1.5 rounded-md text-gray-500 hover:bg-gray-100"
-            aria-label={t('room.chatwall.reply')}
-            title={t('room.chatwall.reply')}
-          >
-            <Reply size={16} />
-          </button>
+          <IconButton label={t('room.chatwall.reply')} onClick={onReply}>
+            <Reply aria-hidden size={16} />
+          </IconButton>
         )}
         {isHost ? (
           <HostMenu message={message} />
         ) : (
           message.isMine &&
           !message.removed && (
-            <button
-              type="button"
-              onClick={() => void deleteMessage(message.id)}
-              className="p-1.5 rounded-md text-red-500 hover:bg-red-50"
-              aria-label={t('room.chatwall.delete')}
-              title={t('room.chatwall.delete')}
-            >
-              <Trash2 size={16} />
-            </button>
+            <IconButton label={t('room.chatwall.delete')} onClick={() => void deleteMessage(message.id)}>
+              <Trash2 aria-hidden size={16} className="text-danger" />
+            </IconButton>
           )
         )}
       </div>
@@ -154,26 +114,18 @@ export function QuestionCard({ question, replies }: QuestionCardProps) {
   const shown = expanded ? replies : replies.slice(0, VISIBLE_REPLIES)
 
   return (
-    <div
-      className={`rounded-lg border px-4 py-3 ${
-        question.answered ? 'bg-gray-50 border-gray-200' : 'bg-white border-gray-200'
-      }`}
-    >
+    <div className={`rounded-lg border border-line px-4 py-3 ${question.answered ? 'bg-canvas' : 'bg-surface'}`}>
       <MessageBody message={question} onReply={mayReply ? () => setReplying(!replying) : undefined} />
 
       {(replies.length > 0 || (replying && mayReply)) && (
-        <div className="mt-3 space-y-3 border-l-2 border-gray-200 pl-3">
+        <div className="mt-3 space-y-3 border-l-2 border-line pl-3">
           {shown.map((reply) => (
             <MessageBody key={reply.id} message={reply} />
           ))}
           {replies.length > VISIBLE_REPLIES && (
-            <button
-              type="button"
-              onClick={() => setExpanded(!expanded)}
-              className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
-            >
+            <Button variant="link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
               {expanded ? t('room.chatwall.hideReplies') : t('room.chatwall.showReplies', { count: replies.length })}
-            </button>
+            </Button>
           )}
           {replying && mayReply && (
             <Composer

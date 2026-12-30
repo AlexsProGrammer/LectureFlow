@@ -1,6 +1,5 @@
 {
   "lobby": {
-    "title": "LectureFlow",
     "subtitle": "Tritt einer Sitzung bei",
     "enterCode": "6-stelligen Code eingeben",
     "join": "Beitreten",
@@ -9,20 +8,18 @@
     "createRoom": "Raum erstellen",
     "login": "Anmelden",
     "register": "Registrieren",
-    "dashboard": "Mein Dashboard"
+    "dashboard": "Mein Dashboard",
+    "codeExample": "ABC234"
   },
   "admin": {
     "login": {
       "title": "Anmelden",
-      "username": "Benutzername",
-      "password": "Passwort",
       "signIn": "Anmelden",
       "forgot": "Passwort vergessen?",
       "joinHint": "Dieser Raum erfordert eine Anmeldung. Für andere im Raum bist du anonym. Der Betreiber könnte Antworten technisch deinem Konto zuordnen, solange der Raum offen ist."
     },
     "dashboard": {
       "title": "Dashboard",
-      "welcome": "Willkommen, Admin",
       "rooms": "Räume",
       "active": "Aktiv",
       "createRoom": "Raum erstellen",
@@ -37,20 +34,22 @@
       "closeConfirm": "Raum {{code}} wirklich schließen? Chat, Umfragen und ein laufendes Quiz werden gelöscht.",
       "extend": "+{{hours}} h",
       "remaining": "Noch {{time}}",
-      "quizActive": "Quiz aktiv"
+      "quizActive": "Quiz aktiv",
+      "toQuizzes": "Zu den Quizzen",
+      "activeRooms": "Aktive Räume"
     },
     "layout": {
       "logout": "Abmelden",
       "sidebar": "Navigation",
       "quizzes": "Quizze",
-      "rooms": "Räume",
-      "account": "Konto"
+      "account": "Konto",
+      "superBadge": "Super",
+      "openMenu": "Menü öffnen"
     },
     "setup": {
       "title": "Ersteinrichtung",
       "subtitle": "Erstelle deinen Super-Admin-Account",
       "username": "Super-Admin-Benutzername",
-      "password": "Passwort",
       "confirmPassword": "Passwort bestätigen",
       "submit": "Super-Admin erstellen",
       "passwordMismatch": "Passwörter stimmen nicht überein",
@@ -95,8 +94,8 @@
         "multiple_choice": "Mehrere richtige Antworten",
         "open_text": "Freitext"
       },
-      "markOne": "richtige markieren",
-      "markSeveral": "alle richtigen markieren",
+      "markOne": "Antwortoptionen – richtige markieren",
+      "markSeveral": "Antwortoptionen – alle richtigen markieren",
       "isCorrect": "{{option}} ist richtig",
       "clearCorrect": "Markierung entfernen",
       "survey": "Umfragefrage, keine richtige Antwort",
@@ -137,12 +136,14 @@
         "UNKNOWN_CORRECT": "Die markierte Option gibt es nicht",
         "OPEN_TEXT_OPTIONS": "Freitextfragen haben keine Optionen",
         "TIME_LIMIT": "Zwischen 5 und 3600 Sekunden"
-      }
+      },
+      "imageAlt": "Bildbeschreibung (optional)",
+      "imageAltHint": "Wird vorgelesen, wenn jemand das Bild nicht sehen kann.",
+      "leave": "Verlassen"
     },
     "account": {
       "title": "Konto",
       "currentPassword": "Aktuelles Passwort",
-      "newPassword": "Neues Passwort",
       "changePassword": "Passwort ändern",
       "changed": "Passwort geändert. Alle anderen Geräte wurden abgemeldet.",
       "logoutAll": "Überall abmelden",
@@ -157,13 +158,11 @@
       "participants_other": "{{count}} Teilnehmer",
       "answered_one": "{{count}} Antwort",
       "answered_other": "{{count}} Antworten",
-      "correctShare": "{{percent}} % richtig beantwortet",
+      "correctShare": "{{percent}} richtig beantwortet",
       "export": "CSV exportieren",
       "delete": "Löschen",
       "deleteConfirm": "Diese Ergebnisse endgültig löschen?",
-      "noAnswers": "Keine Antworten",
       "room": "Raum: {{name}}",
-      "view": "Ansehen",
       "quizDeleted": "Das Quiz wurde gelöscht."
     },
     "users": {
@@ -184,8 +183,7 @@
       "deactivate": "Deaktivieren",
       "resetPassword": "Passwort zurücksetzen",
       "delete": "Löschen",
-      "deleteConfirm": "„{{name}}“ endgültig löschen? Damit werden auch {{quizzes}} Quizze und {{results}} gespeicherte Ergebnisse gelöscht und offene Räume geschlossen. Beim Deaktivieren bleibt alles erhalten.",
-      "owns": "{{quizzes}} Quizze, {{results}} Ergebnisse",
+      "deleteConfirm": "„{{name}}“ endgültig löschen? Damit werden auch {{quizzes}} und {{results}} gelöscht und offene Räume geschlossen. Beim Deaktivieren bleibt alles erhalten.",
       "linkTitle": "Link zum Setzen des Passworts von {{name}}",
       "linkHint": "Funktioniert einmal, 24 Stunden lang. Gib ihn persönlich weiter. Er wird nur jetzt angezeigt.",
       "copy": "Link kopieren",
@@ -195,20 +193,28 @@
       "inviteHint": "7 Tage gültig, für ein Konto. Er wird nur jetzt angezeigt.",
       "noInvites": "Keine offenen Einladungen",
       "expires": "gültig bis {{date}}",
-      "withdraw": "Zurückziehen"
+      "withdraw": "Zurückziehen",
+      "roleOf": "Rolle von {{name}}",
+      "quizCount_one": "{{count}} Quiz",
+      "quizCount_other": "{{count}} Quizze",
+      "resultCount_one": "{{count}} Ergebnis",
+      "resultCount_other": "{{count}} Ergebnisse"
     }
   },
   "common": {
     "language": "Sprache",
     "loading": "Laden...",
-    "error": "Fehler",
     "cancel": "Abbrechen",
     "save": "Speichern",
     "delete": "Löschen",
-    "edit": "Bearbeiten",
     "retry": "Erneut versuchen",
     "back": "Zurück",
-    "close": "Schließen"
+    "close": "Schließen",
+    "confirmTitle": "Bist du sicher?",
+    "continue": "Fortfahren",
+    "skipToContent": "Zum Inhalt springen",
+    "reload": "Neu laden",
+    "reloadHint": "Lade die Seite neu, um weiterzumachen."
   },
   "room": {
     "title": "Live-Raum",
@@ -216,7 +222,11 @@
     "notFound": "Raum nicht gefunden oder abgelaufen",
     "tabs": {
       "chatwall": "Chatwall",
-      "quiz": "Quiz"
+      "quiz": "Quiz",
+      "label": "Bereiche des Raums",
+      "unread_one": "{{count}} neue Nachricht",
+      "unread_other": "{{count}} neue Nachrichten",
+      "quizRunning": "Quiz läuft"
     },
     "chatwall": {
       "placeholder": "Stelle deine Frage...",
@@ -228,7 +238,6 @@
       "removed": "Nachricht entfernt",
       "reply": "Antworten",
       "replyPlaceholder": "Deine Antwort...",
-      "showReplies": "Alle {{count}} Antworten anzeigen",
       "hideReplies": "Weniger anzeigen",
       "actions": "Aktionen",
       "markOpen": "Wieder öffnen",
@@ -251,7 +260,11 @@
       "paused": "Die Chatwall ist pausiert. Gerade sind keine neuen Nachrichten möglich.",
       "pausedHost": "Die Chatwall ist pausiert. Nur du kannst schreiben.",
       "hostRepliesOnly": "Nur die Leitung kann auf Fragen antworten.",
-      "cancel": "Abbrechen"
+      "log": "Nachrichten",
+      "answered": "Beantwortet",
+      "showReplies_one": "{{count}} Antwort anzeigen",
+      "showReplies_other": "Alle {{count}} Antworten anzeigen",
+      "settings": "Chat-Einstellungen"
     },
     "poll": {
       "create": "Umfrage erstellen",
@@ -262,7 +275,6 @@
       "removeOption": "Option entfernen",
       "duplicate": "Jede Option darf nur einmal vorkommen.",
       "submit": "Umfrage erstellen",
-      "cancel": "Abbrechen",
       "results": "Ergebnisse sichtbar",
       "showResults": {
         "live": "Sofort",
@@ -301,20 +313,15 @@
         "noAnswer": "Keine Antwort"
       },
       "noActiveQuiz": "Kein aktives Quiz",
-      "question": "Frage",
-      "of": "von",
       "openTextPlaceholder": "Deine Antwort eingeben...",
       "liveAnswers": "Live-Antworten",
       "noAnswersYet": "Noch keine Antworten",
-      "selectQuizToStart": "Wähle ein Quiz aus der Liste",
       "searchQuiz": "Quiz suchen...",
-      "totalVotes": "Antworten",
-      "image": "Bild zur Frage",
       "finish": "Quiz abschließen",
       "confirm": "Antwort bestätigen",
       "several": "Mehrere Antworten möglich",
       "endConfirm": "Quiz für alle beenden? Die Ergebnisse werden gespeichert.",
-      "answeredOf": "{{answered}} von {{participants}} haben geantwortet",
+      "answeredOf": "Geantwortet: {{answered}} von {{participants}}",
       "timeLeft": "Verbleibende Zeit",
       "timeUp": "Die Zeit ist abgelaufen",
       "addTime": "+{{seconds}} Sekunden",
@@ -325,20 +332,37 @@
       "hide": "Ausblenden",
       "hideAnswer": "Antwort „{{answer}}“ ausblenden",
       "times": "{{count}}×",
-      "score": "Du hast {{correct}} von {{total}} Fragen richtig beantwortet.",
       "saved": "Die Ergebnisse sind gespeichert.",
-      "saving": "Ergebnisse werden gespeichert…",
       "viewResults": "Ergebnisse ansehen",
       "startAnother": "Weiteres Quiz starten",
       "questions_one": "{{count}} Frage gestellt",
-      "questions_other": "{{count}} Fragen gestellt"
+      "questions_other": "{{count}} Fragen gestellt",
+      "started": "Ein Quiz hat begonnen.",
+      "goTo": "Zum Quiz",
+      "options": "Antworten",
+      "questionNumber": "Frage {{number}}",
+      "questionOf": "Frage {{number}} von {{total}}",
+      "imageOf": "Bild zu Frage {{number}}",
+      "secondsLeft_one": "Noch {{count}} Sekunde",
+      "secondsLeft_other": "Noch {{count}} Sekunden",
+      "score_one": "Du hast {{correct}} von {{count}} Frage richtig beantwortet.",
+      "score_other": "Du hast {{correct}} von {{count}} Fragen richtig beantwortet."
     },
     "closed": "Dieser Raum wurde beendet",
     "reconnecting": "Verbindung unterbrochen. Neuer Versuch läuft...",
     "participants_one": "{{count}} Person",
     "participants_other": "{{count}} Personen",
     "memberNotice": "Für andere in diesem Raum bist du anonym. Der Betreiber könnte Antworten technisch Konten zuordnen, solange der Raum offen ist.",
-    "full": "Dieser Raum ist voll. Neuer Versuch folgt…"
+    "full": "Dieser Raum ist voll. Neuer Versuch folgt…",
+    "state": {
+      "connected": "Verbunden",
+      "offline": "Offline"
+    },
+    "menu": {
+      "label": "Raummenü",
+      "dashboard": "Zum Dashboard",
+      "close": "Raum schließen"
+    }
   },
   "legal": {
     "imprint": "Impressum",

@@ -47,6 +47,8 @@ jobs:
             exit 1
           fi
       - run: pnpm --filter @lectureflow/frontend build
+      - name: JavaScript budget of the student path
+        run: node scripts/check-bundle.mjs
       - run: pnpm --filter @lectureflow/e2e exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v7

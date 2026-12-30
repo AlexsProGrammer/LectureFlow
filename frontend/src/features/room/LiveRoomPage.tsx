@@ -1,16 +1,181 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Navigate, useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useRoomStore } from '../../store/room'
+import { CenteredPage } from '../../components/CenteredPage'
+import { SkipLink } from '../../components/SkipLink'
+import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { Spinner } from '../../components/ui/States'
+import { Tabs } from '../../components/ui/Tabs'
+import { tabPanelProps } from '../../components/ui/styles'
 import { saveHostKey } from '../../lib/storage'
+import { useMediaQuery } from '../../lib/useMediaQuery'
+import { useTitle } from '../../lib/useTitle'
+import { useRoomStore } from '../../store/room'
 import { useAuthStore } from '../../store/useAuthStore'
 import { useConfigStore } from '../../store/useConfigStore'
+import { Chatwall } from './Chatwall'
 import { CopyHostLink } from './CopyHostLink'
 import { PollBoard } from './PollBoard'
-import { Chatwall } from './Chatwall'
-import { CreatePollModal } from './CreatePollModal'
+import { RoomMenu } from './RoomMenu'
 import { StudentQuizView } from './quiz/StudentQuizView'
-import { AdminQuizControl } from './quiz/AdminQuizControl'
+
+// Only hosts need these.
+const AdminQuizControl = lazy(async () => ({ default: (await import('./quiz/AdminQuizControl')).AdminQuizControl }))
+const CreatePoll = lazy(async () => ({ default: (await import('./CreatePoll')).CreatePoll }))
+
+type Tab = 'chatwall' | 'quiz'
+const GROUP = 'room'
+
+/** Host and participants of a room that is open. */
+function Room({ code }: { code: string }) {
+  const { t } = useTranslation()
+  const status = useRoomStore((state) => state.status)
+  const room = useRoomStore((state) => state.room)
+  const participants = useRoomStore((state) => state.participants)
+  const quiz = useRoomStore((state) => state.quiz)
+  const messages = useRoomStore((state) => state.messages)
+  const isHost = useRoomStore((state) => state.isHost)
+  const user = useAuthStore((state) => state.user)
+  const authReady = useAuthStore((state) => state.status !== 'loading')
+  const roomJoin = useConfigStore((state) => state.roomJoin)
+  const wide = useMediaQuery('(min-width: 1024px)')
+  const [tab, setTab] = useState<Tab>('chatwall')
+  const [quizNotice, setQuizNotice] = useState(false)
+  /** Creation time of the newest message that was on screen. */
+  const [readUpTo, setReadUpTo] = useState(0)
+  const chatPanel = useRef<HTMLDivElement>(null)
+  const seenRun = useRef<string>()
+
+  // Somebody who hosts without being logged in does so with the key.
+  const guestHost = isHost && authReady && !user
+  // Both side by side for a host with enough room.
+  const split = wide && isHost && !guestHost
+  const chatShown = split || tab === 'chatwall'
+
+  useEffect(() => {
+    if (chatShown) setReadUpTo(messages.reduce((newest, m) => Math.max(newest, m.createdAt), 0))
+  }, [chatShown, messages])
+  const unread = chatShown ? 0 : messages.filter((m) => m.createdAt > readUpTo && !m.isMine).length
+
+  // A quiz that starts takes participants to it, unless that would interrupt their typing.
+  const runId = quiz?.runId
+  useEffect(() => {
+    if (!runId || isHost || seenRun.current === runId) return
+    seenRun.current = runId
+    const drafts = chatPanel.current?.querySelectorAll('textarea') ?? []
+    if ([...drafts].some((field) => field.value.trim())) setQuizNotice(true)
+    else setTab('quiz')
+  }, [runId, isHost])
+
+  const quizRunning = !!quiz && quiz.phase !== 'finished'
+  const showTab = (next: Tab) => {
+    setTab(next)
+    if (next === 'quiz') setQuizNotice(false)
+  }
+
+  const panel = (id: Tab, label: string) => ({
+    ...(split ? { role: 'region', 'aria-label': label } : tabPanelProps(GROUP, id)),
+    hidden: !split && tab !== id,
+  })
+
+  return (
+    <div className="flex h-dvh flex-col bg-canvas">
+      <SkipLink />
+      {status === 'reconnecting' && (
+        <div role="alert" className="bg-warning-soft px-4 py-2 text-center text-sm text-warning">
+          {t('room.reconnecting')}
+        </div>
+      )}
+      <header className="flex shrink-0 items-center gap-2 border-b border-line bg-surface py-1 pl-3 pr-1">
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-base font-bold sm:text-lg">
+            {room?.name || t('room.title')} — {code.toUpperCase()}
+          </h1>
+          <p className="flex items-center gap-2 text-xs text-muted">
+            <span className="flex items-center gap-1">
+              <span aria-hidden className={`h-2 w-2 rounded-full ${status === 'joined' ? 'bg-green-600' : 'bg-amber-600'}`} />
+              {t(status === 'joined' ? 'room.state.connected' : 'room.state.offline')}
+            </span>
+            {isHost && participants !== null && <span>{t('room.participants', { count: participants })}</span>}
+          </p>
+        </div>
+        {guestHost && <CopyHostLink code={code} />}
+        {isHost && !quiz && (
+          <Suspense fallback={null}>
+            <CreatePoll />
+          </Suspense>
+        )}
+        <RoomMenu code={code} />
+      </header>
+
+      {!isHost && roomJoin === 'users' && (
+        <p className="bg-primary-soft px-4 py-1 text-xs text-primary-text">{t('room.memberNotice')}</p>
+      )}
+
+      {!split && (
+        <Tabs
+          group={GROUP}
+          label={t('room.tabs.label')}
+          active={tab}
+          onChange={showTab}
+          tabs={[
+            {
+              id: 'chatwall',
+              label: t('room.tabs.chatwall'),
+              badge: unread > 0 && (
+                <Badge tone="primary">
+                  <span aria-hidden>{unread > 99 ? '99+' : unread}</span>
+                  <span className="sr-only">{t('room.tabs.unread', { count: unread })}</span>
+                </Badge>
+              ),
+            },
+            {
+              id: 'quiz',
+              label: t('room.tabs.quiz'),
+              badge: quizRunning && (
+                <>
+                  <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-primary" />
+                  <span className="sr-only">{t('room.tabs.quizRunning')}</span>
+                </>
+              ),
+            },
+          ]}
+        />
+      )}
+
+      {quizNotice && tab === 'chatwall' && (
+        <div role="status" className="flex flex-wrap items-center justify-center gap-3 bg-primary-soft px-4 py-2 text-sm">
+          {t('room.quiz.started')}
+          <Button variant="primary" onClick={() => showTab('quiz')}>
+            {t('room.quiz.goTo')}
+          </Button>
+        </div>
+      )}
+
+      {/* Both stay in the page, so that nothing typed or chosen is lost. */}
+      <main id="main" tabIndex={-1} className="flex min-h-0 flex-1">
+        <div ref={chatPanel} {...panel('chatwall', t('room.tabs.chatwall'))} className="min-w-0 flex-1">
+          <div className="flex h-full flex-col">
+            <PollBoard />
+            <Chatwall />
+          </div>
+        </div>
+        <div {...panel('quiz', t('room.tabs.quiz'))} className={`min-w-0 flex-1 ${split ? 'border-l border-line' : ''}`}>
+          {guestHost ? (
+            <p className="p-8 text-center text-muted">{t('guest.needsAccount')}</p>
+          ) : isHost ? (
+            <Suspense fallback={<Spinner />}>
+              <AdminQuizControl />
+            </Suspense>
+          ) : (
+            <StudentQuizView />
+          )}
+        </div>
+      </main>
+    </div>
+  )
+}
 
 export function LiveRoomPage() {
   const { code } = useParams<{ code: string }>()
@@ -19,14 +184,7 @@ export function LiveRoomPage() {
   const connectToRoom = useRoomStore((state) => state.connectToRoom)
   const disconnect = useRoomStore((state) => state.disconnect)
   const status = useRoomStore((state) => state.status)
-  const room = useRoomStore((state) => state.room)
-  const participants = useRoomStore((state) => state.participants)
-  const quiz = useRoomStore((state) => state.quiz)
-  const isHost = useRoomStore((state) => state.isHost)
-  const user = useAuthStore((state) => state.user)
-  const authReady = useAuthStore((state) => state.status !== 'loading')
-  const roomJoin = useConfigStore((state) => state.roomJoin)
-  const [activeTab, setActiveTab] = useState<'chatwall' | 'quiz'>('chatwall')
+  useTitle(code?.toUpperCase())
 
   useEffect(() => {
     if (!code) {
@@ -51,107 +209,28 @@ export function LiveRoomPage() {
     return <Navigate to={`/admin/login?next=${encodeURIComponent(`/room/${code}`)}`} replace />
   }
 
-  if (status === 'full') {
+  if (status === 'full' || status === 'notFound' || status === 'closed') {
+    const text = { full: 'room.full', notFound: 'room.notFound', closed: 'room.closed' }[status]
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 px-4">
-        <p role="status" className="text-center text-gray-700">{t('room.full')}</p>
-      </div>
-    )
-  }
-
-  if (status === 'notFound' || status === 'closed') {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
-        <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl text-center">
-          <h1 className="text-2xl font-bold text-red-600 mb-4">{t(status === 'closed' ? 'room.closed' : 'room.notFound')}</h1>
-          <button
-            onClick={() => navigate('/', { replace: true })}
-            className="rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white transition hover:bg-indigo-700"
-          >
-            {t('common.back')}
-          </button>
-        </div>
-      </div>
-    )
-  }
-
-  if (status === 'connecting') {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
-        <div className="text-center">
-          <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent"></div>
-          <p className="mt-4 text-gray-600">{t('room.connecting')}</p>
-        </div>
-      </div>
-    )
-  }
-
-  // Somebody who hosts without being logged in does so with the key.
-  const guestHost = isHost && authReady && !user
-
-  return (
-    <div className="flex flex-col h-screen bg-gray-100">
-      {status === 'reconnecting' && (
-        <div role="alert" className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900">
-          {t('room.reconnecting')}
-        </div>
-      )}
-      <header className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shrink-0">
-        <h1 className="min-w-0 truncate text-lg font-bold text-gray-900">
-          {room?.name || t('room.title')} — {code?.toUpperCase()}
+      <CenteredPage>
+        <h1 role={status === 'full' ? 'status' : undefined} className="text-center text-xl font-bold">
+          {t(text)}
         </h1>
-        <div className="flex items-center gap-3">
-          {isHost && participants !== null && (
-            <span className="text-sm text-gray-500">{t('room.participants', { count: participants })}</span>
-          )}
-          {guestHost && code && <CopyHostLink code={code} />}
-          {!quiz && <CreatePollModal />}
-        </div>
-      </header>
+        <Button variant="primary" className="w-full" onClick={() => navigate('/', { replace: true })}>
+          {t('account.home')}
+        </Button>
+      </CenteredPage>
+    )
+  }
 
-      {!isHost && roomJoin === 'users' && (
-        <p className="bg-indigo-50 px-4 py-1 text-xs text-indigo-900">{t('room.memberNotice')}</p>
-      )}
+  if (status === 'connecting' || !code) {
+    return (
+      <CenteredPage>
+        <Spinner label={t('room.connecting')} />
+      </CenteredPage>
+    )
+  }
 
-      <div className="bg-white border-b border-gray-200 px-4 flex shrink-0">
-        <button
-          onClick={() => setActiveTab('chatwall')}
-          className={`px-4 py-3 text-sm font-medium border-b-2 transition ${
-            activeTab === 'chatwall'
-              ? 'border-indigo-600 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          {t('room.tabs.chatwall')}
-        </button>
-        <button
-          onClick={() => setActiveTab('quiz')}
-          className={`px-4 py-3 text-sm font-medium border-b-2 transition ${
-            activeTab === 'quiz'
-              ? 'border-indigo-600 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          {t('room.tabs.quiz')}
-        </button>
-      </div>
-
-      <div className="flex-1 overflow-hidden">
-        {activeTab === 'chatwall' ? (
-          <div className="flex flex-col h-full">
-            <PollBoard />
-            <Chatwall />
-          </div>
-        ) : (
-          guestHost ? (
-            <p className="p-8 text-center text-gray-500">{t('guest.needsAccount')}</p>
-          ) : isHost ? (
-            <AdminQuizControl />
-          ) : (
-            <StudentQuizView />
-          )
-        )}
-      </div>
-    </div>
-  )
+  // Keyed: tabs and unread marks belong to one room.
+  return <Room key={code} code={code} />
 }

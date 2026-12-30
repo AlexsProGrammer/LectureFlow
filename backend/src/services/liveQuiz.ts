@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { nanoid } from "nanoid";
 import type { OpenAnswer, QuizPhase, RunQuestion } from "@lectureflow/shared";
 import { LIMITS } from "@lectureflow/shared/limits";
-import { answerKey } from "@lectureflow/shared/quiz";
+import { answerKey } from "@lectureflow/shared/answers";
 import { AppError } from "../lib/errors.js";
 import { redis } from "../plugins/redis.js";
 import { toCounts } from "../utils/redisCounts.js";

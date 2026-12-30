@@ -71,4 +71,19 @@ export default tseslint.config(
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
   },
+  {
+    // Texts come from the translation files, or they stay in one language.
+    files: ['frontend/src/**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'JSXText[value=/[A-Za-zÄÖÜäöü]{2}/]', message: 'Fixed text: use `t()`.' },
+        {
+          selector:
+            'JSXAttribute[name.name=/^(aria-label|title|placeholder|alt|label|hint)$/] > Literal[value=/[A-Za-zÄÖÜäöü]{2}/]',
+          message: 'Fixed text: use `t()`.',
+        },
+      ],
+    },
+  },
 )

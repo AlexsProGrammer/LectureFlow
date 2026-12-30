@@ -1,4 +1,6 @@
 /** The quiz as it is being edited, and its way from and to the server. */
+// First: it has to run before any schema is built.
+import '../../../lib/zodSetup'
 import {
   QuizSaveSchema,
   type Media,
@@ -22,6 +24,8 @@ export interface DraftQuestion {
   /** Not editable yet, but kept. */
   timeLimitSeconds: number | null
   media: Media | null
+  /** Description of the image, for those who cannot see it. */
+  imageAlt: string
 }
 
 export interface Draft {
@@ -46,6 +50,7 @@ export const newQuestion = (): DraftQuestion => ({
   explanation: '',
   timeLimitSeconds: null,
   media: null,
+  imageAlt: '',
 })
 
 export const copyQuestion = ({ id: _, ...question }: DraftQuestion): DraftQuestion => ({ ...question, key: newId() })
@@ -57,13 +62,16 @@ export const toDraft = ({ title, questions }: Quiz, keys: string[] = []): Draft 
     ...question,
     key: keys[i] ?? question.id,
     explanation: question.explanation ?? '',
+    imageAlt: question.imageAlt ?? '',
   })),
 })
 
 export const toInput = ({ title, questions }: Draft): QuizSaveInput => ({
   title,
-  questions: questions.map(({ key: _, media, explanation, ...question }) => ({
+  questions: questions.map(({ key: _, media, imageAlt, explanation, ...question }) => ({
     ...question,
+    // Without an image there is nothing to describe.
+    imageAlt: media && imageAlt.trim() ? imageAlt.trim() : null,
     explanation: explanation.trim() ? explanation : null,
     mediaId: media?.id ?? null,
   })),

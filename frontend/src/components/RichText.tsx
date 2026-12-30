@@ -46,11 +46,11 @@ function Formula({ tex, display }: { tex: string; display: boolean }) {
     try {
       // `trust` stays off; the limits keep a formula from freezing the page.
       katex.render(tex, element, { displayMode: display, maxSize: 20, maxExpand: 200 })
-      element.classList.remove('text-red-600')
+      element.classList.remove('text-danger')
     } catch {
       // Half typed or wrong: show what was written.
       element.textContent = tex
-      element.classList.add('text-red-600')
+      element.classList.add('text-danger')
     }
   }, [tex, display])
   return <span ref={ref} className={display ? 'block' : undefined} />
@@ -76,7 +76,8 @@ const components: Components = {
     isValidElement<{ className?: string }>(children) && isMath(children.props.className) ? (
       children
     ) : (
-      <pre>{children}</pre>
+      // Long lines scroll, so the keyboard has to get there.
+      <pre tabIndex={0}>{children}</pre>
     ),
 }
 const inlineComponents: Components = {

@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
+import { PageHeader } from '../components/PageHeader'
+import { Button } from '../components/ui/Button'
+import { Input } from '../components/ui/Field'
 import api from '../lib/api'
-import { errorText } from '../lib/errorText'
+import { useFormError } from '../lib/useFormError'
 import { useAuthStore } from '../store/useAuthStore'
-
-const inputClass =
-  'w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500'
 
 export function AdminAccountPage() {
   const { t } = useTranslation()
@@ -16,19 +16,16 @@ export function AdminAccountPage() {
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [error, setError] = useState('')
   const [changed, setChanged] = useState(false)
   const [busy, setBusy] = useState(false)
+  const problem = useFormError()
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    setError('')
+    problem.clear()
     setChanged(false)
 
-    if (newPassword !== confirmPassword) {
-      setError(t('admin.setup.passwordMismatch'))
-      return
-    }
+    if (newPassword !== confirmPassword) return problem.fail('confirmPassword', t('admin.setup.passwordMismatch'))
 
     setBusy(true)
     try {
@@ -38,7 +35,7 @@ export function AdminAccountPage() {
       setConfirmPassword('')
       setChanged(true)
     } catch (err) {
-      setError(errorText(t, err))
+      problem.failWith(err, 'currentPassword', { PASSWORD_TOO_SHORT: 'newPassword', PASSWORD_TOO_LONG: 'newPassword' })
     } finally {
       setBusy(false)
     }
@@ -49,58 +46,48 @@ export function AdminAccountPage() {
       await logoutAll()
       navigate('/admin/login', { replace: true })
     } catch (err) {
-      setError(errorText(t, err))
+      problem.failWith(err, 'logoutAll')
     }
   }
 
   const fields = [
     ['currentPassword', t('admin.account.currentPassword'), currentPassword, setCurrentPassword, 'current-password'],
-    ['newPassword', t('admin.account.newPassword'), newPassword, setNewPassword, 'new-password'],
+    ['newPassword', t('account.newPassword'), newPassword, setNewPassword, 'new-password'],
     ['confirmPassword', t('admin.setup.confirmPassword'), confirmPassword, setConfirmPassword, 'new-password'],
   ] as const
 
   return (
-    <div className="max-w-md p-6">
-      <h1 className="mb-1 text-2xl font-bold text-gray-900">{t('admin.account.title')}</h1>
-      <p className="mb-6 text-sm text-gray-500">{user?.username}</p>
+    <div className="max-w-md p-4 sm:p-6">
+      <PageHeader title={t('admin.account.title')} />
+      <p className="-mt-4 mb-6 break-words text-sm text-muted">{user?.username}</p>
 
-      <h2 className="mb-3 text-lg font-semibold text-gray-800">{t('admin.account.changePassword')}</h2>
+      <h2 className="mb-3 text-lg font-semibold">{t('admin.account.changePassword')}</h2>
       <form onSubmit={handleSubmit} className="space-y-4">
         {fields.map(([id, label, value, setValue, autoComplete]) => (
-          <div key={id}>
-            <label htmlFor={id} className="mb-1 block text-sm font-medium text-gray-700">{label}</label>
-            <input
-              id={id}
-              type="password"
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              autoComplete={autoComplete}
-              required
-              className={inputClass}
-            />
-          </div>
+          <Input
+            key={id}
+            id={id}
+            type="password"
+            label={label}
+            error={problem.errorOf(id)}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            autoComplete={autoComplete}
+            required
+          />
         ))}
-
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        {changed && <p role="status" className="text-sm text-green-700">{t('admin.account.changed')}</p>}
-
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
-        >
+        {changed && <p role="status" className="text-sm text-success">{t('admin.account.changed')}</p>}
+        <Button type="submit" variant="primary" disabled={busy}>
           {busy ? t('common.loading') : t('admin.account.changePassword')}
-        </button>
+        </Button>
       </form>
 
-      <h2 className="mb-1 mt-10 text-lg font-semibold text-gray-800">{t('admin.account.logoutAll')}</h2>
-      <p className="mb-3 text-sm text-gray-500">{t('admin.account.logoutAllHint')}</p>
-      <button
-        onClick={handleLogoutAll}
-        className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-      >
+      <h2 className="mb-1 mt-10 text-lg font-semibold">{t('admin.account.logoutAll')}</h2>
+      <p className="mb-3 text-sm text-muted">{t('admin.account.logoutAllHint')}</p>
+      {problem.errorOf('logoutAll') && <p role="alert" className="mb-2 text-sm text-danger">{problem.errorOf('logoutAll')}</p>}
+      <Button id="logoutAll" onClick={() => void handleLogoutAll()}>
         {t('admin.account.logoutAll')}
-      </button>
+      </Button>
     </div>
   )
 }

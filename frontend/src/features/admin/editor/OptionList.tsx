@@ -1,9 +1,11 @@
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, Trash2 } from 'lucide-react'
 import { LIMITS } from '@lectureflow/shared/limits'
+import { Button, IconButton } from '../../../components/ui/Button'
 import { newOption, type DraftQuestion, type Problems } from './draft'
 import { FieldProblem } from './FieldProblem'
-import { iconButton, input, label } from './styles'
+import { input, label } from './styles'
 
 interface OptionListProps {
   question: DraftQuestion
@@ -17,6 +19,9 @@ export function OptionList({ question, path, problems, onChange }: OptionListPro
   const { t } = useTranslation()
   const { options, correctOptionIds, type } = question
   const single = type === 'single_choice'
+  const id = useId()
+  /** About the list as a whole. The first option carries it. */
+  const listProblem = problems[`${path}.options`] ?? problems[`${path}.correctOptionIds`]
 
   const setText = (id: string, text: string) =>
     onChange((q) => ({ ...q, options: q.options.map((o) => (o.id === id ? { ...o, text } : o)) }))
@@ -35,70 +40,58 @@ export function OptionList({ question, path, problems, onChange }: OptionListPro
   return (
     <fieldset className="mb-3">
       <legend className={label}>
-        {t('admin.quizEditor.options')} – {t(single ? 'admin.quizEditor.markOne' : 'admin.quizEditor.markSeveral')}
+        {t(single ? 'admin.quizEditor.markOne' : 'admin.quizEditor.markSeveral')}
       </legend>
       {options.map((option, i) => {
         const problem = problems[`${path}.options.${i}.text`]
         const name = `${t('admin.quizEditor.optionLabel')} ${i + 1}`
+        const about = [problem && `${id}-${i}`, i === 0 && listProblem && `${id}-list`].filter(Boolean).join(' ')
         return (
           <div key={option.id} className="mb-2">
-            <div className="flex items-center gap-2">
-              <input
-                type={single ? 'radio' : 'checkbox'}
-                name={`correct-${question.key}`}
-                checked={correctOptionIds.includes(option.id)}
-                onChange={(e) => mark(option.id, e.target.checked)}
-                aria-label={t('admin.quizEditor.isCorrect', { option: name })}
-                className="h-4 w-4 shrink-0 accent-green-600"
-              />
+            <div className="flex items-center gap-1">
+              <label className="flex min-h-11 min-w-11 shrink-0 items-center justify-center">
+                <input
+                  type={single ? 'radio' : 'checkbox'}
+                  name={`correct-${question.key}`}
+                  checked={correctOptionIds.includes(option.id)}
+                  onChange={(e) => mark(option.id, e.target.checked)}
+                  aria-label={t('admin.quizEditor.isCorrect', { option: name })}
+                  className="h-5 w-5 accent-green-600"
+                />
+              </label>
               <textarea
                 value={option.text}
                 onChange={(e) => setText(option.id, e.target.value)}
                 rows={Math.min(option.text.split('\n').length, 6)}
                 maxLength={LIMITS.quizOption}
                 aria-label={name}
-                aria-invalid={!!problem}
+                aria-invalid={!!about}
+                aria-describedby={about || undefined}
                 placeholder={name}
                 className={`${input} resize-y`}
               />
-              <button
-                type="button"
-                onClick={() => remove(option.id)}
-                disabled={options.length <= 2}
-                aria-label={t('admin.quizEditor.removeOption')}
-                title={t('admin.quizEditor.removeOption')}
-                className={iconButton}
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
+              <IconButton label={t('admin.quizEditor.removeOption')} onClick={() => remove(option.id)} disabled={options.length <= 2}>
+                <Trash2 aria-hidden className="h-4 w-4" />
+              </IconButton>
             </div>
-            <FieldProblem problem={problem} />
+            <FieldProblem problem={problem} id={`${id}-${i}`} />
           </div>
         )
       })}
       <div className="flex flex-wrap items-center gap-4">
-        <button
-          type="button"
-          onClick={() => onChange((q) => ({ ...q, options: [...q.options, newOption()] }))}
-          disabled={options.length >= LIMITS.quizOptionsMax}
-          className="flex items-center gap-1 text-xs text-indigo-600 transition hover:text-indigo-800 disabled:opacity-30"
-        >
-          <Plus className="h-3 w-3" />
+        <Button variant="link" onClick={() => onChange((q) => ({ ...q, options: [...q.options, newOption()] }))} disabled={options.length >= LIMITS.quizOptionsMax}>
+          <Plus aria-hidden className="h-4 w-4" />
           {t('admin.quizEditor.addOption')}
-        </button>
+        </Button>
         {single && correctOptionIds.length > 0 && (
-          <button
-            type="button"
-            onClick={() => onChange((q) => ({ ...q, correctOptionIds: [] }))}
-            className="text-xs text-gray-500 underline hover:text-gray-800"
-          >
+          <Button variant="link" onClick={() => onChange((q) => ({ ...q, correctOptionIds: [] }))}>
             {t('admin.quizEditor.clearCorrect')}
-          </button>
+          </Button>
         )}
       </div>
-      <FieldProblem problem={problems[`${path}.options`] ?? problems[`${path}.correctOptionIds`]} />
+      <FieldProblem problem={listProblem} id={`${id}-list`} />
       {correctOptionIds.length === 0 && (
-        <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{t('admin.quizEditor.survey')}</p>
+        <p className="mt-2 rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">{t('admin.quizEditor.survey')}</p>
       )}
     </fieldset>
   )

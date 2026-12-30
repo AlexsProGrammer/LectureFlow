@@ -3,6 +3,50 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.10.0] - 2026-12-30
+
+UI, UX and accessibility. Everything works on a phone, with a keyboard and in both languages, and looks like one product.
+
+### Upgrading from 0.9.0
+
+- The database is updated automatically (a column for image descriptions).
+- The app now follows the language of the browser. A choice made in the app is remembered.
+- Reload open pages.
+
+### Added
+
+- A description for each question image, set in the quiz editor and part of the quiz export. Without one, the image is called "Image for question 3".
+- One header in the room with code, connection state and a menu: dashboard, language, close room, log out.
+- Students are taken to a quiz when it starts. If they are typing, a button offers it instead.
+- Marks on the tabs for new messages and a running quiz.
+- Hosts see chat and quiz side by side from 1,024 px on.
+- Dark mode, following the device.
+- A browser title for each page, a favicon and a "Skip to content" link.
+- Loading, empty and error states with "Try again" on every page with server data, and a "Reload" page after a crash.
+- Automatic checks: accessibility in both languages, keyboard only, layout at 360, 768 and 1280 px, unused and missing translations, fixed texts in the UI, and a JavaScript budget for students (150 kB compressed).
+
+### Changed
+
+- Below 768 px the administration has a top bar with a slide-in menu.
+- Questions before deleting or ending something are dialogs of the app instead of browser pop-ups.
+- Buttons and inputs are at least 44 px high, and inputs do not make iPhones zoom in.
+- The administration, the editor and the room are loaded only when opened.
+- On phones the host's chat controls are folded behind one button.
+- Dates and percentages follow the chosen language.
+
+### Fixed
+
+- The logout button stretched across the whole admin page.
+- The language button covered "Create poll" in the room, and the legal links covered the bottom right corner.
+- Menu entries of the administration reloaded the whole app.
+- A long room name made the dashboard scroll sideways on phones.
+- Switching between chat and quiz lost what was typed.
+- Bold text was imitated by the browser.
+
+### Removed
+
+- The dependency `axios`; a small client of our own takes its place.
+
 ## [0.9.0] - 2026-12-30
 
 Access settings. The same software fits a private server and a university: a few lines in `.env` decide who may register, log in, create rooms and join.

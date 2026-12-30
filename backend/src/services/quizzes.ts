@@ -20,8 +20,9 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Database = typeof db | Tx;
 type QuizRow = typeof quizzes.$inferSelect;
 /** A question as validated, before it has its final ID. */
-type NewQuestion = Omit<QuizSaveInput["questions"][number], "explanation"> & {
+type NewQuestion = Omit<QuizSaveInput["questions"][number], "explanation" | "imageAlt"> & {
   explanation?: string | null;
+  imageAlt?: string | null;
 };
 interface QuizContent {
   title: string;
@@ -68,6 +69,7 @@ async function readQuestions(database: Database, quizId: string) {
     explanation: question.explanation,
     timeLimitSeconds: question.timeLimitSeconds,
     media: image ? toMedia(image) : null,
+    imageAlt: question.imageAlt,
   }));
 }
 
@@ -110,6 +112,7 @@ async function writeQuestions(tx: Tx, quizId: string, list: NewQuestion[]) {
         explanation: emptyToNull(question.explanation),
         timeLimitSeconds: question.timeLimitSeconds ?? null,
         mediaId: question.mediaId ?? null,
+        imageAlt: emptyToNull(question.imageAlt),
       },
     };
   });

@@ -40,12 +40,13 @@ const UPDATE_INTERVAL_MS = 250;
 const CONTROL_LIMIT = { max: 30, seconds: 10 };
 
 /** What participants may know about a question. Fields are listed, never removed. */
-const toParticipantQuestion = ({ id, type, content, options, media }: LiveQuestion): QuizQuestion => ({
+const toParticipantQuestion = ({ id, type, content, options, media, imageAlt }: LiveQuestion): QuizQuestion => ({
   id,
   type,
   content,
   options,
   media,
+  imageAlt,
 });
 
 /** The quiz as the host or a participant may see it, without what differs per person. */

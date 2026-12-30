@@ -1,23 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { isAxiosError } from 'axios'
-import { ChartColumn, Copy, Download, Loader2, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react'
+import { ChartColumn, Copy, Download, Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import type { QuizSummary } from '@lectureflow/shared/quiz'
-import api from '../../lib/api'
+import { PageHeader } from '../../components/PageHeader'
+import { Button } from '../../components/ui/Button'
+import { Card } from '../../components/ui/Card'
+import { Input } from '../../components/ui/Field'
+import { EmptyState, ErrorState, Spinner } from '../../components/ui/States'
+import { buttonClass } from '../../components/ui/styles'
+import api, { isApiError } from '../../lib/api'
 import { errorText } from '../../lib/errorText'
+import { formatDate } from '../../lib/format'
+import { confirm } from '../../store/useConfirmStore'
 import { useToastStore } from '../../store/useToastStore'
-
-const action =
-  'flex items-center gap-1 rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50'
 
 export function QuizList() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const showNotice = useToastStore((state) => state.showNotice)
-  const [quizzes, setQuizzes] = useState<QuizSummary[]>([])
+  const [quizzes, setQuizzes] = useState<QuizSummary[] | null>(null)
   const [search, setSearch] = useState('')
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const fetchQuizzes = useCallback(async () => {
@@ -25,8 +28,6 @@ export function QuizList() {
       setQuizzes((await api.get<QuizSummary[]>('/quizzes')).data)
     } catch (err) {
       setError(errorText(t, err))
-    } finally {
-      setLoading(false)
     }
   }, [t])
 
@@ -45,8 +46,9 @@ export function QuizList() {
     await fetchQuizzes()
   }
 
-  const remove = (quiz: QuizSummary) => {
-    if (!window.confirm(t('admin.quizzes.deleteConfirm', { title: quiz.title }))) return
+  const remove = async (quiz: QuizSummary) => {
+    const message = t('admin.quizzes.deleteConfirm', { title: quiz.title })
+    if (!(await confirm({ message, confirmLabel: t('common.delete'), danger: true }))) return
     void run(() => api.delete(`/quizzes/${quiz.id}`))
   }
 
@@ -60,113 +62,96 @@ export function QuizList() {
       await fetchQuizzes()
     } catch (err) {
       // A file that is not JSON, or not a quiz of a known version.
-      const invalid = err instanceof SyntaxError || (isAxiosError(err) && err.response?.status === 400)
+      const invalid = err instanceof SyntaxError || (isApiError(err) && err.response?.status === 400)
       setError(invalid ? t('admin.quizzes.importInvalid') : errorText(t, err))
     }
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center p-8">
-        <Loader2 className="h-6 w-6 animate-spin text-indigo-600" />
-        <span className="ml-2 text-gray-600">{t('common.loading')}</span>
-      </div>
-    )
-  }
-
-  const found = quizzes.filter((quiz) => quiz.title.toLowerCase().includes(search.trim().toLowerCase()))
+  const found = (quizzes ?? []).filter((quiz) => quiz.title.toLowerCase().includes(search.trim().toLowerCase()))
 
   return (
-    <div className="p-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-gray-900">{t('admin.quizzes.title')}</h1>
-        <div className="flex flex-wrap gap-2">
-          <label className={`${action} cursor-pointer bg-white px-4 py-2 focus-within:ring-2 focus-within:ring-indigo-300`}>
-            <Upload className="h-4 w-4" />
-            {t('admin.quizzes.import')}
-            <input
-              type="file"
-              accept="application/json,.json"
-              className="sr-only"
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                e.target.value = ''
-                if (file) void importFile(file)
-              }}
-            />
-          </label>
-          <button
-            onClick={() => navigate('/admin/quizzes/new')}
-            className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700"
-          >
-            <Plus className="h-4 w-4" />
-            {t('admin.quizzes.create')}
-          </button>
-        </div>
-      </div>
+    <div className="p-4 sm:p-6">
+      <PageHeader title={t('admin.quizzes.title')}>
+        <label className={buttonClass('secondary', 'cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-primary-text')}>
+          <Upload aria-hidden className="h-4 w-4" />
+          {t('admin.quizzes.import')}
+          <input
+            type="file"
+            accept="application/json,.json"
+            className="sr-only"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (file) void importFile(file)
+            }}
+          />
+        </label>
+        <Button variant="primary" onClick={() => navigate('/admin/quizzes/new')}>
+          <Plus aria-hidden className="h-4 w-4" />
+          {t('admin.quizzes.create')}
+        </Button>
+      </PageHeader>
 
-      <div className="relative mb-2 max-w-sm">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('room.quiz.searchQuiz')}
-          aria-label={t('room.quiz.searchQuiz')}
-          className="w-full rounded-lg border border-gray-300 py-2 pl-10 pr-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-        />
-      </div>
-      <p className="mb-4 text-xs text-gray-500">{t('admin.quizzes.exportHint')}</p>
+      <Input
+        type="search"
+        label={t('room.quiz.searchQuiz')}
+        hideLabel
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder={t('room.quiz.searchQuiz')}
+        className="mb-2 max-w-sm"
+      />
+      <p className="mb-4 text-xs text-muted">{t('admin.quizzes.exportHint')}</p>
 
-      {error && (
-        <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
-          {error}
-        </div>
-      )}
+      {error && quizzes && <p role="alert" className="mb-4 rounded-lg bg-danger-soft p-3 text-sm text-danger">{error}</p>}
 
-      {found.length === 0 ? (
-        <div className="rounded-lg border border-gray-200 bg-white p-8 text-center">
-          <p className="text-gray-500">{t(quizzes.length ? 'admin.quizzes.noMatch' : 'admin.quizzes.noQuizzes')}</p>
-        </div>
+      {!quizzes ? (
+        error ? (
+          <ErrorState
+            message={error}
+            onRetry={() => {
+              setError(null)
+              void fetchQuizzes()
+            }}
+          />
+        ) : (
+          <Spinner />
+        )
+      ) : found.length === 0 ? (
+        <EmptyState>{t(quizzes.length ? 'admin.quizzes.noMatch' : 'admin.quizzes.noQuizzes')}</EmptyState>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {found.map((quiz) => (
-            <li
-              key={quiz.id}
-              className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm transition hover:shadow-md"
-            >
-              <h2 className="break-words text-lg font-semibold text-gray-800">{quiz.title}</h2>
-              <p className="mt-1 text-sm text-gray-500">
-                {t('admin.quizzes.questionCount', { count: quiz.questionCount })}
-              </p>
-              <p className="mt-1 text-xs text-gray-400">
-                {t('admin.quizzes.changed', { date: new Date(quiz.updatedAt).toLocaleDateString(i18n.language) })}
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button onClick={() => navigate(`/admin/quizzes/${quiz.id}/edit`)} className={action}>
-                  <Pencil className="h-3.5 w-3.5" />
-                  {t('admin.quizzes.edit')}
-                </button>
-                <button onClick={() => navigate(`/admin/results?quiz=${quiz.id}`)} className={action}>
-                  <ChartColumn className="h-3.5 w-3.5" />
-                  {t('admin.results.title')}
-                </button>
-                <button onClick={() => duplicate(quiz)} className={action}>
-                  <Copy className="h-3.5 w-3.5" />
-                  {t('admin.quizzes.copy')}
-                </button>
-                <a href={`/api/quizzes/${quiz.id}/export`} download className={action}>
-                  <Download className="h-3.5 w-3.5" />
-                  {t('admin.quizzes.export')}
-                </a>
-                <button
-                  onClick={() => remove(quiz)}
-                  className="flex items-center gap-1 rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-600 transition hover:bg-red-50"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  {t('admin.quizzes.delete')}
-                </button>
-              </div>
+            <li key={quiz.id} className="min-w-0">
+              <Card className="h-full">
+                <h2 className="break-words text-lg font-semibold">{quiz.title}</h2>
+                <p className="mt-1 text-sm text-muted">{t('admin.quizzes.questionCount', { count: quiz.questionCount })}</p>
+                <p className="mt-1 text-xs text-muted">
+                  {t('admin.quizzes.changed', { date: formatDate(quiz.updatedAt, i18n.language) })}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button onClick={() => navigate(`/admin/quizzes/${quiz.id}/edit`)}>
+                    <Pencil aria-hidden className="h-3.5 w-3.5" />
+                    {t('admin.quizzes.edit')}
+                  </Button>
+                  <Button onClick={() => navigate(`/admin/results?quiz=${quiz.id}`)}>
+                    <ChartColumn aria-hidden className="h-3.5 w-3.5" />
+                    {t('admin.results.title')}
+                  </Button>
+                  <Button onClick={() => duplicate(quiz)}>
+                    <Copy aria-hidden className="h-3.5 w-3.5" />
+                    {t('admin.quizzes.copy')}
+                  </Button>
+                  <a href={`/api/quizzes/${quiz.id}/export`} download className={buttonClass()}>
+                    <Download aria-hidden className="h-3.5 w-3.5" />
+                    {t('admin.quizzes.export')}
+                  </a>
+                  <Button variant="danger" onClick={() => void remove(quiz)}>
+                    <Trash2 aria-hidden className="h-3.5 w-3.5" />
+                    {t('admin.quizzes.delete')}
+                  </Button>
+                </div>
+              </Card>
             </li>
           ))}
         </ul>

@@ -61,6 +61,7 @@ export interface QuizQuestion {
   content: string
   options: QuizOption[]
   media: Pick<Media, 'url' | 'width' | 'height'> | null
+  imageAlt: string | null
 }
 
 export interface QuizSolution {
