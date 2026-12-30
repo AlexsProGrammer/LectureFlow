@@ -21,26 +21,14 @@ const app = Fastify({
       target: "pino-pretty",
       options: {
         translateTime: "HH:MM:ss Z",
-        ignore: "pid,hostname,req.remoteAddress,req.remotePort",
+        ignore: "pid,hostname",
       },
     },
+    serializers: {
+      // Privacy: request logs must never contain an IP address or port.
+      req: (request) => ({ method: request.method, url: request.url, id: request.id }),
+    },
   },
-});
-
-app.addHook("onRequest", async (request) => {
-  if (request.log) {
-    const originalInfo = request.log.info.bind(request.log);
-    request.log.info = (obj: unknown, msg?: string, ...args: unknown[]) => {
-      if (typeof obj === "object" && obj !== null) {
-        const filtered = { ...obj };
-        delete (filtered as Record<string, unknown>).req?.ip;
-        delete (filtered as Record<string, unknown>).remoteAddress;
-        delete (filtered as Record<string, unknown>).remotePort;
-        return originalInfo(filtered, msg, ...args);
-      }
-      return originalInfo(obj, msg, ...args);
-    };
-  }
 });
 
 await app.register(cors, {

@@ -6,12 +6,6 @@ export function PublicLayout() {
   const { i18n, t } = useTranslation()
   const [langOpen, setLangOpen] = useState(false)
 
-  const toggleLang = () => {
-    const next = i18n.language === 'de' ? 'en' : 'de'
-    i18n.changeLanguage(next)
-    setLangOpen(false)
-  }
-
   return (
     <div className="relative min-h-screen">
       <header className="fixed right-4 top-4 z-50">

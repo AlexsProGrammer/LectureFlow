@@ -53,7 +53,7 @@ export function Chatwall() {
             spellCheck={false}
             autoComplete="off"
             autoCorrect="off"
-            dataGramm="false"
+            data-gramm="false"
             rows={1}
             className="flex-1 resize-none rounded-lg border border-gray-300 px-4 py-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:opacity-50"
             disabled={!isConnected}

@@ -1,8 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db } from "../db/index.js";
 import { quizzes, questions } from "../db/schema.js";
-import { eq, and } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { verifyJwt } from "../middlewares/auth.js";
+import { isQuestionType, type QuestionType } from "../utils/questionType.js";
 
 interface JwtPayload {
   admin_id: string;
@@ -124,7 +125,7 @@ export async function quizzesRoutes(fastify: FastifyInstance) {
   fastify.post("/quizzes/:quizId/questions", { preHandler: [verifyJwt] }, async (request, reply) => {
     const { admin_id, is_super_admin } = getAdminFromRequest(request);
     const { quizId } = request.params as { quizId: string };
-    const body = request.body as { type: string; content: string; options?: unknown; correct_answer?: string };
+    const body = request.body as { type?: QuestionType; content: string; options?: unknown; correct_answer?: string };
 
     const result = await assertQuizOwnership(quizId, admin_id, is_super_admin);
     if (!result || result.forbidden) {
@@ -136,6 +137,10 @@ export async function quizzesRoutes(fastify: FastifyInstance) {
 
     if (!body.content) {
       return reply.code(400).send({ error: "Bad Request", message: "Content is required" });
+    }
+
+    if (body.type && !isQuestionType(body.type)) {
+      return reply.code(400).send({ error: "Bad Request", message: "Unknown question type" });
     }
 
     if (body.options && typeof body.options !== "object") {
@@ -159,7 +164,7 @@ export async function quizzesRoutes(fastify: FastifyInstance) {
   fastify.put("/questions/:id", { preHandler: [verifyJwt] }, async (request, reply) => {
     const { admin_id, is_super_admin } = getAdminFromRequest(request);
     const { id } = request.params as { id: string };
-    const body = request.body as { type?: string; content?: string; options?: unknown; correct_answer?: string };
+    const body = request.body as { type?: QuestionType; content?: string; options?: unknown; correct_answer?: string };
 
     const existingQuestion = await db
       .select()
@@ -177,6 +182,10 @@ export async function quizzesRoutes(fastify: FastifyInstance) {
         error: quizResult ? "Forbidden" : "Not Found",
         message: quizResult ? "You do not own this quiz" : "Quiz not found",
       });
+    }
+
+    if (body.type && !isQuestionType(body.type)) {
+      return reply.code(400).send({ error: "Bad Request", message: "Unknown question type" });
     }
 
     if (body.options && typeof body.options !== "object") {

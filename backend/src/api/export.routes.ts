@@ -2,8 +2,9 @@ import type { FastifyInstance } from "fastify";
 import { stringify } from "csv-stringify/sync";
 import { db } from "../db/index.js";
 import { quizzes, questions } from "../db/schema.js";
-import { eq, and } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { verifyJwt } from "../middlewares/auth.js";
+import { isQuestionType, type QuestionType } from "../utils/questionType.js";
 
 export async function exportRoutes(fastify: FastifyInstance) {
   fastify.get("/export/quizzes/:id", { preHandler: [verifyJwt] }, async (request, reply) => {
@@ -52,10 +53,14 @@ export async function exportRoutes(fastify: FastifyInstance) {
 
   fastify.post("/import/quizzes", { preHandler: [verifyJwt] }, async (request, reply) => {
     const user = request.user as { admin_id: string; is_super_admin: boolean };
-    const body = request.body as { title: string; questions?: Array<{ type?: string; content: string; options?: unknown; correct_answer?: string }> };
+    const body = request.body as { title: string; questions?: Array<{ type?: QuestionType; content: string; options?: unknown; correct_answer?: string }> };
 
     if (!body.title) {
       return reply.code(400).send({ error: "Bad Request", message: "Title is required" });
+    }
+
+    if (body.questions?.some((q) => q.type && !isQuestionType(q.type))) {
+      return reply.code(400).send({ error: "Bad Request", message: "Unknown question type" });
     }
 
     const [quiz] = await db
