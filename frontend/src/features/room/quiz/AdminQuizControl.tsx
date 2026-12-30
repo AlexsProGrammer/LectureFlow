@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Eye, Flag, SkipForward, Square, TimerOff, TimerReset } from 'lucide-react'
 import { LIMITS } from '@lectureflow/shared/limits'
 import { AnswerBar } from '../../../components/AnswerBar'
+import { NumberResults, ScaleResults, WordCloud } from '../../../components/Results'
+import { answerKind } from '@lectureflow/shared/questionTypes'
 import { Button } from '../../../components/ui/Button'
 import { Card } from '../../../components/ui/Card'
 import { buttonClass } from '../../../components/ui/styles'
@@ -40,6 +42,8 @@ function Question({ quiz }: { quiz: QuizView }) {
   const seconds = useSecondsLeft(quiz)
   const question = quiz.question!
   const open = question.type === 'open_text'
+  const typed = answerKind(question.type) !== 'options'
+  const texts = (quiz.openAnswers ?? []).map((answer) => answer.text)
   const last = quiz.index + 1 === quiz.total
 
   return (
@@ -52,7 +56,22 @@ function Question({ quiz }: { quiz: QuizView }) {
         <div className="mx-auto max-w-3xl space-y-6">
           <Card>
             <QuestionBody question={question} number={quiz.index + 1} />
-            {!open && (
+            {question.type === 'scale' && (
+              <div className="mt-4">
+                <ScaleResults scale={question.scale!} counts={quiz.counts ?? {}} answered={quiz.answered} />
+              </div>
+            )}
+            {question.type === 'numeric' && (
+              <div className="mt-4">
+                <NumberResults answers={texts} numeric={quiz.solution?.numeric} />
+              </div>
+            )}
+            {question.type === 'word_cloud' && (
+              <div className="mt-4">
+                <WordCloud controls answers={texts} />
+              </div>
+            )}
+            {question.options.length > 0 && (
               <div className="mt-4 space-y-2">
                 {question.options.map((option) => (
                   <AnswerBar
@@ -72,12 +91,16 @@ function Question({ quiz }: { quiz: QuizView }) {
             <Explanation text={quiz.solution?.explanation} />
           </Card>
 
-          {open && (
+          {typed && (
             <OpenTextFeed
               answers={quiz.openAnswers ?? []}
               shownIds={shownIds}
-              // Releasing one also puts the quiz on the projector.
-              onShow={(id, shown) => void setPresent({ answer: { id, shown }, ...(shown ? { view: 'quiz' as const } : {}) })}
+              // Releasing one also puts the quiz on the projector. Words and numbers go there with the solution.
+              onShow={
+                open
+                  ? (id, shown) => void setPresent({ answer: { id, shown }, ...(shown ? { view: 'quiz' as const } : {}) })
+                  : undefined
+              }
               onHide={(id) => void hideAnswer(id)}
             />
           )}

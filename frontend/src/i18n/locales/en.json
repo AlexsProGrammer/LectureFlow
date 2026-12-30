@@ -74,7 +74,8 @@
       "noMatch": "No quiz matches the search.",
       "questionCount_one": "{{count}} question",
       "questionCount_other": "{{count}} questions",
-      "changed": "Changed on {{date}}"
+      "changed": "Changed on {{date}}",
+      "tags": "Tags"
     },
     "quizEditor": {
       "titleNew": "Create New Quiz",
@@ -94,7 +95,11 @@
       "types": {
         "single_choice": "One correct answer",
         "multiple_choice": "Several correct answers",
-        "open_text": "Open text"
+        "open_text": "Open text",
+        "true_false": "True or false",
+        "numeric": "Number",
+        "scale": "Scale",
+        "word_cloud": "Word cloud"
       },
       "markOne": "Answer options – mark the correct one",
       "markSeveral": "Answer options – mark all correct ones",
@@ -136,12 +141,27 @@
         "DUPLICATE_OPTION": "Each option may appear only once",
         "TOO_MANY_CORRECT": "Only one option can be correct",
         "UNKNOWN_CORRECT": "The marked option does not exist",
-        "OPEN_TEXT_OPTIONS": "Open text questions have no options",
-        "TIME_LIMIT": "Between 5 and 3600 seconds"
+        "OPEN_TEXT_OPTIONS": "This question type has no options",
+        "TIME_LIMIT": "Between 5 and 3600 seconds",
+        "NUMBER": "Please enter a number (tolerance not negative)",
+        "TRUE_FALSE_OPTIONS": "Exactly 2 answer options",
+        "TOO_MANY_TAGS": "At most 10 tags"
       },
       "imageAlt": "Image description (optional)",
       "imageAltHint": "Read out to those who cannot see the image.",
-      "leave": "Leave"
+      "leave": "Leave",
+      "tags": "Tags, separated by commas (optional)",
+      "trueOption": "True",
+      "falseOption": "False",
+      "numericValue": "Correct value",
+      "numericTolerance": "Tolerance (±)",
+      "numericHint": "Without a value it is a survey without a right answer.",
+      "scaleRange": "Range",
+      "scaleOption": "1 to {{max}}",
+      "scaleMinLabel": "Label at 1 (optional)",
+      "scaleMaxLabel": "Label at the end (optional)",
+      "cloudHint": "Everyone can name up to 3 short words.",
+      "pasteHint": "You can also paste a screenshot with Ctrl+V."
     },
     "account": {
       "title": "Account",
@@ -228,7 +248,8 @@
       "label": "Sections of the room",
       "unread_one": "{{count}} new message",
       "unread_other": "{{count}} new messages",
-      "quizRunning": "Quiz running"
+      "quizRunning": "Quiz running",
+      "polls": "Polls"
     },
     "chatwall": {
       "placeholder": "Type your question...",
@@ -266,7 +287,27 @@
       "answered": "Answered",
       "showReplies_one": "Show {{count}} reply",
       "showReplies_other": "Show all {{count}} replies",
-      "settings": "Chat settings"
+      "settings": "Chat settings",
+      "sort": "Sort",
+      "sortNew": "New",
+      "sortPopular": "Popular",
+      "refreshOrder": "Refresh order",
+      "upvote": "Upvote question",
+      "upvotes_one": "{{count}} upvote",
+      "upvotes_other": "{{count}} upvotes",
+      "approval": "Approve questions",
+      "approvalNotice": "New messages appear once they are approved.",
+      "waiting": "Waiting for approval",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approveAll_one": "Approve {{count}}",
+      "approveAll_other": "Approve all {{count}}",
+      "approvalEndTitle": "Switch approval off?",
+      "approvalEndText_one": "{{count}} message is still waiting. Publish or discard it?",
+      "approvalEndText_other": "{{count}} messages are still waiting. Publish or discard them?",
+      "publish": "Publish",
+      "discard": "Discard",
+      "rejected": "Your message was not approved"
     },
     "poll": {
       "create": "Create Poll",
@@ -296,7 +337,8 @@
       "close": "Close",
       "reopen": "Reopen",
       "delete": "Delete",
-      "deleteConfirm": "Delete this poll and all its votes?"
+      "deleteConfirm": "Delete this poll and all its votes?",
+      "none": "No poll yet"
     },
     "quiz": {
       "start": "Start Quiz",
@@ -349,7 +391,26 @@
       "secondsLeft_other": "{{count}} seconds left",
       "score_one": "You answered {{correct}} of {{count}} question correctly.",
       "score_other": "You answered {{correct}} of {{count}} questions correctly.",
-      "startReady": "Start “{{title}}”"
+      "startReady": "Start “{{title}}”",
+      "numberPlaceholder": "Enter a number",
+      "numberInvalid": "Please enter a number, such as 3.5",
+      "word": "Word {{number}}",
+      "wordsHint": "Up to {{count}} short words",
+      "words": "Words named",
+      "asList": "As a list",
+      "average": "Average: {{value}}",
+      "median": "Median: {{value}}",
+      "distribution": "Distribution",
+      "correctValue": "Correct: {{value}}",
+      "correctValueWithin": "Correct: {{value}} (± {{tolerance}})",
+      "shuffle": "Shuffle the options for each student",
+      "singleQuestion": "Choose a single question",
+      "adhoc": {
+        "button": "Spontaneous question",
+        "title": "Spontaneous question",
+        "content": "What is your answer?",
+        "ask": "Ask"
+      }
     },
     "closed": "This room has ended",
     "reconnecting": "Connection lost. Trying again...",
@@ -365,6 +426,28 @@
       "label": "Room menu",
       "dashboard": "To the dashboard",
       "close": "Close room"
+    },
+    "features": {
+      "menu": "Features",
+      "title": "Features of the room",
+      "hint": "Applies to everyone at once. Your choice is also used for new rooms.",
+      "chat": "Chatwall",
+      "polls": "Polls",
+      "quiz": "Quiz",
+      "pulse": "Mood buttons",
+      "pulseKinds": "Visible buttons",
+      "none": "Nothing is switched on in this room right now.",
+      "noneHost": "Everything is switched off. Switch something on under “Features” in the room menu."
+    },
+    "pulse": {
+      "title": "Feedback on the lecture",
+      "tooFast": "Too fast",
+      "tooSlow": "Too slow",
+      "example": "Example, please",
+      "lost": "I’m lost",
+      "allGood": "All good",
+      "reset": "Reset",
+      "privacy": "Numbers appear from {{min}} participants on, so that nobody can be identified."
     }
   },
   "legal": {
@@ -423,7 +506,10 @@
     "LOGIN_REQUIRED": "Please log in to join",
     "ROOM_FULL": "This room is full",
     "ROOM_LIMIT": "You have reached the limit of open rooms. Close one first.",
-    "USER_NOT_FOUND": "This user no longer exists"
+    "USER_NOT_FOUND": "This user no longer exists",
+    "CHAT_QUEUE_FULL": "Too many questions are already waiting for approval",
+    "FEATURE_DISABLED": "This is switched off in this room",
+    "PENDING_QUESTIONS": "Questions are still waiting for approval"
   },
   "guest": {
     "warning": "Only this browser can control the room. Save the host link.",

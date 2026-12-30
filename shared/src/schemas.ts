@@ -1,6 +1,7 @@
 /** What a client may send. The server rejects everything else. */
 import { z } from 'zod'
-import { LIMITS, PRESENT_VIEWS, PRESENT_ZOOM_MAX } from './limits.js'
+import { FEATURES, LIMITS, PRESENT_VIEWS, PRESENT_ZOOM_MAX, PULSE_KINDS } from './limits.js'
+import { QuestionSchema, QuizTitleSchema } from './quiz.js'
 
 const text = (max: number) => z.string().trim().min(1).max(max)
 const id = z.string().min(1).max(64)
@@ -22,8 +23,34 @@ export const ChatSetAnsweredSchema = z.object({ id, answered: z.boolean() })
 export const ChatBlockSchema = z.object({ messageId: id })
 export const ChatUnblockAllSchema = nothing
 export const ChatSetOptionsSchema = z
-  .strictObject({ paused: z.boolean().optional(), replies: z.enum(['everyone', 'host']).optional() })
-  .refine((options) => options.paused !== undefined || options.replies !== undefined)
+  .strictObject({
+    paused: z.boolean().optional(),
+    replies: z.enum(['everyone', 'host']).optional(),
+    approval: z.boolean().optional(),
+    /** What happens to waiting questions when approval is switched off. */
+    pending: z.enum(['publish', 'discard']).optional(),
+  })
+  .refine((options) => [options.paused, options.replies, options.approval].some((value) => value !== undefined))
+export const ChatUpvoteSchema = z.object({ id, on: z.boolean() })
+export const ChatReviewSchema = z.object({ id, approve: z.boolean() })
+export const ChatApproveAllSchema = nothing
+
+export const RoomSetFeaturesSchema = z
+  .strictObject(Object.fromEntries(FEATURES.map((feature) => [feature, z.boolean().optional()])) as Record<
+    (typeof FEATURES)[number],
+    z.ZodOptional<z.ZodBoolean>
+  >)
+  .refine((change) => Object.values(change).some((value) => value !== undefined))
+
+export const PulsePressSchema = z.object({ kind: z.enum(PULSE_KINDS) })
+export const PulseSetKindsSchema = z.object({
+  kinds: z
+    .array(z.enum(PULSE_KINDS))
+    .min(1)
+    .max(PULSE_KINDS.length)
+    .transform((kinds) => PULSE_KINDS.filter((kind) => kinds.includes(kind))),
+})
+export const PulseResetSchema = nothing
 
 export const PollCreateSchema = z.object({
   question: text(LIMITS.pollQuestion),
@@ -37,11 +64,20 @@ export const PollCreateSchema = z.object({
 export const PollVoteSchema = z.object({ pollId: id, optionId: id })
 export const PollIdSchema = z.object({ pollId: id })
 
-export const QuizStartSchema = z.object({ quizId: id })
-/** Chosen options, or the text of an open answer. */
+export const QuizStartSchema = z.object({
+  quizId: id,
+  /** Only this question instead of the whole quiz. */
+  questionId: id.optional(),
+  shuffle: z.boolean().optional(),
+})
+/** A question made up in the room, without a saved quiz. */
+export const QuizStartAdhocSchema = z.object({ title: QuizTitleSchema, question: QuestionSchema })
+/** Chosen options, a text, a number or a few words. */
 export const QuizAnswerSchema = z.union([
   z.strictObject({ questionId: id, optionIds: z.array(id).min(1).max(LIMITS.quizOptionsMax) }),
   z.strictObject({ questionId: id, text: text(LIMITS.openAnswer) }),
+  z.strictObject({ questionId: id, number: z.number().min(-1e15).max(1e15) }),
+  z.strictObject({ questionId: id, words: z.array(text(LIMITS.cloudWord)).min(1).max(LIMITS.cloudWords) }),
 ])
 /** Names the question the host saw, so that a double click does nothing twice. */
 export const QuizStepSchema = z.strictObject({ expectedIndex: z.number().int().min(0) })

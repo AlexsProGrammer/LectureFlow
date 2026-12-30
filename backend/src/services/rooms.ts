@@ -11,6 +11,7 @@ import {
   ROOM_MAX_HOURS,
 } from "@lectureflow/shared/limits";
 import { config } from "../config.js";
+import type { RoomDefaults } from "./features.js";
 import { AppError } from "../lib/errors.js";
 import { redis } from "../plugins/redis.js";
 import { channels, type AppServer } from "../sockets/types.js";
@@ -35,7 +36,8 @@ export interface Room {
   name: string;
   createdAt: number;
   expiresAt: number;
-  settings: Record<string, unknown>;
+  /** What the host chose; `present` belongs to `present.ts`. */
+  settings: RoomDefaults;
   /** Only rooms of guests: their `ownerId` is empty. */
   hostKeyHash?: string;
 }
@@ -58,7 +60,7 @@ if KEYS[3] then
   if open >= tonumber(ARGV[9]) then return -1 end
 end
 redis.call('hset', KEYS[1], 'id', ARGV[2], 'ownerId', ARGV[3], 'name', ARGV[4],
-  'createdAt', ARGV[5], 'expiresAt', ARGV[6], 'settings', '{}')
+  'createdAt', ARGV[5], 'expiresAt', ARGV[6], 'settings', ARGV[10])
 if ARGV[8] ~= '' then redis.call('hset', KEYS[1], 'hostKeyHash', ARGV[8]) end
 redis.call('pexpireat', KEYS[1], ARGV[7])
 redis.call('zadd', KEYS[2], ARGV[6], ARGV[1])
@@ -100,6 +102,31 @@ redis.call('pexpireat', KEYS[1], at)
 redis.call('pexpireat', KEYS[2], at)
 for _, key in ipairs(redis.call('smembers', KEYS[2])) do redis.call('pexpireat', key, at) end
 return 1`;
+
+// One script, so that two changes at once cannot undo each other. Objects are
+// merged one level deep. It never brings back a room that was just closed.
+const UPDATE_SETTINGS = `
+local raw = redis.call('hget', KEYS[1], 'settings')
+if not raw then return false end
+local settings = cjson.decode(raw)
+for name, value in pairs(cjson.decode(ARGV[1])) do
+  -- A list replaces the old one, an object is merged into it.
+  if type(value) == 'table' and value[1] == nil and type(settings[name]) == 'table' then
+    for key, entry in pairs(value) do settings[name][key] = entry end
+  else
+    settings[name] = value
+  end
+end
+local merged = cjson.encode(settings)
+redis.call('hset', KEYS[1], 'settings', merged)
+return merged`;
+
+/** Returns the settings as they are afterwards. */
+export async function updateSettings(code: string, change: RoomDefaults): Promise<RoomDefaults> {
+  const merged = (await redis.eval(UPDATE_SETTINGS, 1, roomKey(code), JSON.stringify(change))) as string | null;
+  if (!merged) throw new AppError("ROOM_NOT_FOUND", 404);
+  return JSON.parse(merged);
+}
 
 let server: AppServer | null = null;
 export function setRoomServer(io: AppServer | null) {
@@ -144,11 +171,13 @@ export async function createRoom({
   ownerId = "",
   name = "",
   hostKeyHash = "",
+  settings = {},
   lifetimeMs = (ownerId ? config.ROOM_TTL_HOURS : Math.min(config.ROOM_TTL_HOURS, GUEST_ROOM_HOURS)) * HOUR,
 }: {
   ownerId?: string;
   name?: string;
   hostKeyHash?: string;
+  settings?: RoomDefaults;
   lifetimeMs?: number;
 }): Promise<Room> {
   const id = randomUUID();
@@ -161,10 +190,11 @@ export async function createRoom({
     const created = await redis.eval(
       CREATE, keys.length, ...keys,
       code, id, ownerId, name, createdAt, expiresAt, expiresAt + GRACE_MS, hostKeyHash, config.MAX_ROOMS_PER_USER,
+      JSON.stringify(settings),
     );
     if (created === -1) throw new AppError("ROOM_LIMIT", 409);
     if (created === 1) {
-      return { code, id, ownerId, name, createdAt, expiresAt, settings: {}, hostKeyHash: hostKeyHash || undefined };
+      return { code, id, ownerId, name, createdAt, expiresAt, settings, hostKeyHash: hostKeyHash || undefined };
     }
   }
   throw new AppError("ROOM_CODE_UNAVAILABLE", 503);

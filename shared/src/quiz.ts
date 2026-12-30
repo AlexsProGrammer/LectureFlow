@@ -4,9 +4,7 @@
  */
 import { z } from 'zod'
 import { LIMITS } from './limits.js'
-
-export const QUESTION_TYPES = ['single_choice', 'multiple_choice', 'open_text'] as const
-export type QuestionType = (typeof QUESTION_TYPES)[number]
+import { QUESTION_TYPES, hasOptions, type NumericSettings, type QuestionType, type ScaleSettings } from './questionTypes.js'
 
 export const QUIZ_EXPORT_VERSION = 1
 
@@ -22,6 +20,9 @@ export const QUIZ_PROBLEMS = [
   'UNKNOWN_CORRECT',
   'OPEN_TEXT_OPTIONS',
   'TIME_LIMIT',
+  'NUMBER',
+  'TRUE_FALSE_OPTIONS',
+  'TOO_MANY_TAGS',
 ] as const
 export type QuizProblem = (typeof QUIZ_PROBLEMS)[number]
 
@@ -43,6 +44,14 @@ export const QuizTitleSchema = z
   .min(1, problem('REQUIRED'))
   .max(LIMITS.quizTitle, problem('TOO_LONG'))
 
+const scaleLabel = z.string().max(LIMITS.scaleLabel, problem('TOO_LONG')).default('')
+
+export const QuizTagsSchema = z
+  .array(z.string().trim().min(1, problem('REQUIRED')).max(LIMITS.quizTag, problem('TOO_LONG')))
+  .max(LIMITS.quizTags, problem('TOO_MANY_TAGS'))
+  .transform((tags) => [...new Set(tags)])
+  .default([])
+
 const questionFields = {
   type: z.enum(QUESTION_TYPES),
   content: markdown(LIMITS.questionContent),
@@ -61,21 +70,33 @@ const questionFields = {
     .default(null),
   /** Describes the image. Part of the exported file, which may carry it without the image. */
   imageAlt: z.string().max(LIMITS.imageAlt, problem('TOO_LONG')).nullable().default(null),
+  /** Numeric questions only; `null` asks for a number without a right one. */
+  numeric: z
+    .object({ value: z.number(problem('NUMBER')), tolerance: z.number(problem('NUMBER')).min(0, problem('NUMBER')) })
+    .nullable()
+    .default(null),
+  scale: z
+    .object({ max: z.union([z.literal(5), z.literal(10)]), minLabel: scaleLabel, maxLabel: scaleLabel })
+    .nullable()
+    .default(null),
 }
 
 type QuestionRules = {
   type: QuestionType
   options: { id: string; text: string }[]
   correctOptionIds: string[]
+  scale: unknown
 }
 
 /** The rules that involve more than one field. */
-function checkQuestion({ type, options, correctOptionIds }: QuestionRules, ctx: z.RefinementCtx) {
+function checkQuestion({ type, options, correctOptionIds, scale }: QuestionRules, ctx: z.RefinementCtx) {
   const fail = (path: string, code: QuizProblem) => ctx.addIssue({ code: 'custom', path: [path], message: code })
-  if (type === 'open_text') {
+  if (type === 'scale' && !scale) fail('scale', 'REQUIRED')
+  if (!hasOptions(type)) {
     if (options.length || correctOptionIds.length) fail('options', 'OPEN_TEXT_OPTIONS')
     return
   }
+  if (type === 'true_false' && options.length !== 2) fail('options', 'TRUE_FALSE_OPTIONS')
   if (options.length < 2) fail('options', 'TOO_FEW_OPTIONS')
   const ids = new Set(options.map((option) => option.id))
   const texts = new Set(options.map((option) => option.text.trim()))
@@ -83,7 +104,7 @@ function checkQuestion({ type, options, correctOptionIds }: QuestionRules, ctx: 
   if (correctOptionIds.some((id) => !ids.has(id)) || new Set(correctOptionIds).size < correctOptionIds.length) {
     fail('correctOptionIds', 'UNKNOWN_CORRECT')
   }
-  if (type === 'single_choice' && correctOptionIds.length > 1) fail('correctOptionIds', 'TOO_MANY_CORRECT')
+  if (type !== 'multiple_choice' && correctOptionIds.length > 1) fail('correctOptionIds', 'TOO_MANY_CORRECT')
 }
 
 /** A question of a saved quiz. `id` is absent for a new one. */
@@ -94,7 +115,11 @@ export const QuestionSchema = z
 const questionList = <T extends z.ZodType>(question: T) =>
   z.array(question).max(LIMITS.quizQuestions, problem('TOO_MANY_QUESTIONS'))
 
-export const QuizSaveSchema = z.object({ title: QuizTitleSchema, questions: questionList(QuestionSchema) })
+export const QuizSaveSchema = z.object({
+  title: QuizTitleSchema,
+  tags: QuizTagsSchema,
+  questions: questionList(QuestionSchema),
+})
 
 export const QuizUpdateSchema = QuizSaveSchema.extend({
   /** The value the quiz was loaded with. Saving fails if somebody else saved since. */
@@ -105,6 +130,7 @@ export const QuizUpdateSchema = QuizSaveSchema.extend({
 export const QuizFileSchema = z.object({
   version: z.literal(QUIZ_EXPORT_VERSION),
   title: QuizTitleSchema,
+  tags: QuizTagsSchema,
   questions: questionList(z.object(questionFields).superRefine(checkQuestion)),
 })
 
@@ -135,11 +161,14 @@ export interface Question {
   timeLimitSeconds: number | null
   media: Media | null
   imageAlt: string | null
+  numeric: NumericSettings | null
+  scale: ScaleSettings | null
 }
 
 export interface Quiz {
   id: string
   title: string
+  tags: string[]
   ownerId: string
   createdAt: string
   updatedAt: string
@@ -159,7 +188,7 @@ export interface QuestionResults {
   counts: Record<string, number>
   /** How many chose exactly the correct options. */
   correct: number
-  /** The texts of an open question. */
+  /** What was typed: open answers, numbers or words. */
   answers: string[]
 }
 

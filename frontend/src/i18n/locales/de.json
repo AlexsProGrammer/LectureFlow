@@ -74,7 +74,8 @@
       "noMatch": "Kein Quiz passt zur Suche.",
       "questionCount_one": "{{count}} Frage",
       "questionCount_other": "{{count}} Fragen",
-      "changed": "Geändert am {{date}}"
+      "changed": "Geändert am {{date}}",
+      "tags": "Tags"
     },
     "quizEditor": {
       "titleNew": "Neues Quiz erstellen",
@@ -94,7 +95,11 @@
       "types": {
         "single_choice": "Eine richtige Antwort",
         "multiple_choice": "Mehrere richtige Antworten",
-        "open_text": "Freitext"
+        "open_text": "Freitext",
+        "true_false": "Wahr oder falsch",
+        "numeric": "Zahl",
+        "scale": "Skala",
+        "word_cloud": "Wortwolke"
       },
       "markOne": "Antwortoptionen – richtige markieren",
       "markSeveral": "Antwortoptionen – alle richtigen markieren",
@@ -136,12 +141,27 @@
         "DUPLICATE_OPTION": "Jede Option darf nur einmal vorkommen",
         "TOO_MANY_CORRECT": "Nur eine Option kann richtig sein",
         "UNKNOWN_CORRECT": "Die markierte Option gibt es nicht",
-        "OPEN_TEXT_OPTIONS": "Freitextfragen haben keine Optionen",
-        "TIME_LIMIT": "Zwischen 5 und 3600 Sekunden"
+        "OPEN_TEXT_OPTIONS": "Diese Fragenart hat keine Antwortoptionen",
+        "TIME_LIMIT": "Zwischen 5 und 3600 Sekunden",
+        "NUMBER": "Bitte eine Zahl eingeben (Toleranz nicht negativ)",
+        "TRUE_FALSE_OPTIONS": "Genau 2 Antwortmöglichkeiten",
+        "TOO_MANY_TAGS": "Höchstens 10 Tags"
       },
       "imageAlt": "Bildbeschreibung (optional)",
       "imageAltHint": "Wird vorgelesen, wenn jemand das Bild nicht sehen kann.",
-      "leave": "Verlassen"
+      "leave": "Verlassen",
+      "tags": "Tags, durch Komma getrennt (optional)",
+      "trueOption": "Wahr",
+      "falseOption": "Falsch",
+      "numericValue": "Richtiger Wert",
+      "numericTolerance": "Toleranz (±)",
+      "numericHint": "Ohne Wert ist es eine Umfrage ohne richtige Antwort.",
+      "scaleRange": "Bereich",
+      "scaleOption": "1 bis {{max}}",
+      "scaleMinLabel": "Beschriftung bei 1 (optional)",
+      "scaleMaxLabel": "Beschriftung am Ende (optional)",
+      "cloudHint": "Alle können bis zu 3 kurze Wörter nennen.",
+      "pasteHint": "Ein Bildschirmfoto kannst du auch mit Strg+V einfügen."
     },
     "account": {
       "title": "Konto",
@@ -228,7 +248,8 @@
       "label": "Bereiche des Raums",
       "unread_one": "{{count}} neue Nachricht",
       "unread_other": "{{count}} neue Nachrichten",
-      "quizRunning": "Quiz läuft"
+      "quizRunning": "Quiz läuft",
+      "polls": "Umfragen"
     },
     "chatwall": {
       "placeholder": "Stelle deine Frage...",
@@ -266,7 +287,27 @@
       "answered": "Beantwortet",
       "showReplies_one": "{{count}} Antwort anzeigen",
       "showReplies_other": "Alle {{count}} Antworten anzeigen",
-      "settings": "Chat-Einstellungen"
+      "settings": "Chat-Einstellungen",
+      "sort": "Sortieren",
+      "sortNew": "Neu",
+      "sortPopular": "Beliebt",
+      "refreshOrder": "Reihenfolge aktualisieren",
+      "upvote": "Frage hochstimmen",
+      "upvotes_one": "{{count}} Stimme",
+      "upvotes_other": "{{count}} Stimmen",
+      "approval": "Fragen freigeben",
+      "approvalNotice": "Neue Nachrichten erscheinen erst nach der Freigabe.",
+      "waiting": "Wartet auf Freigabe",
+      "approve": "Freigeben",
+      "reject": "Ablehnen",
+      "approveAll_one": "{{count}} freigeben",
+      "approveAll_other": "Alle {{count}} freigeben",
+      "approvalEndTitle": "Freigabe ausschalten?",
+      "approvalEndText_one": "{{count}} Nachricht wartet noch. Veröffentlichen oder verwerfen?",
+      "approvalEndText_other": "{{count}} Nachrichten warten noch. Veröffentlichen oder verwerfen?",
+      "publish": "Veröffentlichen",
+      "discard": "Verwerfen",
+      "rejected": "Deine Nachricht wurde nicht freigegeben"
     },
     "poll": {
       "create": "Umfrage erstellen",
@@ -296,7 +337,8 @@
       "close": "Beenden",
       "reopen": "Wieder öffnen",
       "delete": "Löschen",
-      "deleteConfirm": "Diese Umfrage mit allen Stimmen löschen?"
+      "deleteConfirm": "Diese Umfrage mit allen Stimmen löschen?",
+      "none": "Noch keine Umfrage"
     },
     "quiz": {
       "start": "Quiz starten",
@@ -349,7 +391,26 @@
       "secondsLeft_other": "Noch {{count}} Sekunden",
       "score_one": "Du hast {{correct}} von {{count}} Frage richtig beantwortet.",
       "score_other": "Du hast {{correct}} von {{count}} Fragen richtig beantwortet.",
-      "startReady": "„{{title}}“ starten"
+      "startReady": "„{{title}}“ starten",
+      "numberPlaceholder": "Zahl eingeben",
+      "numberInvalid": "Bitte eine Zahl eingeben, z. B. 3,5",
+      "word": "Wort {{number}}",
+      "wordsHint": "Bis zu {{count}} kurze Wörter",
+      "words": "Genannte Wörter",
+      "asList": "Als Liste",
+      "average": "Durchschnitt: {{value}}",
+      "median": "Median: {{value}}",
+      "distribution": "Verteilung",
+      "correctValue": "Richtig: {{value}}",
+      "correctValueWithin": "Richtig: {{value}} (± {{tolerance}})",
+      "shuffle": "Antworten für jede Person mischen",
+      "singleQuestion": "Einzelne Frage wählen",
+      "adhoc": {
+        "button": "Spontane Frage",
+        "title": "Spontane Frage",
+        "content": "Was ist deine Antwort?",
+        "ask": "Frage stellen"
+      }
     },
     "closed": "Dieser Raum wurde beendet",
     "reconnecting": "Verbindung unterbrochen. Neuer Versuch läuft...",
@@ -365,6 +426,28 @@
       "label": "Raummenü",
       "dashboard": "Zum Dashboard",
       "close": "Raum schließen"
+    },
+    "features": {
+      "menu": "Funktionen",
+      "title": "Funktionen des Raums",
+      "hint": "Gilt sofort für alle. Deine Wahl gilt auch für neue Räume.",
+      "chat": "Chatwall",
+      "polls": "Umfragen",
+      "quiz": "Quiz",
+      "pulse": "Stimmungsknöpfe",
+      "pulseKinds": "Sichtbare Knöpfe",
+      "none": "In diesem Raum ist gerade nichts eingeschaltet.",
+      "noneHost": "Alles ist ausgeschaltet. Im Raummenü unter „Funktionen“ kannst du etwas einschalten."
+    },
+    "pulse": {
+      "title": "Rückmeldung zur Vorlesung",
+      "tooFast": "Zu schnell",
+      "tooSlow": "Zu langsam",
+      "example": "Beispiel bitte",
+      "lost": "Abgehängt",
+      "allGood": "Passt",
+      "reset": "Zurücksetzen",
+      "privacy": "Zahlen erscheinen erst ab {{min}} Teilnehmenden, damit niemand erkennbar ist."
     }
   },
   "legal": {
@@ -423,7 +506,10 @@
     "LOGIN_REQUIRED": "Bitte melde dich an, um beizutreten",
     "ROOM_FULL": "Dieser Raum ist voll",
     "ROOM_LIMIT": "Du hast die Höchstzahl offener Räume erreicht. Schließe zuerst einen.",
-    "USER_NOT_FOUND": "Diesen Benutzer gibt es nicht mehr"
+    "USER_NOT_FOUND": "Diesen Benutzer gibt es nicht mehr",
+    "CHAT_QUEUE_FULL": "Es warten schon zu viele Fragen auf Freigabe",
+    "FEATURE_DISABLED": "Das ist in diesem Raum ausgeschaltet",
+    "PENDING_QUESTIONS": "Es warten noch Fragen auf Freigabe"
   },
   "guest": {
     "warning": "Nur dieser Browser kann den Raum steuern. Speichere den Host-Link.",

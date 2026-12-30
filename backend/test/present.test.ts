@@ -88,6 +88,11 @@ describe("presenter role", () => {
     const events: [ClientEvent, object][] = [
       ["chat:send", { text: "hi" }],
       ["chat:delete", { id }],
+      ["chat:upvote", { id, on: true }],
+      ["chat:review", { id, approve: true }],
+      ["room:setFeatures", { chat: false }],
+      ["pulse:press", { kind: "lost" }],
+      ["pulse:reset", {}],
       ["chat:setAnswered", { id, answered: true }],
       ["chat:block", { messageId: id }],
       ["chat:unblockAll", {}],

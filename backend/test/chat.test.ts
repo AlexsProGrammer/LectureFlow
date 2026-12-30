@@ -136,7 +136,7 @@ describe("chat", () => {
 
     const changed = nextEvent(socket, "chat:options");
     await send(hostSocket, "chat:setOptions", { replies: "host" });
-    expect(await changed).toEqual({ paused: false, replies: "host" });
+    expect(await changed).toEqual({ paused: false, replies: "host", approval: false });
     expect(await errorCode(socket, "chat:send", { text: "r", parentId: id })).toBe("CHAT_REPLIES_HOST_ONLY");
     expect(await errorCode(hostSocket, "chat:send", { text: "r", parentId: id })).toBe("OK");
 
@@ -144,7 +144,7 @@ describe("chat", () => {
     expect(await errorCode(socket, "chat:send", { text: "q" })).toBe("CHAT_PAUSED");
     expect(await errorCode(hostSocket, "chat:send", { text: "q" })).toBe("OK");
     const late: JoinResult = (await student(code)).joined;
-    expect(late.snapshot.chatOptions).toEqual({ paused: true, replies: "host" });
+    expect(late.snapshot.chatOptions).toEqual({ paused: true, replies: "host", approval: false });
   });
 
   it("lets participants change nothing that is the host's", async () => {
@@ -179,7 +179,7 @@ describe("chat", () => {
     for (let i = 1; i < LIMITS.chatQuestions; i++) await addMessage(code, message(`q${i}`, i + 1));
     expect(await addMessage(code, message("last", 10_000))).toEqual(["q0"]);
 
-    const stored = await getMessages(code, "p");
+    const stored = await getMessages(code, "p", false);
     expect(stored).toHaveLength(LIMITS.chatQuestions);
     expect(texts(stored)).not.toContain("q0r");
 

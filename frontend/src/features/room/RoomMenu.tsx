@@ -1,6 +1,7 @@
+import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { LayoutDashboard, LogOut, MoreVertical, XCircle } from 'lucide-react'
+import { LayoutDashboard, LogOut, MoreVertical, ToggleRight, XCircle } from 'lucide-react'
 import { LanguageSelect } from '../../components/LanguageSelect'
 import { LegalFooter } from '../../components/LegalFooter'
 import { Menu, MenuItem } from '../../components/ui/Menu'
@@ -10,6 +11,9 @@ import { useRoomStore } from '../../store/room'
 import { useAuthStore } from '../../store/useAuthStore'
 import { confirm } from '../../store/useConfirmStore'
 import { useToastStore } from '../../store/useToastStore'
+
+// Only hosts need it.
+const FeaturesDialog = lazy(async () => ({ default: (await import('./FeaturesDialog')).FeaturesDialog }))
 
 /** What does not fit into the header. Hosts find more here than participants. */
 export function RoomMenu({ code }: { code: string }) {
@@ -21,6 +25,7 @@ export function RoomMenu({ code }: { code: string }) {
   const showNotice = useToastStore((state) => state.showNotice)
   // Closing and logging out need an account; a guest room ends on its own.
   const account = isHost && user
+  const [features, setFeatures] = useState(false)
 
   const attempt = async (action: () => Promise<unknown>) => {
     try {
@@ -40,11 +45,18 @@ export function RoomMenu({ code }: { code: string }) {
   }
 
   return (
+    <>
     <Menu label={t('room.menu.label')} icon={<MoreVertical aria-hidden size={20} />}>
       {account && (
         <MenuItem onSelect={() => navigate('/admin')}>
           <LayoutDashboard aria-hidden className="h-4 w-4" />
           {t('room.menu.dashboard')}
+        </MenuItem>
+      )}
+      {isHost && (
+        <MenuItem onSelect={() => setFeatures(true)}>
+          <ToggleRight aria-hidden className="h-4 w-4" />
+          {t('room.features.menu')}
         </MenuItem>
       )}
       <div className="px-4 py-2">
@@ -71,5 +83,11 @@ export function RoomMenu({ code }: { code: string }) {
       )}
       <LegalFooter />
     </Menu>
+    {features && (
+      <Suspense fallback={null}>
+        <FeaturesDialog onClose={() => setFeatures(false)} />
+      </Suspense>
+    )}
+    </>
   )
 }

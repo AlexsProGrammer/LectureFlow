@@ -83,6 +83,7 @@ function Screen({ code }: { code: string }) {
   const polls = useRoomStore((state) => state.polls)
   const messages = useRoomStore((state) => state.messages)
   const participants = useRoomStore((state) => state.participants)
+  const features = useRoomStore((state) => state.features)
   const fullscreen = useFullscreen()
   useWakeLock()
 
@@ -92,8 +93,13 @@ function Screen({ code }: { code: string }) {
     polls.find((p) => p.id === present.pollId) ?? [...polls].reverse().find((p) => !p.closed) ?? polls[polls.length - 1]
   const picked = messages.find((m) => m.id === present.messageId && !m.removed)
   // Without anything to show, the way in is the best thing to have on the wall.
-  const shown = (view === 'quiz' && !quiz) || (view === 'poll' && !poll) ? 'join' : view
-  const beside = present.showChat && shown !== 'chat' && shown !== 'blank' ? openQuestions(messages).slice(0, 3) : []
+  const nothing =
+    (view === 'quiz' && (!quiz || !features.quiz)) ||
+    (view === 'poll' && (!poll || !features.polls)) ||
+    (view === 'chat' && !features.chat)
+  const shown = nothing ? 'join' : view
+  const beside =
+    features.chat && present.showChat && shown !== 'chat' && shown !== 'blank' ? openQuestions(messages).slice(0, 3) : []
 
   return (
     <div className="presenter flex h-dvh w-full flex-col overflow-hidden bg-canvas text-fg">

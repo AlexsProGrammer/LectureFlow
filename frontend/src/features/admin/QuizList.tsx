@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom'
 import { ChartColumn, Copy, Download, Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import type { QuizSummary } from '@lectureflow/shared/quiz'
 import { PageHeader } from '../../components/PageHeader'
+import { TagFilter } from '../../components/TagFilter'
+import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Field'
@@ -21,6 +23,7 @@ export function QuizList() {
   const showNotice = useToastStore((state) => state.showNotice)
   const [quizzes, setQuizzes] = useState<QuizSummary[] | null>(null)
   const [search, setSearch] = useState('')
+  const [tag, setTag] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const fetchQuizzes = useCallback(async () => {
@@ -67,7 +70,14 @@ export function QuizList() {
     }
   }
 
-  const found = (quizzes ?? []).filter((quiz) => quiz.title.toLowerCase().includes(search.trim().toLowerCase()))
+  const needle = search.trim().toLowerCase()
+  // A tag whose last quiz is gone must not keep the list empty.
+  const activeTag = quizzes?.some((quiz) => quiz.tags.includes(tag!)) ? tag : null
+  const found = (quizzes ?? []).filter(
+    (quiz) =>
+      (!activeTag || quiz.tags.includes(activeTag)) &&
+      [quiz.title, ...quiz.tags].some((text) => text.toLowerCase().includes(needle)),
+  )
 
   return (
     <div className="p-4 sm:p-6">
@@ -102,6 +112,7 @@ export function QuizList() {
         className="mb-2 max-w-sm"
       />
       <p className="mb-4 text-xs text-muted">{t('admin.quizzes.exportHint')}</p>
+      <TagFilter tags={(quizzes ?? []).flatMap((quiz) => quiz.tags)} active={activeTag} onChange={setTag} />
 
       {error && quizzes && <p role="alert" className="mb-4 rounded-lg bg-danger-soft p-3 text-sm text-danger">{error}</p>}
 
@@ -125,6 +136,13 @@ export function QuizList() {
             <li key={quiz.id} className="min-w-0">
               <Card className="h-full">
                 <h2 className="break-words text-lg font-semibold">{quiz.title}</h2>
+                {quiz.tags.length > 0 && (
+                  <p className="mt-1 flex flex-wrap gap-1">
+                    {quiz.tags.map((name) => (
+                      <Badge key={name}>{name}</Badge>
+                    ))}
+                  </p>
+                )}
                 <p className="mt-1 text-sm text-muted">{t('admin.quizzes.questionCount', { count: quiz.questionCount })}</p>
                 <p className="mt-1 text-xs text-muted">
                   {t('admin.quizzes.changed', { date: formatDate(quiz.updatedAt, i18n.language) })}

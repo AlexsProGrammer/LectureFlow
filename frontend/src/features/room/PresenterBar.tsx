@@ -50,6 +50,7 @@ export function PresenterBar({ code }: { code: string }) {
   const location = useLocation()
   const navigate = useNavigate()
   const present = useRoomStore((state) => state.present)
+  const features = useRoomStore((state) => state.features)
   const setPresent = useRoomStore((state) => state.setPresent)
   const guest = useAuthStore((state) => !state.user)
   // Right after creating the room, the QR code is what comes next.
@@ -63,6 +64,7 @@ export function PresenterBar({ code }: { code: string }) {
   }, [location.state, location.pathname, navigate])
 
   if (!present) return null
+  const enabled: Partial<Record<PresentView, boolean>> = { quiz: features.quiz, poll: features.polls, chat: features.chat }
   const connected = present.screens > 0
 
   return (
@@ -83,7 +85,7 @@ export function PresenterBar({ code }: { code: string }) {
           <span className="sr-only sm:not-sr-only">{t('share.button')}</span>
         </Button>
         <div role="group" aria-label={t('present.shows')} className="order-last flex w-full flex-wrap gap-1 sm:order-none sm:w-auto">
-          {PRESENT_VIEWS.map((view) => (
+          {PRESENT_VIEWS.filter((view) => enabled[view] ?? true).map((view) => (
             <button
               key={view}
               type="button"
@@ -125,15 +127,17 @@ export function PresenterBar({ code }: { code: string }) {
               <ZoomIn aria-hidden size={18} />
             </IconButton>
           </span>
-          <label className="flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
-              className="h-5 w-5 accent-indigo-600"
-              checked={present.showChat}
-              onChange={(e) => void setPresent({ showChat: e.target.checked })}
-            />
-            {t('present.showChat')}
-          </label>
+          {features.chat && (
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                className="h-5 w-5 accent-indigo-600"
+                checked={present.showChat}
+                onChange={(e) => void setPresent({ showChat: e.target.checked })}
+              />
+              {t('present.showChat')}
+            </label>
+          )}
           <label className="flex min-h-11 items-center gap-2">
             <input
               type="checkbox"

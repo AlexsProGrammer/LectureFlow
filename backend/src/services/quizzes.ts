@@ -9,6 +9,8 @@ import {
   type Quiz,
   type QuizSaveInput,
   type QuizSummary,
+  type NumericSettings,
+  type ScaleSettings,
 } from "@lectureflow/shared";
 import { db } from "../db/index.js";
 import { media, questions, quizzes } from "../db/schema.js";
@@ -20,18 +22,22 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Database = typeof db | Tx;
 type QuizRow = typeof quizzes.$inferSelect;
 /** A question as validated, before it has its final ID. */
-type NewQuestion = Omit<QuizSaveInput["questions"][number], "explanation" | "imageAlt"> & {
+type NewQuestion = Omit<QuizSaveInput["questions"][number], "explanation" | "imageAlt" | "numeric" | "scale"> & {
   explanation?: string | null;
   imageAlt?: string | null;
+  numeric?: NumericSettings | null;
+  scale?: ScaleSettings | null;
 };
 interface QuizContent {
   title: string;
+  tags?: string[];
   questions: NewQuestion[];
 }
 
-const toHeader = ({ id, title, ownerId, createdAt, updatedAt }: QuizRow) => ({
+const toHeader = ({ id, title, tags, ownerId, createdAt, updatedAt }: QuizRow) => ({
   id,
   title,
+  tags,
   ownerId,
   createdAt: createdAt.toISOString(),
   updatedAt: updatedAt.toISOString(),
@@ -70,6 +76,8 @@ async function readQuestions(database: Database, quizId: string) {
     timeLimitSeconds: question.timeLimitSeconds,
     media: image ? toMedia(image) : null,
     imageAlt: question.imageAlt,
+    numeric: question.settings?.numeric ?? null,
+    scale: question.settings?.scale ?? null,
   }));
 }
 
@@ -88,6 +96,13 @@ export async function listQuizzes(user: User): Promise<QuizSummary[]> {
 export async function getQuiz(quizId: unknown, user: User): Promise<Quiz> {
   const quiz = await requireQuiz(quizId, user);
   return { ...toHeader(quiz), questions: await readQuestions(db, quiz.id) };
+}
+
+/** Only what belongs to the type is kept. */
+function settingsOf({ type, numeric, scale }: NewQuestion) {
+  if (type === "numeric" && numeric) return { numeric };
+  if (type === "scale" && scale) return { scale };
+  return null;
 }
 
 const emptyToNull = (value: string | null | undefined) => (value?.trim() ? value : null);
@@ -113,6 +128,7 @@ async function writeQuestions(tx: Tx, quizId: string, list: NewQuestion[]) {
         timeLimitSeconds: question.timeLimitSeconds ?? null,
         mediaId: question.mediaId ?? null,
         imageAlt: emptyToNull(question.imageAlt),
+        settings: settingsOf(question),
       },
     };
   });
@@ -154,8 +170,8 @@ async function checkMedia(tx: Tx, user: User, ownerId: string, quizId: string | 
   }
 }
 
-async function insertQuiz(tx: Tx, ownerId: string, { title, questions: list }: QuizContent) {
-  const [quiz] = await tx.insert(quizzes).values({ ownerId, title }).returning();
+async function insertQuiz(tx: Tx, ownerId: string, { title, tags, questions: list }: QuizContent) {
+  const [quiz] = await tx.insert(quizzes).values({ ownerId, title, tags }).returning();
   await writeQuestions(tx, quiz.id, list);
   return { ...toHeader(quiz), questions: await readQuestions(tx, quiz.id) };
 }
@@ -170,7 +186,7 @@ export async function createQuiz(user: User, content: QuizContent): Promise<Quiz
   const list = content.questions.map((question) => ({ ...question, id: undefined }));
   return db.transaction(async (tx) => {
     await checkMedia(tx, user, user.id, null, list);
-    return insertQuiz(tx, user.id, { title: content.title, questions: list });
+    return insertQuiz(tx, user.id, { title: content.title, tags: content.tags, questions: list });
   });
 }
 
@@ -188,7 +204,7 @@ export async function updateQuiz(
     const [saved] = await tx
       .update(quizzes)
       // Always later than before, even within the same millisecond.
-      .set({ title: content.title, updatedAt: new Date(Math.max(Date.now(), quiz.updatedAt.getTime() + 1)) })
+      .set({ title: content.title, tags: content.tags, updatedAt: new Date(Math.max(Date.now(), quiz.updatedAt.getTime() + 1)) })
       .where(eq(quizzes.id, quiz.id))
       .returning();
     return { ...toHeader(saved), questions: await readQuestions(tx, quiz.id) };
@@ -210,7 +226,7 @@ export async function duplicateQuiz(quizId: unknown, user: User): Promise<Quiz> 
     ...question,
     mediaId: image?.id ?? null,
   }));
-  return db.transaction((tx) => insertQuiz(tx, user.id, { title, questions: list }));
+  return db.transaction((tx) => insertQuiz(tx, user.id, { title, tags: source.tags, questions: list }));
 }
 
 export async function exportQuiz(quizId: unknown, user: User): Promise<QuizFile> {
@@ -218,6 +234,30 @@ export async function exportQuiz(quizId: unknown, user: User): Promise<QuizFile>
   return {
     version: QUIZ_EXPORT_VERSION,
     title: quiz.title,
+    tags: quiz.tags,
     questions: quiz.questions.map(({ id: _, media: _image, ...question }) => question),
+  };
+}
+
+/** A question made up in a room, ready to be asked. Its image has to be the user's own. */
+export async function adhocQuestion(user: User, question: NewQuestion) {
+  requireCreate(user);
+  const image = await db.transaction(async (tx) => {
+    await checkMedia(tx, user, user.id, null, [question]);
+    if (!question.mediaId) return null;
+    const [row] = await tx.select().from(media).where(eq(media.id, question.mediaId));
+    return toMedia(row);
+  });
+  return {
+    id: randomUUID(),
+    type: question.type,
+    content: question.content,
+    options: question.options,
+    correctOptionIds: question.correctOptionIds,
+    explanation: emptyToNull(question.explanation),
+    timeLimitSeconds: question.timeLimitSeconds ?? null,
+    media: image && { url: image.url, width: image.width, height: image.height },
+    imageAlt: emptyToNull(question.imageAlt),
+    ...{ numeric: null, scale: null, ...settingsOf(question) },
   };
 }

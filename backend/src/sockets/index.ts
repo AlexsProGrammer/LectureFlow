@@ -9,6 +9,8 @@ import { registerQuizEvents } from "./quiz.events.js";
 import { registerChatEvents } from "./chat.events.js";
 import { registerPollEvents } from "./poll.events.js";
 import { registerPresentEvents, sendPresent } from "./present.events.js";
+import { registerFeatureEvents } from "./feature.events.js";
+import { clearPulseTimers, registerPulseEvents, watchPulse } from "./pulse.events.js";
 import { authenticateSocket } from "./auth.js";
 import { ignoreClientErrors, onDisconnect } from "./handler.js";
 import { announceParticipants } from "./presence.js";
@@ -40,8 +42,8 @@ export function initWebSockets(server: HttpServer, redisClient: Redis, app: Fast
   const io: AppServer = new Server(server, {
     // Browsers apply no CORS to WebSockets and would send the cookie along.
     allowRequest: (req, callback) => callback(null, isAllowedOrigin(req)),
-    // The largest event is a few kilobytes of text.
-    maxHttpBufferSize: 16_384,
+    // The largest event is a spontaneous question with all its texts.
+    maxHttpBufferSize: 65_536,
   });
 
   io.adapter(createAdapter(pubClient, subClient));
@@ -69,9 +71,15 @@ export function initWebSockets(server: HttpServer, redisClient: Redis, app: Fast
     registerPollEvents(socket);
     registerQuizEvents(socket);
     registerPresentEvents(socket);
+    registerFeatureEvents(socket);
+    registerPulseEvents(socket);
     onDisconnect(socket, () => {
       const { room, role } = socket.data;
-      if (room && role === "participant") announceParticipants(io, room.code);
+      if (room && role === "participant") {
+        announceParticipants(io, room.code);
+        // Fewer people can mean that no numbers may be shown any more.
+        watchPulse(io, room.code);
+      }
       // The host sees whether a projector is connected.
       if (room && role === "presenter") {
         sendPresent(io, room.code).catch((err: Error) => console.error("present update failed:", err.message));
@@ -83,6 +91,7 @@ export function initWebSockets(server: HttpServer, redisClient: Redis, app: Fast
     setSocketServer(null);
     setRoomServer(null);
     clearThrottles();
+    clearPulseTimers();
     io.local.disconnectSockets(true);
     io.engine.close();
     pubClient.disconnect();

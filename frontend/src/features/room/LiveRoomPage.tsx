@@ -17,6 +17,7 @@ import { useConfigStore } from '../../store/useConfigStore'
 import { Chatwall } from './Chatwall'
 import { CopyHostLink } from './CopyHostLink'
 import { PollBoard } from './PollBoard'
+import { PulseButtons } from './Pulse'
 import { RoomMenu } from './RoomMenu'
 import { StudentQuizView } from './quiz/StudentQuizView'
 
@@ -24,6 +25,7 @@ import { StudentQuizView } from './quiz/StudentQuizView'
 const AdminQuizControl = lazy(async () => ({ default: (await import('./quiz/AdminQuizControl')).AdminQuizControl }))
 const CreatePoll = lazy(async () => ({ default: (await import('./CreatePoll')).CreatePoll }))
 const PresenterBar = lazy(async () => ({ default: (await import('./PresenterBar')).PresenterBar }))
+const PulseBars = lazy(async () => ({ default: (await import('./Pulse')).PulseBars }))
 
 type Tab = 'chatwall' | 'quiz'
 const GROUP = 'room'
@@ -37,6 +39,7 @@ function Room({ code }: { code: string }) {
   const quiz = useRoomStore((state) => state.quiz)
   const messages = useRoomStore((state) => state.messages)
   const isHost = useRoomStore((state) => state.isHost)
+  const features = useRoomStore((state) => state.features)
   const user = useAuthStore((state) => state.user)
   const authReady = useAuthStore((state) => state.status !== 'loading')
   const roomJoin = useConfigStore((state) => state.roomJoin)
@@ -51,8 +54,14 @@ function Room({ code }: { code: string }) {
   // Somebody who hosts without being logged in does so with the key.
   const guestHost = isHost && authReady && !user
   // Both side by side for a host with enough room.
-  const split = wide && isHost && !guestHost
-  const chatShown = split || tab === 'chatwall'
+  const sections: Tab[] = [
+    ...(features.chat || features.polls ? (['chatwall'] as const) : []),
+    ...(features.quiz ? (['quiz'] as const) : []),
+  ]
+  // The chosen one may just have been switched off.
+  const active = sections.includes(tab) ? tab : sections[0]
+  const split = wide && isHost && !guestHost && sections.length === 2
+  const chatShown = split || active === 'chatwall'
 
   useEffect(() => {
     if (chatShown) setReadUpTo(messages.reduce((newest, m) => Math.max(newest, m.createdAt), 0))
@@ -62,12 +71,12 @@ function Room({ code }: { code: string }) {
   // A quiz that starts takes participants to it, unless that would interrupt their typing.
   const runId = quiz?.runId
   useEffect(() => {
-    if (!runId || isHost || seenRun.current === runId) return
+    if (!runId || isHost || !features.quiz || seenRun.current === runId) return
     seenRun.current = runId
     const drafts = chatPanel.current?.querySelectorAll('textarea') ?? []
     if ([...drafts].some((field) => field.value.trim())) setQuizNotice(true)
     else setTab('quiz')
-  }, [runId, isHost])
+  }, [runId, isHost, features.quiz])
 
   const quizRunning = !!quiz && quiz.phase !== 'finished'
   const showTab = (next: Tab) => {
@@ -76,9 +85,11 @@ function Room({ code }: { code: string }) {
   }
 
   const panel = (id: Tab, label: string) => ({
-    ...(split ? { role: 'region', 'aria-label': label } : tabPanelProps(GROUP, id)),
-    hidden: !split && tab !== id,
+    ...(split || sections.length < 2 ? { role: 'region', 'aria-label': label } : tabPanelProps(GROUP, id)),
+    hidden: !split && active !== id,
   })
+
+  const chatLabel = t(features.chat ? 'room.tabs.chatwall' : 'room.tabs.polls')
 
   return (
     <div className="flex h-dvh flex-col bg-canvas">
@@ -102,7 +113,7 @@ function Room({ code }: { code: string }) {
           </p>
         </div>
         {guestHost && <CopyHostLink code={code} />}
-        {isHost && !quiz && (
+        {isHost && !quiz && features.polls && (
           <Suspense fallback={null}>
             <CreatePoll />
           </Suspense>
@@ -116,20 +127,29 @@ function Room({ code }: { code: string }) {
         </Suspense>
       )}
 
+      {features.pulse &&
+        (isHost ? (
+          <Suspense fallback={null}>
+            <PulseBars />
+          </Suspense>
+        ) : (
+          sections.length > 0 && <PulseButtons />
+        ))}
+
       {!isHost && roomJoin === 'users' && (
         <p className="bg-primary-soft px-4 py-1 text-xs text-primary-text">{t('room.memberNotice')}</p>
       )}
 
-      {!split && (
+      {!split && sections.length === 2 && (
         <Tabs
           group={GROUP}
           label={t('room.tabs.label')}
-          active={tab}
+          active={active}
           onChange={showTab}
           tabs={[
             {
               id: 'chatwall',
-              label: t('room.tabs.chatwall'),
+              label: chatLabel,
               badge: unread > 0 && (
                 <Badge tone="primary">
                   <span aria-hidden>{unread > 99 ? '99+' : unread}</span>
@@ -151,7 +171,7 @@ function Room({ code }: { code: string }) {
         />
       )}
 
-      {quizNotice && tab === 'chatwall' && (
+      {quizNotice && active === 'chatwall' && features.quiz && (
         <div role="status" className="flex flex-wrap items-center justify-center gap-3 bg-primary-soft px-4 py-2 text-sm">
           {t('room.quiz.started')}
           <Button variant="primary" onClick={() => showTab('quiz')}>
@@ -161,24 +181,34 @@ function Room({ code }: { code: string }) {
       )}
 
       {/* Both stay in the page, so that nothing typed or chosen is lost. */}
-      <main id="main" tabIndex={-1} className="flex min-h-0 flex-1">
-        <div ref={chatPanel} {...panel('chatwall', t('room.tabs.chatwall'))} className="min-w-0 flex-1">
-          <div className="flex h-full flex-col">
-            <PollBoard />
-            <Chatwall />
+      <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 overflow-y-auto">
+        {sections.includes('chatwall') && (
+          <div ref={chatPanel} {...panel('chatwall', chatLabel)} className="min-w-0 flex-1">
+            <div className="flex h-full flex-col">
+              {features.polls && <PollBoard fill={!features.chat} />}
+              {features.chat && <Chatwall />}
+            </div>
           </div>
-        </div>
-        <div {...panel('quiz', t('room.tabs.quiz'))} className={`min-w-0 flex-1 ${split ? 'border-l border-line' : ''}`}>
-          {guestHost ? (
-            <p className="p-8 text-center text-muted">{t('guest.needsAccount')}</p>
-          ) : isHost ? (
-            <Suspense fallback={<Spinner />}>
-              <AdminQuizControl />
-            </Suspense>
+        )}
+        {sections.includes('quiz') && (
+          <div {...panel('quiz', t('room.tabs.quiz'))} className={`min-w-0 flex-1 ${split ? 'border-l border-line' : ''}`}>
+            {guestHost ? (
+              <p className="p-8 text-center text-muted">{t('guest.needsAccount')}</p>
+            ) : isHost ? (
+              <Suspense fallback={<Spinner />}>
+                <AdminQuizControl />
+              </Suspense>
+            ) : (
+              <StudentQuizView />
+            )}
+          </div>
+        )}
+        {sections.length === 0 &&
+          (!isHost && features.pulse ? (
+            <PulseButtons large />
           ) : (
-            <StudentQuizView />
-          )}
-        </div>
+            <p className="m-auto p-8 text-center text-muted">{t(isHost ? 'room.features.noneHost' : 'room.features.none')}</p>
+          ))}
       </main>
     </div>
   )

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Trash2, Upload } from 'lucide-react'
 import { LIMITS } from '@lectureflow/shared/limits'
@@ -19,11 +19,13 @@ interface ImageFieldProps {
   altProblem?: QuizProblem
   /** Saving has to wait for a running upload. */
   onUploading: (running: boolean) => void
+  /** A pasted screenshot becomes the image. */
+  paste?: boolean
 }
 
 const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
 
-export function ImageField({ media, onChange, alt, onAltChange, altProblem, onUploading }: ImageFieldProps) {
+export function ImageField({ media, onChange, alt, onAltChange, altProblem, onUploading, paste }: ImageFieldProps) {
   const { t } = useTranslation()
   const altId = useId()
   const { uploadsEnabled, maxUploadMb } = useConfigStore()
@@ -52,6 +54,18 @@ export function ImageField({ media, onChange, alt, onAltChange, altProblem, onUp
       onUploading(false)
     }
   }
+
+  useEffect(() => {
+    if (!paste || !uploadsEnabled) return
+    const pasted = (event: ClipboardEvent) => {
+      const file = [...(event.clipboardData?.files ?? [])].find((entry) => entry.type.startsWith('image/'))
+      if (!file || progress !== null) return
+      event.preventDefault()
+      void upload(file)
+    }
+    document.addEventListener('paste', pasted)
+    return () => document.removeEventListener('paste', pasted)
+  })
 
   return (
     <div>
@@ -109,6 +123,7 @@ export function ImageField({ media, onChange, alt, onAltChange, altProblem, onUp
           </Button>
         )}
       </div>
+      {paste && uploadsEnabled && <p className="mt-1 text-xs text-muted">{t('admin.quizEditor.pasteHint')}</p>}
       {progress !== null && (
         <progress value={progress} max={1} aria-label={t('admin.quizEditor.uploading')} className="mt-2 h-2 w-full" />
       )}

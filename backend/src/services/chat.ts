@@ -31,9 +31,17 @@ const answeredKey = (code: string) => key(code, "answered");
 const removedKey = (code: string) => key(code, "removed");
 const blockedKey = (code: string) => key(code, "blocked");
 const optionsKey = (code: string) => key(code, "options");
+const pendingKey = (code: string) => key(code, "pending");
+const votesPrefix = (code: string) => key(code, "votes:");
 
 /** The keys every script below gets, in this order. */
-const chatKeys = (code: string) => [messagesKey(code), orderKey(code), answeredKey(code), removedKey(code)];
+const chatKeys = (code: string) => [
+  messagesKey(code),
+  orderKey(code),
+  answeredKey(code),
+  removedKey(code),
+  votesPrefix(code),
+];
 
 const DROP = `
 local messages, order, answered, removed = KEYS[1], KEYS[2], KEYS[3], KEYS[4]
@@ -41,6 +49,7 @@ local function forget(id)
   redis.call('hdel', messages, id)
   redis.call('srem', answered, id)
   redis.call('srem', removed, id)
+  redis.call('del', KEYS[5] .. id)
 end
 local function dropQuestion(id, prefix)
   for _, reply in ipairs(redis.call('zrange', prefix .. id, 0, -1)) do forget(reply) end
@@ -97,13 +106,34 @@ if not redis.call('zscore', KEYS[2], ARGV[1]) then return 0 end
 redis.call(ARGV[2] == '1' and 'sadd' or 'srem', KEYS[3], ARGV[1])
 return 1`;
 
+// ARGV: id, participant, '1' to add or '0' to take back.
+// Returns the votes afterwards, or why there is no vote.
+const UPVOTE = `
+local id = ARGV[1]
+if not redis.call('zscore', KEYS[2], id) or redis.call('sismember', KEYS[4], id) == 1 then return 'MESSAGE_NOT_FOUND' end
+if cjson.decode(redis.call('hget', KEYS[1], id)).participantId == ARGV[2] then return 'FORBIDDEN' end
+redis.call(ARGV[3] == '1' and 'sadd' or 'srem', KEYS[5] .. id, ARGV[2])
+return redis.call('scard', KEYS[5] .. id)`;
+
+// ARGV: id, message, most waiting messages.
+const ADD_PENDING = `
+if redis.call('hlen', KEYS[1]) >= tonumber(ARGV[3]) then return 0 end
+redis.call('hset', KEYS[1], ARGV[1], ARGV[2])
+return 1`;
+
+// Read and removed in one step, so that a message is approved only once.
+const TAKE_PENDING = `
+local raw = redis.call('hget', KEYS[1], ARGV[1])
+if raw then redis.call('hdel', KEYS[1], ARGV[1]) end
+return raw`;
+
 const run = (script: string, code: string, ...args: (string | number)[]) =>
-  redis.eval(script, 4, ...chatKeys(code), ...args);
+  redis.eval(script, 5, ...chatKeys(code), ...args);
 
 export const toChatMessage = (
   { participantId, role, ...message }: StoredMessage,
   viewerId: string,
-  state: { answered?: boolean; removed?: boolean } = {},
+  state: { answered?: boolean; removed?: boolean; pending?: boolean; upvotes?: number; upvoted?: boolean } = {},
 ): ChatMessage => ({
   ...message,
   text: state.removed ? "" : message.text,
@@ -111,6 +141,9 @@ export const toChatMessage = (
   isMine: participantId === viewerId,
   answered: state.answered ?? false,
   removed: state.removed ?? false,
+  pending: state.pending ?? false,
+  upvotes: state.upvotes ?? 0,
+  upvoted: state.upvoted ?? false,
 });
 
 export async function getMessage(code: string, id: string): Promise<StoredMessage | null> {
@@ -158,14 +191,22 @@ export async function setAnswered(code: string, id: string, answered: boolean): 
 }
 
 /** Every question, oldest first, each followed by its replies. */
-export async function getMessages(code: string, viewerId: string): Promise<ChatMessage[]> {
+async function published(code: string, viewerId: string): Promise<ChatMessage[]> {
   const questions = await redis.zrange(orderKey(code), 0, -1);
   if (questions.length === 0) return [];
 
   const pipeline = redis.pipeline();
-  for (const id of questions) pipeline.zrange(repliesPrefix(code) + id, 0, -1);
-  const replies = (await pipeline.exec())!;
-  const ids = questions.flatMap((id, i) => [id, ...(replies[i][1] as string[])]);
+  for (const id of questions) {
+    pipeline.zrange(repliesPrefix(code) + id, 0, -1);
+    pipeline.scard(votesPrefix(code) + id);
+    pipeline.sismember(votesPrefix(code) + id, viewerId);
+  }
+  const results = (await pipeline.exec())!.map(([, result]) => result);
+  const replies = questions.map((_, i) => results[i * 3] as string[]);
+  const votes = new Map(
+    questions.map((id, i) => [id, { upvotes: results[i * 3 + 1] as number, upvoted: results[i * 3 + 2] === 1 }]),
+  );
+  const ids = questions.flatMap((id, i) => [id, ...replies[i]]);
 
   const [raw, answered, removed] = await Promise.all([
     redis.hmget(messagesKey(code), ...ids),
@@ -176,9 +217,57 @@ export async function getMessages(code: string, viewerId: string): Promise<ChatM
     // Deleted between the two reads.
     if (!entry) return [];
     const message: StoredMessage = JSON.parse(entry);
-    const state = { answered: answered.has(message.id), removed: removed.has(message.id) };
+    const state = { answered: answered.has(message.id), removed: removed.has(message.id), ...votes.get(message.id) };
     return [toChatMessage(message, viewerId, state)];
   });
+}
+
+/** Waiting messages, oldest first. */
+export async function getPending(code: string): Promise<StoredMessage[]> {
+  const raw = await redis.hvals(pendingKey(code));
+  return raw.map((entry) => JSON.parse(entry) as StoredMessage).sort((a, b) => a.createdAt - b.createdAt);
+}
+
+/** What this viewer may see: waiting messages reach only their author and the host. */
+export async function getMessages(code: string, viewerId: string, isHost: boolean): Promise<ChatMessage[]> {
+  const [messages, pending] = await Promise.all([published(code, viewerId), getPending(code)]);
+  const waiting = pending
+    .filter((message) => isHost || message.participantId === viewerId)
+    .map((message) => toChatMessage(message, viewerId, { pending: true }));
+  return [...messages, ...waiting];
+}
+
+/** `false` if too many messages are waiting already. */
+export async function addPending(code: string, message: StoredMessage): Promise<boolean> {
+  const added = await redis.eval(
+    ADD_PENDING, 1, pendingKey(code), message.id, JSON.stringify(message), LIMITS.chatPending,
+  );
+  await registerKey(code, pendingKey(code));
+  return added === 1;
+}
+
+export async function getPendingMessage(code: string, id: string): Promise<StoredMessage | null> {
+  const raw = await redis.hget(pendingKey(code), id);
+  return raw ? JSON.parse(raw) : null;
+}
+
+/** Removes a waiting message and returns it. */
+export async function takePending(code: string, id: string): Promise<StoredMessage | null> {
+  const raw = (await redis.eval(TAKE_PENDING, 1, pendingKey(code), id)) as string | null;
+  return raw ? JSON.parse(raw) : null;
+}
+
+export async function upvote(code: string, id: string, participantId: string, on: boolean) {
+  const outcome = (await run(UPVOTE, code, id, participantId, on ? "1" : "0")) as
+    | number | "MESSAGE_NOT_FOUND" | "FORBIDDEN";
+  if (typeof outcome === "number") await registerKey(code, votesPrefix(code) + id);
+  return outcome;
+}
+
+/** The current votes of these questions. */
+export async function upvoteCounts(code: string, ids: string[]): Promise<Record<string, number>> {
+  const entries = await Promise.all(ids.map(async (id) => [id, await redis.scard(votesPrefix(code) + id)] as const));
+  return Object.fromEntries(entries);
 }
 
 export async function block(code: string, participantId: string): Promise<void> {
@@ -193,13 +282,21 @@ export const isBlocked = async (code: string, participantId: string) =>
 
 export async function getOptions(code: string): Promise<ChatOptions> {
   const raw = await redis.hgetall(optionsKey(code));
-  return { paused: raw.paused === "1", replies: raw.replies === "host" ? "host" : "everyone" };
+  return {
+    paused: raw.paused === "1",
+    replies: raw.replies === "host" ? "host" : "everyone",
+    approval: raw.approval === "1",
+  };
 }
 
-export async function setOptions(code: string, { paused, replies }: Partial<ChatOptions>): Promise<ChatOptions> {
+export async function setOptions(
+  code: string,
+  { paused, replies, approval }: Partial<ChatOptions>,
+): Promise<ChatOptions> {
   const fields: Record<string, string> = {};
   if (paused !== undefined) fields.paused = paused ? "1" : "0";
   if (replies !== undefined) fields.replies = replies;
+  if (approval !== undefined) fields.approval = approval ? "1" : "0";
   await redis.hset(optionsKey(code), fields);
   await registerKey(code, optionsKey(code));
   return getOptions(code);

@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ERROR_CODES } from "@lectureflow/shared/errors";
-import { QUESTION_TYPES, QUIZ_PROBLEMS } from "@lectureflow/shared/quiz";
+import { QUESTION_TYPES } from "@lectureflow/shared/questionTypes";
+import { QUIZ_PROBLEMS } from "@lectureflow/shared/quiz";
 
 const frontend = fileURLToPath(new URL("../../frontend/src/", import.meta.url));
 

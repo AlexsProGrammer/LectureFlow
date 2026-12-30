@@ -4,8 +4,10 @@
  */
 import type { z } from "zod";
 import type { Ack, ClientEvent, ClientEvents, ErrorCode, Role } from "@lectureflow/shared";
+import type { Feature } from "@lectureflow/shared/limits";
 import { config } from "../config.js";
 import { AppError } from "../lib/errors.js";
+import { featuresOf } from "../services/features.js";
 import { can, type User } from "../services/permissions.js";
 import { hit, type Limit } from "../services/rateLimit.js";
 import { getRoom, type Room } from "../services/rooms.js";
@@ -30,6 +32,8 @@ interface Options<S> {
   limit?: Limit;
   /** A presenter may send it too. Everything else it may only receive. */
   watching?: boolean;
+  /** Refused while the room has this switched off. */
+  feature?: Feature;
 }
 
 /** Who may send the event: anyone, somebody who joined a room, or its host. */
@@ -102,10 +106,14 @@ export function handle<E extends ClientEvent, S extends z.ZodType>(
   const io = socket.nsp.server as unknown as AppServer;
 
   async function run(payload: unknown) {
-    const context =
-      options.role === "visitor"
-        ? { io, socket }
-        : { io, socket, ...(await joinedRoom(socket, options.role === "host", options.watching)) };
+    let context: VisitorContext | RoomContext = { io, socket };
+    if (options.role !== "visitor") {
+      const joined = await joinedRoom(socket, options.role === "host", options.watching);
+      if (options.feature && !featuresOf(joined.room.settings)[options.feature]) {
+        throw new AppError("FEATURE_DISABLED", 409);
+      }
+      context = { io, socket, ...joined };
+    }
 
     if (options.limit) {
       // Visitors have no identity yet, so their limit counts per connection.

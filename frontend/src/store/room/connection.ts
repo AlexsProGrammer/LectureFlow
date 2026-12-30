@@ -6,6 +6,7 @@ import { hostKeyName, readHostKey, storage } from '../../lib/storage'
 import { useAuthStore } from '../useAuthStore'
 import { useToastStore } from '../useToastStore'
 import { defaultChatOptions, listenToChat } from './chat'
+import { allFeatures, listenToFeatures, noPulse, pulseFrom } from './features'
 import { listenToPolls } from './polls'
 import { listenToPresent } from './present'
 import { listenToQuiz, quizFrom } from './quiz'
@@ -30,7 +31,7 @@ const FULL_RETRY_SECONDS = 10
 
 // Kept per browser, so that a reload and a second tab are the same participant.
 const tokenKey = (code: string) => `lf-participant:${code}`
-const empty = { room: null, isHost: false, participants: null, messages: [], chatOptions: defaultChatOptions, polls: [], quiz: null, present: null }
+const empty = { room: null, isHost: false, participants: null, messages: [], chatOptions: defaultChatOptions, polls: [], quiz: null, present: null, features: allFeatures, pulse: noPulse }
 
 function close() {
   connection.socket?.disconnect()
@@ -69,6 +70,7 @@ export const createConnectionSlice: Slice<ConnectionSlice> = (set, get) => ({
     listenToPolls(buffered, set)
     listenToQuiz(buffered, set)
     listenToPresent(buffered, set)
+    listenToFeatures(buffered, set)
 
     const gone = (status: 'notFound' | 'closed') => {
       storage(() => localStorage.removeItem(tokenKey(code)))
@@ -127,6 +129,8 @@ export const createConnectionSlice: Slice<ConnectionSlice> = (set, get) => ({
         // The previous state is kept over a reconnect.
         quiz: quizFrom(room.code, snapshot.quiz, get().quiz),
         present: snapshot.present ?? null,
+        features: snapshot.features,
+        pulse: pulseFrom(snapshot.pulse),
       })
       connection.joined = true
       const missed = early ?? []

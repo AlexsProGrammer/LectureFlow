@@ -18,7 +18,9 @@ interface OptionListProps {
 export function OptionList({ question, path, problems, onChange }: OptionListProps) {
   const { t } = useTranslation()
   const { options, correctOptionIds, type } = question
-  const single = type === 'single_choice'
+  const single = type !== 'multiple_choice'
+  /** True/false always has exactly its two options. */
+  const fixed = type === 'true_false'
   const id = useId()
   /** About the list as a whole. The first option carries it. */
   const listProblem = problems[`${path}.options`] ?? problems[`${path}.correctOptionIds`]
@@ -70,7 +72,7 @@ export function OptionList({ question, path, problems, onChange }: OptionListPro
                 placeholder={name}
                 className={`${input} resize-y`}
               />
-              <IconButton label={t('admin.quizEditor.removeOption')} onClick={() => remove(option.id)} disabled={options.length <= 2}>
+              <IconButton label={t('admin.quizEditor.removeOption')} onClick={() => remove(option.id)} disabled={fixed || options.length <= 2}>
                 <Trash2 aria-hidden className="h-4 w-4" />
               </IconButton>
             </div>
@@ -79,10 +81,12 @@ export function OptionList({ question, path, problems, onChange }: OptionListPro
         )
       })}
       <div className="flex flex-wrap items-center gap-4">
-        <Button variant="link" onClick={() => onChange((q) => ({ ...q, options: [...q.options, newOption()] }))} disabled={options.length >= LIMITS.quizOptionsMax}>
-          <Plus aria-hidden className="h-4 w-4" />
-          {t('admin.quizEditor.addOption')}
-        </Button>
+        {!fixed && (
+          <Button variant="link" onClick={() => onChange((q) => ({ ...q, options: [...q.options, newOption()] }))} disabled={options.length >= LIMITS.quizOptionsMax}>
+            <Plus aria-hidden className="h-4 w-4" />
+            {t('admin.quizEditor.addOption')}
+          </Button>
+        )}
         {single && correctOptionIds.length > 0 && (
           <Button variant="link" onClick={() => onChange((q) => ({ ...q, correctOptionIds: [] }))}>
             {t('admin.quizEditor.clearCorrect')}

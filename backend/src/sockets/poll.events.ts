@@ -55,7 +55,7 @@ export function registerPollEvents(socket: AppSocket) {
   handle(
     socket,
     "poll:create",
-    { schema: PollCreateSchema, role: "host", limit: { max: 10, seconds: 60 } },
+    { schema: PollCreateSchema, role: "host", feature: "polls", limit: { max: 10, seconds: 60 } },
     async ({ io, room }, { question, options, showResults }) => {
       const poll: StoredPoll = {
         id: nanoid(),
@@ -81,13 +81,16 @@ export function registerPollEvents(socket: AppSocket) {
   handle(
     socket,
     "poll:vote",
-    { schema: PollVoteSchema, role: "participant", limit: { max: 10, seconds: 10 } },
+    { schema: PollVoteSchema, role: "participant", feature: "polls", limit: { max: 10, seconds: 10 } },
     async ({ io, room, role, participantId }, { pollId, optionId }) => {
       if (role === "host") throw new AppError("FORBIDDEN", 403);
       const outcome = await addVote(room.code, pollId, optionId, participantId);
       if (outcome !== "OK") throw new AppError(outcome, outcome === "POLL_NOT_FOUND" ? 404 : 409);
       // Every tab of this participant may see the numbers from now on.
-      io.in(channels.participant(room.code, participantId)).socketsJoin(channels.voted(room.code, pollId));
+      const tabs = channels.participant(room.code, participantId);
+      // Tabs on this instance at once: the others are only told through Redis, which takes a moment.
+      io.local.in(tabs).socketsJoin(channels.voted(room.code, pollId));
+      io.in(tabs).socketsJoin(channels.voted(room.code, pollId));
       throttleRoom(room.code, `poll:${pollId}`, RESULTS_INTERVAL_MS, () => sendResults(io, room.code, pollId));
       return {};
     },
@@ -97,7 +100,7 @@ export function registerPollEvents(socket: AppSocket) {
     ["poll:close", true, "poll:closed"],
     ["poll:reopen", false, "poll:reopened"],
   ] as const) {
-    handle(socket, event, { schema: PollIdSchema, role: "host", limit: MANAGE_LIMIT }, async ({ io, room }, { pollId }) => {
+    handle(socket, event, { schema: PollIdSchema, role: "host", feature: "polls", limit: MANAGE_LIMIT }, async ({ io, room }, { pollId }) => {
       if (!(await setClosed(room.code, pollId, closed))) throw notFound();
       io.to(channels.all(room.code)).emit(announcement, { pollId });
       if (closed) await sendResults(io, room.code, pollId);
@@ -108,7 +111,7 @@ export function registerPollEvents(socket: AppSocket) {
   handle(
     socket,
     "poll:delete",
-    { schema: PollIdSchema, role: "host", limit: MANAGE_LIMIT },
+    { schema: PollIdSchema, role: "host", feature: "polls", limit: MANAGE_LIMIT },
     async ({ io, room }, { pollId }) => {
       if (!(await deletePoll(room.code, pollId))) throw notFound();
       io.to(channels.all(room.code)).emit("poll:deleted", { pollId });

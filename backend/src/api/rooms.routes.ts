@@ -4,6 +4,7 @@ import { AppError, parse } from "../lib/errors.js";
 import { hashToken, newToken } from "../lib/tokens.js";
 import { currentUser, requireUser } from "../middlewares/auth.js";
 import { can } from "../services/permissions.js";
+import { getRoomDefaults } from "../services/features.js";
 import { hasQuiz } from "../services/liveQuiz.js";
 import { addressKey, exhausted, hit } from "../services/rateLimit.js";
 import { JOIN_LIMITS } from "../sockets/room.events.js";
@@ -39,7 +40,10 @@ export async function roomsRoutes(fastify: FastifyInstance) {
       throw user ? new AppError("FORBIDDEN", 403) : new AppError("UNAUTHORIZED", 401);
     }
     const { name } = parse(RoomCreateSchema, request.body ?? {});
-    if (user) return reply.code(201).send(await toResponse(await createRoom({ ownerId: user.id, name })));
+    if (user) {
+      const settings = await getRoomDefaults(user.id);
+      return reply.code(201).send(await toResponse(await createRoom({ ownerId: user.id, name, settings })));
+    }
 
     const retryAfter = await hit(addressKey("guest-room", request.ip), GUEST_ROOMS);
     if (retryAfter) {

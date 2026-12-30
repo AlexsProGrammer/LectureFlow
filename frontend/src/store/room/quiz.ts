@@ -1,4 +1,4 @@
-import type { QuizState } from '@lectureflow/shared/events'
+import type { ClientEvents, QuizState } from '@lectureflow/shared/events'
 import { useToastStore } from '../useToastStore'
 import { connection, emit, EventError, send, type RoomSocket } from './socket'
 import type { SetRoom, Slice } from './store'
@@ -6,6 +6,8 @@ import type { SetRoom, Slice } from './store'
 export interface Answer {
   optionIds?: string[]
   text?: string
+  number?: number
+  words?: string[]
 }
 
 /** The participant's own answers of one run, by question ID. The server does not keep who chose what. */
@@ -19,7 +21,8 @@ export interface QuizView extends QuizState {
 
 export interface QuizSlice {
   quiz: QuizView | null
-  startQuiz: (quizId: string) => Promise<boolean>
+  startQuiz: (quizId: string, options?: { questionId?: string; shuffle?: boolean }) => Promise<boolean>
+  startAdhoc: (payload: ClientEvents['quiz:startAdhoc'][0]) => Promise<boolean>
   submitAnswer: (questionId: string, answer: Answer) => Promise<boolean>
   revealSolution: () => Promise<boolean>
   nextQuestion: () => Promise<boolean>
@@ -78,11 +81,11 @@ export const createQuizSlice: Slice<QuizSlice> = (set, get) => {
 
   return {
     quiz: null,
-    startQuiz: (quizId) => emit('quiz:start', { quizId }),
+    startQuiz: (quizId, options) => emit('quiz:start', { quizId, ...options }),
+    startAdhoc: (payload) => emit('quiz:startAdhoc', payload),
     submitAnswer: async (questionId, answer) => {
       const code = get().room?.code
-      const payload =
-        answer.text === undefined ? { questionId, optionIds: answer.optionIds! } : { questionId, text: answer.text }
+      const payload = { questionId, ...answer } as ClientEvents['quiz:answer'][0]
       if (!code || !connection.socket || !connection.joined) return emit('quiz:answer', payload)
       try {
         await send(connection.socket, 'quiz:answer', payload)

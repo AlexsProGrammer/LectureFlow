@@ -3,6 +3,39 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.12.0] - 2026-12-30
+
+Teaching extras: panic buttons, upvotes and approval for the chat, more question types, and less preparation.
+
+### Upgrading from 0.11.0
+
+- Nothing to configure. The database is updated automatically (tags, settings of the new question types, the features new rooms start with).
+- New rooms start with everything switched on, including the panic buttons. Switch off what you do not need under **Features** in the room menu.
+- Reload open pages.
+
+### Added
+
+- **Features** in the room menu: chat, polls, quiz and panic buttons can be switched on and off while the room is running. The choice is remembered for your new rooms. The server rejects whatever is switched off.
+- Panic buttons: "Too fast", "Too slow", "Example, please", "I'm lost" and "All good", as far as the host shows them. A press counts for 3 minutes. The host sees shares as bars and can reset them; students see no numbers, and in rooms with fewer than 5 participants neither does the host.
+- Upvotes for chat questions, and sorting by "New" or "Popular". The order moves only when asked to.
+- Approval for the chat: new messages reach only their author and the host until they are approved.
+- Question types true or false, number (with tolerance), scale (1–5 or 1–10) and word cloud, in the editor, the room, the projector, the results and the CSV.
+- Tags for quizzes, with a filter.
+- Starting a single question of a quiz, or a spontaneous question with a photo or screenshot without saving a quiz.
+- Answer options can be mixed differently for every participant.
+
+### Changed
+
+- Socket messages may be up to 64 KB, for spontaneous questions.
+
+### Fixed
+
+- A poll vote could answer before the voter was able to receive the numbers of an "after voting" poll.
+
+### Security
+
+- Messages waiting for approval are never sent to other participants, neither live nor when they join or reconnect.
+
 ## [0.11.0] - 2026-12-30
 
 Presenter view and joining. The projector shows a QR code, and after that exactly what the host chooses.

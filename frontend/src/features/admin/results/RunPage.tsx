@@ -5,6 +5,8 @@ import { ArrowLeft, Download, Trash2 } from 'lucide-react'
 import type { Run } from '@lectureflow/shared/quiz'
 import { AnswerBar } from '../../../components/AnswerBar'
 import { PageHeader } from '../../../components/PageHeader'
+import { NumberResults, ScaleResults, WordCloud } from '../../../components/Results'
+import { isGraded } from '@lectureflow/shared/questionTypes'
 import { Button } from '../../../components/ui/Button'
 import { Card } from '../../../components/ui/Card'
 import { ErrorState, Spinner } from '../../../components/ui/States'
@@ -18,7 +20,7 @@ import { Explanation, QuestionBody } from '../../room/quiz/QuestionBody'
 
 function RunQuestionCard({ number, question, results }: Run['questions'][number] & { number: number }) {
   const { t, i18n } = useTranslation()
-  const graded = question.correctOptionIds.length > 0
+  const graded = isGraded(question)
   const heading = t('room.quiz.questionNumber', { number })
   return (
     <section aria-label={heading}>
@@ -39,6 +41,18 @@ function RunQuestionCard({ number, question, results }: Run['questions'][number]
         {question.type === 'open_text' ? (
           <div className="mt-3">
             <OpenTextFeed answers={results.answers.map((text, i) => ({ id: String(i), text }))} />
+          </div>
+        ) : question.type === 'numeric' ? (
+          <div className="mt-3">
+            <NumberResults answers={results.answers} numeric={question.numeric} />
+          </div>
+        ) : question.type === 'scale' ? (
+          <div className="mt-3">
+            <ScaleResults scale={question.scale!} counts={results.counts} answered={results.answered} />
+          </div>
+        ) : question.type === 'word_cloud' ? (
+          <div className="mt-3">
+            <WordCloud controls answers={results.answers} />
           </div>
         ) : (
           <div className="mt-3 space-y-2">

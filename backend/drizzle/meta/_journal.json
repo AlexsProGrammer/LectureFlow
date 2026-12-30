@@ -50,6 +50,13 @@
       "when": 1798634489095,
       "tag": "0006_image_alt",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798660890334,
+      "tag": "0007_teaching_extras",
+      "breakpoints": true
     }
   ]
 }

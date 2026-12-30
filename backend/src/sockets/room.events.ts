@@ -11,6 +11,7 @@ import { socketUser } from "./auth.js";
 import { handle } from "./handler.js";
 import { announceParticipants, participantIds } from "./presence.js";
 import { sendPresent } from "./present.events.js";
+import { watchPulse } from "./pulse.events.js";
 import { buildSnapshot } from "./snapshot.js";
 import { channels, type AppServer, type AppSocket } from "./types.js";
 
@@ -39,7 +40,10 @@ async function leaveRoom(io: AppServer, socket: AppSocket) {
     if (channel.startsWith(channels.all(code))) await socket.leave(channel);
   }
   if (role === "presenter") await sendPresent(io, code);
-  else announceParticipants(io, code);
+  else {
+    announceParticipants(io, code);
+    watchPulse(io, code);
+  }
 }
 
 export function registerRoomEvents(socket: AppSocket) {
@@ -112,7 +116,10 @@ export function registerRoomEvents(socket: AppSocket) {
         }
       }
       const snapshot = await buildSnapshot(socket, room, { role, participantId });
-      if (role === "participant") announceParticipants(io, room.code);
+      if (role === "participant") {
+        announceParticipants(io, room.code);
+        watchPulse(io, room.code);
+      }
       if (role === "presenter") await sendPresent(io, room.code);
 
       return {

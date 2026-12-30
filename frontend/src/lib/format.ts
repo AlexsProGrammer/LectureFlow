@@ -24,3 +24,6 @@ export function formatDuration(minutes: number, language: string) {
     .map(([value, unit]) => new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay: 'short' }).format(value))
     .join(' ')
 }
+
+export const formatNumber = (value: number, language: string) =>
+  new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(value)

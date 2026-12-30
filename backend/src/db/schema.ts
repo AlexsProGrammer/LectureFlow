@@ -1,5 +1,13 @@
 import { pgTable, uuid, varchar, boolean, char, text, jsonb, timestamp, integer, index, primaryKey } from "drizzle-orm/pg-core";
-import type { QuestionResults, QuestionType, QuizOption, RunQuestion } from "@lectureflow/shared";
+import type {
+  NumericSettings,
+  QuestionResults,
+  QuestionType,
+  QuizOption,
+  RunQuestion,
+  ScaleSettings,
+} from "@lectureflow/shared";
+import type { RoomDefaults } from "../services/features.js";
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -12,6 +20,8 @@ export const users = pgTable("users", {
   isActive: boolean("is_active").notNull().default(true),
   /** Registered, but the address is not confirmed yet. Such accounts are inactive. */
   pending: boolean("pending").notNull().default(false),
+  /** The features this user chose last, for new rooms. */
+  roomDefaults: jsonb("room_defaults").$type<RoomDefaults>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -61,6 +71,7 @@ export const quizzes = pgTable("quizzes", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   title: varchar("title", { length: 200 }).notNull(),
+  tags: jsonb("tags").$type<string[]>().notNull().default([]),
   createdAt: moment("created_at"),
   updatedAt: moment("updated_at"),
 });
@@ -96,6 +107,8 @@ export const questions = pgTable(
     timeLimitSeconds: integer("time_limit_seconds"),
     mediaId: uuid("media_id").references(() => media.id, { onDelete: "set null" }),
     imageAlt: varchar("image_alt", { length: 300 }),
+    /** What only some question types need. */
+    settings: jsonb("settings").$type<{ numeric?: NumericSettings; scale?: ScaleSettings }>(),
   },
   (table) => [index("questions_quiz_position_idx").on(table.quizId, table.position)],
 );

@@ -33,9 +33,15 @@ A room lasts 24 hours (`ROOM_TTL_HOURS`). On the dashboard you can name it, add 
 
 In the room, students ask questions in the chat, reply to each other and vote in polls. The host marks questions as answered, deletes messages, blocks authors or pauses the chat, and decides when poll results are visible.
 
+Under **Features** in the room menu the host switches chat, polls, quiz and the panic buttons on and off, also in the middle of a lecture. The choice applies to your next rooms too.
+
+The **panic buttons** ("Too fast", "I'm lost", …) show the host what share of the room pressed them in the last 3 minutes. Students see no numbers, and nobody does with fewer than 5 participants.
+
+Students can **upvote** questions. With **approval** switched on, a message is seen only by its author and the host until it is approved.
+
 By default students need no account. Their browser keeps a random identity per room, which nobody else gets to see.
 
-With `ROOM_CREATION=guests`, anyone can create a room on the start page. Only that browser controls it, or whoever has the **host link**. Such rooms last 4 hours and have chat and polls; quizzes and saved results need an account.
+With `ROOM_CREATION=guests`, anyone can create a room on the start page. Only that browser controls it, or whoever has the **host link**. Such rooms last 4 hours and have chat, polls and panic buttons; quizzes and saved results need an account.
 
 ## Accounts
 
@@ -62,7 +68,9 @@ Two complete examples to copy into `.env`: [private](docs/examples/private.env) 
 
 ## Quizzes
 
-Create quizzes under **Quizzes** before the lecture, then start one in a room. A question has one correct answer, several, or none (survey), or asks for free text.
+Create quizzes under **Quizzes** before the lecture, then start one in a room. A question has one correct answer, several, or none (survey). Other types are true or false, a number (with a tolerance; comma and point both work), a scale from 1 to 5 or 10, a word cloud and free text. Tags help to find a quiz again.
+
+When starting, you can also run a **single question** of a quiz, or ask a **spontaneous question**, with a photo or screenshot, without saving a quiz.
 
 Questions, options and explanations are Markdown: `` `inline code` ``, fenced code blocks with a language such as `java`, and formulas as `$a^2$` or `$$…$$`. Write a real dollar sign as `\$`. Images are uploaded with the question (PNG, JPEG, WebP or GIF, up to `MAX_UPLOAD_MB`, default 10); images linked in the text are not shown.
 
@@ -70,7 +78,7 @@ A quiz can be exported as a JSON file and imported again. Images are not part of
 
 ### Running a quiz
 
-For each question the host reveals the solution and then moves on. With a time limit, answers close when the countdown ends; the host can add time or stop it. Where several answers are correct, only the exact selection counts as correct. Open answers can be hidden before others see them.
+For each question the host reveals the solution and then moves on. With a time limit, answers close when the countdown ends; the host can add time or stop it. Where several answers are correct, only the exact selection counts as correct. Open answers and words can be hidden before others see them; words and numbers reach the projector with the solution. The answer options can be mixed differently for every participant.
 
 ## Results
 

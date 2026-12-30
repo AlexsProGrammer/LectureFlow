@@ -1,8 +1,9 @@
 /** Types of everything that travels over the socket. Types only, no runtime code. */
 import type { z } from 'zod'
 import type { ErrorCode } from './errors.js'
-import type { PRESENT_VIEWS } from './limits.js'
-import type { Media, QuestionType, QuizOption } from './quiz.js'
+import type { Feature, PRESENT_VIEWS, PulseKind } from './limits.js'
+import type { NumericSettings, QuestionType, ScaleSettings } from './questionTypes.js'
+import type { Media, QuizOption } from './quiz.js'
 import type * as schemas from './schemas.js'
 
 /** A presenter is the projector: it only watches. */
@@ -32,12 +33,40 @@ export interface ChatMessage {
   /** Written by the receiver. Authors are never named. */
   isMine: boolean
   answered: boolean
+  /** Questions only. */
+  upvotes: number
+  upvoted: boolean
+  /** Waiting for the host's approval: only the author and the host have it. */
+  pending: boolean
 }
 
 export interface ChatOptions {
   paused: boolean
   /** Who may reply to questions. */
   replies: 'everyone' | 'host'
+  /** New messages of participants are published only once the host approves them. */
+  approval: boolean
+}
+
+export type RoomFeatures = Record<Feature, boolean>
+
+/** How the room feels, for the host. */
+export interface PulseSummary {
+  /** Participants connected now. */
+  active: number
+  /** Presses that still count, `null` with too few participants to stay anonymous. */
+  counts: Record<PulseKind, number> | null
+}
+
+/** Milliseconds until each of the receiver's own presses stops counting. */
+export type PulseMine = Partial<Record<PulseKind, number>>
+
+export interface PulseState {
+  /** The buttons participants see. */
+  kinds: PulseKind[]
+  mine: PulseMine
+  /** For the host only. */
+  summary?: PulseSummary
 }
 
 export type ShowResults = 'live' | 'afterVote' | 'afterClose'
@@ -64,11 +93,13 @@ export interface QuizQuestion {
   options: QuizOption[]
   media: Pick<Media, 'url' | 'width' | 'height'> | null
   imageAlt: string | null
+  scale: ScaleSettings | null
 }
 
 export interface QuizSolution {
   /** Empty for open text and survey questions. */
   correctOptionIds: string[]
+  numeric: NumericSettings | null
   explanation: string | null
 }
 
@@ -87,6 +118,8 @@ export interface QuizState {
   version: number
   title: string
   phase: QuizPhase
+  /** Each participant sees the options in an own order. */
+  shuffle: boolean
   index: number
   total: number
   /** `null` once the quiz is finished. */
@@ -103,7 +136,9 @@ export interface QuizState {
   counts: Record<string, number> | null
   openAnswers: OpenAnswer[] | null
   /** Once finished: the solution of every question that was asked. */
-  summary: { questionId: string; type: QuestionType; correctOptionIds: string[] }[] | null
+  summary:
+    | { questionId: string; type: QuestionType; correctOptionIds: string[]; numeric: NumericSettings | null }[]
+    | null
   /** Host only: whether the results of a finished quiz are stored. */
   saved?: boolean
 }
@@ -127,6 +162,8 @@ export interface PresentState {
 
 export interface Snapshot {
   room: RoomInfo & { participants?: number }
+  features: RoomFeatures
+  pulse: PulseState
   chat: ChatMessage[]
   chatOptions: ChatOptions
   polls: Poll[]
@@ -146,6 +183,13 @@ export interface JoinResult {
 export interface ClientEvents {
   'room:join': [z.input<typeof schemas.RoomJoinSchema>, JoinResult]
   'room:leave': [Record<string, never>, Record<string, never>]
+  'room:setFeatures': [z.input<typeof schemas.RoomSetFeaturesSchema>, Record<string, never>]
+  'pulse:press': [z.input<typeof schemas.PulsePressSchema>, Record<string, never>]
+  'pulse:setKinds': [z.input<typeof schemas.PulseSetKindsSchema>, Record<string, never>]
+  'pulse:reset': [Record<string, never>, Record<string, never>]
+  'chat:upvote': [z.input<typeof schemas.ChatUpvoteSchema>, Record<string, never>]
+  'chat:review': [z.input<typeof schemas.ChatReviewSchema>, Record<string, never>]
+  'chat:approveAll': [Record<string, never>, Record<string, never>]
   'chat:send': [z.input<typeof schemas.ChatSendSchema>, { id: string }]
   'chat:delete': [z.input<typeof schemas.ChatMessageIdSchema>, Record<string, never>]
   'chat:setAnswered': [z.input<typeof schemas.ChatSetAnsweredSchema>, Record<string, never>]
@@ -158,6 +202,7 @@ export interface ClientEvents {
   'poll:reopen': [z.input<typeof schemas.PollIdSchema>, Record<string, never>]
   'poll:delete': [z.input<typeof schemas.PollIdSchema>, Record<string, never>]
   'quiz:start': [z.input<typeof schemas.QuizStartSchema>, Record<string, never>]
+  'quiz:startAdhoc': [z.input<typeof schemas.QuizStartAdhocSchema>, Record<string, never>]
   'quiz:answer': [z.input<typeof schemas.QuizAnswerSchema>, Record<string, never>]
   'quiz:reveal': [z.input<typeof schemas.QuizStepSchema>, Record<string, never>]
   'quiz:next': [z.input<typeof schemas.QuizStepSchema>, Record<string, never>]
@@ -181,7 +226,20 @@ export interface ServerToClientEvents {
   'room:updated': (payload: { name: string; expiresAt: number }) => void
   /** Host and presenter only. */
   'room:participants': (payload: { count: number }) => void
+  'room:features': (payload: { features: RoomFeatures; pulseKinds: PulseKind[] }) => void
+  /** Host only, at most every three seconds. */
+  'pulse:state': (summary: PulseSummary) => void
+  /** To every tab of the participant who pressed. */
+  'pulse:mine': (payload: { mine: PulseMine }) => void
+  /** The host has reset the buttons. */
+  'pulse:cleared': (payload: Record<string, never>) => void
+  /** Also replaces the waiting version of a message. */
   'chat:added': (payload: { message: ChatMessage }) => void
+  'chat:upvotes': (payload: { counts: Record<string, number> }) => void
+  /** To every tab of the participant who voted. */
+  'chat:upvoted': (payload: { id: string; on: boolean }) => void
+  /** To the author only: the host did not approve the message. */
+  'chat:rejected': (payload: { id: string }) => void
   /** `gone` also takes the replies of a question with it. */
   'chat:removed': (payload: { id: string; mode: 'gone' | 'placeholder' }) => void
   'chat:answered': (payload: { id: string; answered: boolean }) => void

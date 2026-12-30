@@ -16,7 +16,7 @@ import { FieldProblem } from './FieldProblem'
 import { QuestionCard, type QuestionActions } from './QuestionCard'
 import { input, label } from './styles'
 
-const EMPTY: Draft = { title: '', questions: [] }
+const EMPTY: Draft = { title: '', tags: '', questions: [] }
 const NO_PROBLEMS: Problems = {}
 /** What counts as a change. */
 const fingerprint = (draft: Draft) => JSON.stringify(toInput(draft))
@@ -163,6 +163,8 @@ export function QuizEditorPage() {
 
   if (loading) return <Spinner />
 
+  const tagProblem = Object.entries(problems).find(([path]) => path === 'tags' || path.startsWith('tags.'))?.[1]
+
   // Saving an empty form over a quiz that failed to load would erase it.
   if (loadError) {
     return (
@@ -194,6 +196,21 @@ export function QuizEditorPage() {
             />
           </label>
           <FieldProblem problem={problems.title} id="quiz-title-problem" />
+        </div>
+
+        <div className="mb-4">
+          <label className="block">
+            <span className={label}>{t('admin.quizEditor.tags')}</span>
+            <input
+              type="text"
+              value={draft.tags}
+              onChange={(e) => setDraft((current) => ({ ...current, tags: e.target.value }))}
+              aria-invalid={!!tagProblem}
+              aria-describedby={tagProblem && 'quiz-tags-problem'}
+              className={input}
+            />
+          </label>
+          <FieldProblem problem={tagProblem} id="quiz-tags-problem" />
         </div>
 
         <details className="mb-6 rounded-lg border border-line bg-surface px-4 text-sm text-fg-soft">

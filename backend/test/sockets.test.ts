@@ -212,7 +212,8 @@ describe("hostile input", () => {
   const events: ClientEvent[] = [
     "room:join", "room:leave", "chat:send", "chat:delete", "chat:setAnswered", "chat:block", "chat:unblockAll",
     "chat:setOptions", "poll:create", "poll:vote", "poll:close", "poll:reopen", "poll:delete", "quiz:start", "quiz:answer", "quiz:next", "quiz:reveal",
-    "quiz:addTime", "quiz:stopTimer", "quiz:hideAnswer", "quiz:save", "quiz:end",
+    "quiz:addTime", "quiz:stopTimer", "quiz:hideAnswer", "quiz:save", "quiz:end", "quiz:startAdhoc", "room:setFeatures",
+    "pulse:press", "pulse:setKinds", "pulse:reset", "chat:upvote", "chat:review", "chat:approveAll",
   ];
   const deep = JSON.parse(`${"[".repeat(2000)}${"]".repeat(2000)}`);
   const payloads: unknown[] = [undefined, null, 7, "x", [], [1, 2], { code: deep, content: deep }, { code: 7 }];

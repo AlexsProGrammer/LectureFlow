@@ -1,7 +1,15 @@
 /** Stored results of finished quizzes. Every function for users checks what they may do. */
 import { asc, count, desc, eq, and, lt } from "drizzle-orm";
 import { z } from "zod";
-import type { QuestionResults, Run, RunQuestion, RunSummary } from "@lectureflow/shared";
+import {
+  choiceIds,
+  groupAnswers,
+  isNumberRight,
+  type QuestionResults,
+  type Run,
+  type RunQuestion,
+  type RunSummary,
+} from "@lectureflow/shared";
 import { config } from "../config.js";
 import { db } from "../db/index.js";
 import { quizRunQuestions, quizRuns, quizzes } from "../db/schema.js";
@@ -10,7 +18,8 @@ import { can, type User } from "./permissions.js";
 
 type RunRow = typeof quizRuns.$inferSelect;
 export type NewRun = Omit<typeof quizRuns.$inferInsert, "quizId"> & {
-  quizId: string;
+  /** `null` for a spontaneous question, which belongs to no quiz. */
+  quizId: string | null;
   questions: { question: RunQuestion; results: QuestionResults }[];
 };
 
@@ -20,7 +29,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export async function storeRun({ questions, ...run }: NewRun): Promise<void> {
   await db.transaction(async (tx) => {
     // The quiz may have been deleted while it was running.
-    const [quiz] = await tx.select({ id: quizzes.id }).from(quizzes).where(eq(quizzes.id, run.quizId)).for("key share");
+    const [quiz] = run.quizId
+      ? await tx.select({ id: quizzes.id }).from(quizzes).where(eq(quizzes.id, run.quizId)).for("key share")
+      : [];
     const values = { ...run, quizId: quiz?.id ?? null };
     const { id, ...changed } = values;
     await tx.insert(quizRuns).values(values).onConflictDoUpdate({ target: quizRuns.id, set: changed });
@@ -94,7 +105,8 @@ export async function deleteOldRuns(now = Date.now()): Promise<number> {
 /** Spreadsheets run cells that start like a formula. */
 function cell(value: string | number) {
   let text = String(value);
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  // A negative number is not a formula.
+  if (/^[=+\-@\t\r]/.test(text) && !/^-\d+(\.\d+)?$/.test(text)) text = `'${text}`;
   return /[;"\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
@@ -106,15 +118,34 @@ export function toCsv(run: Run): string {
   run.questions.forEach(({ question, results }, i) => {
     const start = [i + 1, question.content, question.type];
     const share = (n: number) => (results.answered ? Math.round((n / results.answered) * 100) : 0);
-    if (question.type === "open_text") {
-      for (const answer of results.answers) rows.push([...start, answer, "", 1, results.answered, share(1)]);
-      if (!results.answers.length) rows.push([...start, "", "", 0, results.answered, 0]);
-      return;
-    }
-    for (const option of question.options) {
-      const n = results.counts[option.id] ?? 0;
-      const correct = question.correctOptionIds.length ? (question.correctOptionIds.includes(option.id) ? 1 : 0) : "";
-      rows.push([...start, option.text, correct, n, results.answered, share(n)]);
+    const add = (answer: string, correct: number | "", n: number) =>
+      rows.push([...start, answer, correct, n, results.answered, share(n)]);
+    const none = () => add("", "", 0);
+
+    switch (question.type) {
+      case "open_text":
+        for (const answer of results.answers) add(answer, "", 1);
+        if (!results.answers.length) none();
+        break;
+      case "numeric": {
+        const counts = new Map<number, number>();
+        for (const answer of results.answers) counts.set(Number(answer), (counts.get(Number(answer)) ?? 0) + 1);
+        for (const [value, n] of [...counts].sort(([a], [b]) => a - b)) {
+          add(String(value), question.numeric ? Number(isNumberRight(value, question.numeric)) as 0 | 1 : "", n);
+        }
+        if (!counts.size) none();
+        break;
+      }
+      case "word_cloud":
+        for (const { text, count } of groupAnswers(results.answers, (word) => word)) add(text, "", count);
+        if (!results.answers.length) none();
+        break;
+      default:
+        for (const id of choiceIds(question)) {
+          const option = question.options.find((entry) => entry.id === id);
+          const correct = question.correctOptionIds.length ? Number(question.correctOptionIds.includes(id)) : "";
+          add(option?.text ?? id, correct as number | "", results.counts[id] ?? 0);
+        }
     }
   });
   return `\uFEFF${rows.map((row) => row.map(cell).join(";")).join("\r\n")}\r\n`;

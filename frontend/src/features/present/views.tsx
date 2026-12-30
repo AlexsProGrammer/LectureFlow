@@ -4,6 +4,7 @@ import { Check } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import type { ChatMessage, Poll } from '@lectureflow/shared/events'
 import { LazyRichText } from '../../components/LazyRichText'
+import { NumberResults, ScaleResults, WordCloud } from '../../components/Results'
 import { formatPercent } from '../../lib/format'
 import { groupCode, joinLink } from '../../lib/roomCode'
 import { openQuestions } from './openQuestions'
@@ -112,6 +113,31 @@ export function QuizOnScreen({ quiz }: { quiz: QuizView }) {
             )
           })}
         </ol>
+      )}
+      {question.type === 'scale' && (
+        <div className="mt-[0.8em]">
+          {counts ? (
+            <ScaleResults scale={question.scale!} counts={counts} answered={quiz.answered} />
+          ) : (
+            <p className="flex flex-wrap items-center justify-center gap-[0.6em]">
+              <span className="text-muted">{question.scale!.minLabel}</span>
+              <span className="font-bold tabular-nums">
+                {'1 – '}
+                {question.scale!.max}
+              </span>
+              <span className="text-muted">{question.scale!.maxLabel}</span>
+            </p>
+          )}
+        </div>
+      )}
+      {solution && (question.type === 'numeric' || question.type === 'word_cloud') && (
+        <div className="mt-[0.8em]">
+          {question.type === 'numeric' ? (
+            <NumberResults answers={(quiz.openAnswers ?? []).map((a) => a.text)} numeric={solution.numeric} />
+          ) : (
+            <WordCloud answers={(quiz.openAnswers ?? []).map((a) => a.text)} />
+          )}
+        </div>
       )}
       {question.type === 'open_text' && (
         <ul className={rows((quiz.openAnswers?.length ?? 0) > 5)}>

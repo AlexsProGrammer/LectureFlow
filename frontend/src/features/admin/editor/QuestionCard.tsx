@@ -2,7 +2,7 @@ import { memo, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowDown, ArrowUp, CheckCircle, Copy, Trash2 } from 'lucide-react'
 import { LIMITS } from '@lectureflow/shared/limits'
-import { QUESTION_TYPES, type QuestionType } from '@lectureflow/shared/quiz'
+import { hasOptions, QUESTION_TYPES, type QuestionType } from '@lectureflow/shared/questionTypes'
 import { LazyRichText } from '../../../components/LazyRichText'
 import { IconButton } from '../../../components/ui/Button'
 import { Card } from '../../../components/ui/Card'
@@ -11,6 +11,7 @@ import { newOption, type DraftQuestion, type Problems } from './draft'
 import { FieldProblem } from './FieldProblem'
 import { ImageField } from './ImageField'
 import { OptionList } from './OptionList'
+import { TypeSettings } from './TypeSettings'
 import { input, label } from './styles'
 
 export interface QuestionActions {
@@ -27,6 +28,8 @@ interface QuestionCardProps {
   total: number
   problems: Problems
   actions: QuestionActions
+  /** A spontaneous question: no list to move it in, no preview, and pasting adds the image. */
+  single?: boolean
 }
 
 function Preview({ question }: { question: DraftQuestion }) {
@@ -80,6 +83,7 @@ export const QuestionCard = memo(function QuestionCard({
   total,
   problems,
   actions,
+  single,
 }: QuestionCardProps) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<'edit' | 'preview'>('edit')
@@ -95,17 +99,24 @@ export const QuestionCard = memo(function QuestionCard({
 
   const changeType = async (type: QuestionType) => {
     const hasText = question.options.some((option) => option.text.trim())
-    if (type === 'open_text' && hasText) {
+    // True/false brings its own two options.
+    if ((type === 'true_false' || !hasOptions(type)) && hasText && question.type !== 'true_false') {
       const message = t('admin.quizEditor.typeChangeConfirm')
       if (!(await confirm({ message, confirmLabel: t('common.continue'), danger: true }))) return
     }
     change((q) => {
-      if (type === 'open_text') return { ...q, type, options: [], correctOptionIds: [] }
+      if (!hasOptions(type)) return { ...q, type, options: [], correctOptionIds: [] }
+      if (type === 'true_false') {
+        const options = ['trueOption', 'falseOption'].map((key) => ({ ...newOption(), text: t(`admin.quizEditor.${key}`) }))
+        return { ...q, type, options, correctOptionIds: [] }
+      }
       return {
         ...q,
         type,
-        options: q.options.length ? q.options : [newOption(), newOption()],
-        correctOptionIds: type === 'single_choice' ? q.correctOptionIds.slice(0, 1) : q.correctOptionIds,
+        // The texts of true/false are of no use elsewhere.
+        options: q.options.length && q.type !== 'true_false' ? q.options : [newOption(), newOption()],
+        correctOptionIds:
+          q.type === 'true_false' ? [] : type === 'single_choice' ? q.correctOptionIds.slice(0, 1) : q.correctOptionIds,
       }
     })
   }
@@ -122,6 +133,7 @@ export const QuestionCard = memo(function QuestionCard({
   return (
     <section aria-label={heading} className="mb-6">
       <Card>
+      {!single && (
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-fg-soft">{heading}</h2>
         <div className="flex gap-1">
@@ -131,9 +143,10 @@ export const QuestionCard = memo(function QuestionCard({
           {action('admin.quizEditor.removeQuestion', <Trash2 aria-hidden className="h-4 w-4 text-danger" />, () => actions.remove(question.key))}
         </div>
       </div>
+      )}
 
       {/* Phones switch between the two, large screens show both. */}
-      <div className="mb-3 flex gap-2 lg:hidden">
+      <div className={single ? 'hidden' : 'mb-3 flex gap-2 lg:hidden'}>
         {(['edit', 'preview'] as const).map((name) => (
           <button
             key={name}
@@ -147,7 +160,7 @@ export const QuestionCard = memo(function QuestionCard({
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className={single ? undefined : 'grid gap-6 lg:grid-cols-2'}>
         <div className={tab === 'edit' ? 'min-w-0' : 'hidden min-w-0 lg:block'}>
           <label className="mb-3 block">
             <span className={label}>{t('admin.quizEditor.questionType')}</span>
@@ -176,9 +189,10 @@ export const QuestionCard = memo(function QuestionCard({
             <FieldProblem problem={contentProblem} id={`${id}-content`} />
           </div>
 
-          {question.type !== 'open_text' && (
+          {hasOptions(question.type) && (
             <OptionList question={question} path={path} problems={problems} onChange={change} />
           )}
+          <TypeSettings question={question} path={path} problems={problems} onChange={change} />
 
           <div className="mb-3">
             <label className="block">
@@ -204,9 +218,11 @@ export const QuestionCard = memo(function QuestionCard({
             onAltChange={(imageAlt) => change((q) => ({ ...q, imageAlt }))}
             altProblem={problems[`${path}.imageAlt`]}
             onUploading={actions.uploading}
+            paste={single}
           />
         </div>
 
+        {!single && (
         <div
           aria-label={t('admin.quizEditor.preview')}
           role="region"
@@ -216,6 +232,7 @@ export const QuestionCard = memo(function QuestionCard({
         >
           <Preview question={question} />
         </div>
+        )}
       </div>
       </Card>
     </section>

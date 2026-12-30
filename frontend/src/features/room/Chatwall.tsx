@@ -1,7 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, Pause, Play, SlidersHorizontal } from 'lucide-react'
+import { ArrowDown, CheckCheck, Pause, Play, RefreshCw, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { Button, IconButton } from '../../components/ui/Button'
+import { Dialog } from '../../components/ui/Dialog'
 import { controlClass } from '../../components/ui/styles'
 import { useRoomStore } from '../../store/room'
 import { useToastStore } from '../../store/useToastStore'
@@ -14,7 +15,11 @@ const BOTTOM_PX = 80
 
 function HostControls() {
   const { t } = useTranslation()
-  const { paused, replies } = useRoomStore((state) => state.chatOptions)
+  const { paused, replies, approval } = useRoomStore((state) => state.chatOptions)
+  const waiting = useRoomStore((state) => state.messages.filter((m) => m.pending).length)
+  const approveAll = useRoomStore((state) => state.approveAll)
+  /** Asked before approval ends while something is waiting. */
+  const [ending, setEnding] = useState(false)
   const setChatOptions = useRoomStore((state) => state.setChatOptions)
   const unblockAll = useRoomStore((state) => state.unblockAll)
   const showNotice = useToastStore((state) => state.showNotice)
@@ -44,6 +49,23 @@ function HostControls() {
         </select>
       </label>
       <Button
+        aria-pressed={approval}
+        className={approval ? '!border-primary-text !bg-primary-soft !text-primary-text' : ''}
+        onClick={() => {
+          if (approval && waiting) setEnding(true)
+          else void setChatOptions({ approval: !approval })
+        }}
+      >
+        <ShieldCheck aria-hidden size={14} />
+        {t('room.chatwall.approval')}
+      </Button>
+      {waiting > 0 && (
+        <Button variant="primary" onClick={() => void approveAll()}>
+          <CheckCheck aria-hidden size={14} />
+          {t('room.chatwall.approveAll', { count: waiting })}
+        </Button>
+      )}
+      <Button
         onClick={async () => {
           if (await unblockAll()) showNotice('room.chatwall.unblocked')
         }}
@@ -51,6 +73,28 @@ function HostControls() {
         {t('room.chatwall.unblockAll')}
       </Button>
     </div>
+    {ending && (
+      <Dialog title={t('room.chatwall.approvalEndTitle')} onClose={() => setEnding(false)} role="alertdialog">
+        <p className="mb-4 text-sm">{t('room.chatwall.approvalEndText', { count: waiting })}</p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button data-autofocus onClick={() => setEnding(false)}>
+            {t('common.cancel')}
+          </Button>
+          {(['discard', 'publish'] as const).map((pending) => (
+            <Button
+              key={pending}
+              variant={pending === 'publish' ? 'primary' : 'danger'}
+              onClick={() => {
+                setEnding(false)
+                void setChatOptions({ approval: false, pending })
+              }}
+            >
+              {t(`room.chatwall.${pending}`)}
+            </Button>
+          ))}
+        </div>
+      </Dialog>
+    )}
     </>
   )
 }
@@ -71,7 +115,10 @@ export function Chatwall() {
   const { t } = useTranslation()
   const messages = useRoomStore((state) => state.messages)
   const isHost = useRoomStore((state) => state.isHost)
-  const { paused, replies } = useRoomStore((state) => state.chatOptions)
+  const { paused, replies, approval } = useRoomStore((state) => state.chatOptions)
+  /** The order of "popular" as it was when asked for: nothing moves while somebody reads. */
+  const [frozen, setFrozen] = useState<string[] | null>(null)
+  const popular = frozen !== null
   const [onlyOpen, setOnlyOpen] = useState(false)
   const [unread, setUnread] = useState(false)
   const list = useRef<HTMLDivElement>(null)
@@ -79,7 +126,34 @@ export function Chatwall() {
   const known = useRef(new Set<string>())
 
   const all = useMemo(() => threads(messages), [messages])
-  const shown = onlyOpen ? all.filter(({ question }) => !question.answered) : all
+  /** By votes; the host has what still needs an answer on top. */
+  const ranked = useMemo(
+    () =>
+      [...all]
+        .sort(
+          (a, b) =>
+            (isHost ? Number(a.question.answered) - Number(b.question.answered) : 0) ||
+            b.question.upvotes - a.question.upvotes ||
+            a.question.createdAt - b.question.createdAt,
+        )
+        .map(({ question }) => question.id),
+    [all, isHost],
+  )
+  // What arrived since comes at the end.
+  const position = (id: string) => (frozen?.includes(id) ? frozen.indexOf(id) : Number.MAX_SAFE_INTEGER)
+  const ordered = frozen ? [...all].sort((a, b) => position(a.question.id) - position(b.question.id)) : all
+  const stale = popular && ordered.some(({ question }, i) => question.id !== ranked[i])
+  const shown = onlyOpen ? ordered.filter(({ question }) => !question.answered) : ordered
+
+  const sort = (next: 'new' | 'popular') => {
+    setFrozen(next === 'popular' ? ranked : null)
+    setUnread(false)
+    // After the list is on the page in its new order.
+    requestAnimationFrame(() => {
+      if (next === 'new') toBottom()
+      else list.current?.scrollTo({ top: 0 })
+    })
+  }
 
   const toBottom = () => {
     const element = list.current
@@ -91,13 +165,17 @@ export function Chatwall() {
   useLayoutEffect(() => {
     const added = messages.filter((m) => !known.current.has(m.id))
     known.current = new Set(messages.map((m) => m.id))
-    if (added.length === 0) return
+    if (added.length === 0 || popular) return
     // Only follow along if the reader is at the end anyway, or wrote a new question.
     if (atBottom.current || added.some((m) => m.isMine && !m.parentId)) toBottom()
     else if (added.some((m) => !m.isMine)) setUnread(true)
-  }, [messages])
+  }, [messages, popular])
 
-  useEffect(() => toBottom(), [onlyOpen])
+  const sorted = useRef(popular)
+  sorted.current = popular
+  useEffect(() => {
+    if (!sorted.current) toBottom()
+  }, [onlyOpen])
 
   // Also when the keyboard of a phone takes space away, or the tab is shown again.
   useEffect(() => {
@@ -122,8 +200,21 @@ export function Chatwall() {
             {t('room.chatwall.filterOpen')}
           </button>
         </div>
+        <label className="flex items-center gap-2 text-sm text-fg-soft">
+          {t('room.chatwall.sort')}
+          <select value={popular ? 'popular' : 'new'} onChange={(e) => sort(e.target.value as 'new' | 'popular')} className={`${controlClass} !w-auto`}>
+            <option value="new">{t('room.chatwall.sortNew')}</option>
+            <option value="popular">{t('room.chatwall.sortPopular')}</option>
+          </select>
+        </label>
         {isHost && <HostControls />}
       </div>
+      {stale && (
+        <Button className="mx-4 mt-2" onClick={() => sort('popular')}>
+          <RefreshCw aria-hidden size={14} />
+          {t('room.chatwall.refreshOrder')}
+        </Button>
+      )}
 
       <div className="relative min-h-0 flex-1">
         <div
@@ -136,7 +227,7 @@ export function Chatwall() {
             const { scrollHeight, scrollTop, clientHeight } = e.currentTarget
             // A hidden list measures nothing.
             if (!clientHeight) return
-            atBottom.current = scrollHeight - scrollTop - clientHeight < BOTTOM_PX
+            atBottom.current = !popular && scrollHeight - scrollTop - clientHeight < BOTTOM_PX
             if (atBottom.current) setUnread(false)
           }}
           className="h-full space-y-3 overflow-y-auto px-4 py-4"
@@ -166,6 +257,7 @@ export function Chatwall() {
           {paused && (
             <p className="mb-2 text-xs text-warning">{t(isHost ? 'room.chatwall.pausedHost' : 'room.chatwall.paused')}</p>
           )}
+          {approval && !isHost && <p className="mb-2 text-xs text-muted">{t('room.chatwall.approvalNotice')}</p>}
           {!paused && replies === 'host' && !isHost && (
             <p className="mb-2 text-xs text-muted">{t('room.chatwall.hostRepliesOnly')}</p>
           )}

@@ -143,10 +143,14 @@ function PollCard({ poll, initiallyOpen }: { poll: Poll; initiallyOpen: boolean 
   )
 }
 
-export function PollBoard() {
+/** `fill`: the polls are all there is in this part of the room. */
+export function PollBoard({ fill }: { fill?: boolean }) {
+  const { t } = useTranslation()
   const polls = useRoomStore((state) => state.polls)
 
-  if (polls.length === 0) return null
+  if (polls.length === 0) {
+    return fill ? <p className="mt-12 px-4 text-center text-muted">{t('room.poll.none')}</p> : null
+  }
 
   // The newest open poll is shown in full and first, the others are folded.
   const newestFirst = [...polls].reverse()
@@ -154,7 +158,10 @@ export function PollBoard() {
   const ordered = current ? [current, ...newestFirst.filter((poll) => poll !== current)] : newestFirst
 
   return (
-    <div tabIndex={0} className="max-h-[40dvh] shrink-0 space-y-3 overflow-y-auto border-b border-line bg-canvas px-4 py-3">
+    <div
+      tabIndex={0}
+      className={`space-y-3 overflow-y-auto bg-canvas px-4 py-3 ${fill ? 'min-h-0 flex-1' : 'max-h-[40dvh] shrink-0 border-b border-line'}`}
+    >
       {ordered.map((poll) => (
         // A new key when it becomes the current one, so that it opens.
         <PollCard key={`${poll.id}:${poll === current}`} poll={poll} initiallyOpen={poll === current} />
