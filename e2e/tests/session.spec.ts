@@ -87,12 +87,42 @@ async function joinAsStudent(browser: Browser, code: string, viewport: { width: 
 /** Extra voters without a browser. */
 async function voteWithoutBrowser(code: string, questionId: string, answer: string): Promise<Socket> {
   const socket = io(API_URL, { transports: ['websocket'], extraHeaders: { origin: WEB_URL } })
-  await new Promise<void>((resolve) => {
-    socket.once('joined', () => resolve())
-    socket.emit('join_room', { code })
-  })
-  socket.emit('submit_answer', { roomCode: code, questionId, answer })
+  for (const [event, payload] of [
+    ['room:join', { code }],
+    ['quiz:answer', { questionId, answer }],
+  ] as const) {
+    const result = await socket.timeout(5000).emitWithAck(event, payload)
+    expect(result.ok, event).toBe(true)
+  }
   return socket
+}
+
+/** Lets a test cut the network of one page, live connection included. */
+async function cuttableNetwork(page: Page) {
+  let offline = false
+  const open = new Set<{ close: () => Promise<void> }>()
+  await page.routeWebSocket(/socket\.io/, (socket) => {
+    if (offline) return void socket.close()
+    const server = socket.connectToServer()
+    socket.onMessage((message) => {
+      server.send(message)
+      // "5" is the last step of switching from polling to this connection.
+      if (message === '5') open.add(socket)
+    })
+  })
+  await page.route('**/socket.io/**', (route) => (offline ? route.abort() : route.continue()))
+  return {
+    async cut() {
+      // Before the switch there would be nothing to close.
+      await expect.poll(() => open.size).toBeGreaterThan(0)
+      offline = true
+      await Promise.all([...open].map((socket) => socket.close()))
+      open.clear()
+    },
+    restore() {
+      offline = false
+    },
+  }
 }
 
 const openTab = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
@@ -195,4 +225,49 @@ test('a host and two students run a full session', async ({ browser, page: dashb
 
   await anna.context().close()
   await ben.context().close()
+})
+
+test('a student who was offline misses nothing and keeps what they typed', async ({ browser, page: host, request }) => {
+  const headers = { Origin: WEB_URL }
+  await request.post(`${API_URL}/api/auth/login`, { headers, data: { username: USERNAME, password: PASSWORD } })
+  const created = await request.post(`${API_URL}/api/rooms`, { headers, data: { name: 'Offline' } })
+  const { code } = await created.json()
+
+  await host.goto('/admin/login')
+  await host.locator('#username').fill(USERNAME)
+  await host.locator('#password').fill(PASSWORD)
+  await host.getByRole('button', { name: de.admin.login.signIn }).click()
+  await expect(host).toHaveURL(/\/admin$/)
+  await host.goto(`/room/${code}`)
+  await expect(host.getByRole('button', { name: de.room.poll.create })).toBeVisible()
+
+  const page = await (await browser.newContext()).newPage()
+  const network = await cuttableNetwork(page)
+  await page.goto(`/room/${code}`)
+  const input = page.getByPlaceholder(de.room.chatwall.placeholder)
+  await input.fill('half a quest')
+
+  await network.cut()
+  await expect(page.getByText(de.room.reconnecting)).toBeVisible()
+  await host.getByPlaceholder(de.room.chatwall.placeholder).fill('Sent while you were away')
+  await host.getByPlaceholder(de.room.chatwall.placeholder).press('Enter')
+  const posted = (on: Page) => on.getByRole('paragraph').filter({ hasText: 'Sent while you were away' })
+  await expect(posted(host)).toBeVisible()
+  await expect(page.getByText('Sent while you were away')).toHaveCount(0)
+
+  network.restore()
+  await expect(posted(page)).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText(de.room.reconnecting)).toHaveCount(0)
+  await expect(input).toHaveValue('half a quest')
+
+  // A reload keeps the host's rights and the state of the room.
+  await host.reload()
+  await expect(host.getByRole('button', { name: de.room.poll.create })).toBeVisible()
+  await expect(posted(host)).toBeVisible()
+
+  // Closing the room tells everyone.
+  const closed = await request.delete(`${API_URL}/api/rooms/${code}`, { headers })
+  expect(closed.status()).toBe(204)
+  await expect(page.getByRole('heading', { name: de.room.closed })).toBeVisible()
+  await page.context().close()
 })

@@ -1,0 +1,24 @@
+import type { DefaultEventsMap, Server, Socket } from "socket.io";
+import type { ClientToServerEvents, Role, ServerToClientEvents } from "@lectureflow/shared";
+
+/** Kept on the server. Nothing in here is ever sent to a client. */
+export interface SocketData {
+  /** Client address, only used for rate limits. */
+  address: string;
+  /** Set once the socket has joined a room. */
+  room?: { code: string; id: string };
+  participantId?: string;
+  role?: Role;
+}
+
+export type AppServer = Server<ClientToServerEvents, ServerToClientEvents, DefaultEventsMap, SocketData>;
+export type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents, DefaultEventsMap, SocketData>;
+
+/** Socket.io channels of one room. */
+export const channels = {
+  all: (code: string) => `room:${code}`,
+  host: (code: string) => `room:${code}:host`,
+  participants: (code: string) => `room:${code}:participants`,
+  /** Every tab of one participant. */
+  participant: (code: string, participantId: string) => `room:${code}:p:${participantId}`,
+};

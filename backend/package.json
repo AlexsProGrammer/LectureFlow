@@ -1,6 +1,6 @@
 {
   "name": "@lectureflow/backend",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,8 +16,10 @@
     "@fastify/cookie": "^11.1.6",
     "@fastify/helmet": "^13.2.1",
     "@fastify/multipart": "^10.1.10",
+    "@fastify/proxy-addr": "^5.1.0",
     "@fastify/rate-limit": "^11.3.1",
     "@fastify/static": "^11.0.0",
+    "@lectureflow/shared": "workspace:*",
     "@socket.io/redis-adapter": "^8.3.0",
     "bcrypt": "^6.0.0",
     "csv-stringify": "^6.5.0",

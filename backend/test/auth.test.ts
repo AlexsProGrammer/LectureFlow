@@ -5,7 +5,7 @@ import { db } from "../src/db/index.js";
 import { sessions, users } from "../src/db/schema.js";
 import { startPasswordAttempt } from "../src/services/loginGuard.js";
 import { deleteExpiredSessions, revokeAllSessions, SESSION_IDLE_MS, SESSION_MAX_AGE_MS } from "../src/services/sessions.js";
-import { freshAddress, joinRoom, nextEvent, ORIGIN, PASSWORD, startTestApp, type TestApp } from "./helpers.js";
+import { errorCode, freshAddress, joinRoom, nextEvent, ORIGIN, PASSWORD, startTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
 beforeAll(async () => {
@@ -34,7 +34,7 @@ const disconnected = (socket: Socket) => nextEvent<string>(socket, "disconnect")
 async function hostedRoom(user: Awaited<ReturnType<typeof newUser>>) {
   const code = (await post("/api/rooms", user.headers)).json<{ code: string }>().code;
   const socket = await t.connect(user.cookie);
-  expect((await joinRoom(socket, code)).isHost).toBe(true);
+  expect((await joinRoom(socket, code)).role).toBe("host");
   return { code, socket };
 }
 
@@ -161,13 +161,11 @@ describe("ending access", () => {
 
   it("locks out a deactivated account at once", async () => {
     const user = await newUser();
-    const { code, socket } = await hostedRoom(user);
+    const { socket } = await hostedRoom(user);
     await db.update(users).set({ isActive: false }).where(eq(users.id, user.id));
 
     // Even before the sockets are closed, host actions are refused.
-    const error = nextEvent<{ message: string }>(socket, "error");
-    socket.emit("next_question", { roomCode: code });
-    expect((await error).message).toBe("Admin access required");
+    expect(await errorCode(socket, "quiz:next", {})).toBe("UNAUTHORIZED");
     expect(await me(user.headers)).toBeNull();
     expect((await post("/api/rooms", user.headers)).statusCode).toBe(401);
 

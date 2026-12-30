@@ -1,32 +1,10 @@
-export interface ChatMessage {
-  id: string
-  sessionId: string
-  content: string
-  isAnswered: boolean
-  timestamp: number
-}
+import type { QuizQuestion as PublicQuestion } from '@lectureflow/shared/events'
 
-export interface Poll {
-  id: string
-  question: string
-  options: string[]
-  totalVotes: number
-  results?: Record<string, number>
-}
+export type { ChatMessage, Poll, RoomInfo } from '@lectureflow/shared/events'
 
-export interface QuizMedia {
-  id: string
-  file_path: string
-  type: string
-}
-
-export interface QuizQuestion {
-  id: string
-  type: 'multiple_choice' | 'open_text'
-  content: string
-  options: string[] | null
+export interface QuizQuestion extends PublicQuestion {
+  /** Known once the solution is revealed. */
   correctAnswer: string | null
-  media?: QuizMedia | null
 }
 
 export interface QuizState {
@@ -38,7 +16,6 @@ export interface QuizState {
   myAnswer: string | null
   solutionRevealed: boolean
   quizEnded: boolean
-  isAdmin: boolean
   mcResults: Record<string, number> | null
   openTextAnswers: string[]
 }

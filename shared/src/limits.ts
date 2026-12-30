@@ -1,0 +1,18 @@
+/** Every limit both sides have to agree on. */
+export const LIMITS = {
+  chatMessage: 1000,
+  pollQuestion: 300,
+  pollOption: 150,
+  pollOptionsMax: 10,
+  openAnswer: 2000,
+  roomName: 80,
+  roomExtendHoursMax: 7 * 24,
+} as const
+
+export const ROOM_CODE_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz'
+export const ROOM_CODE_LENGTH = 6
+export const ROOM_CODE_PATTERN = new RegExp(`^[${ROOM_CODE_ALPHABET}]{${ROOM_CODE_LENGTH}}$`)
+
+export const ROOM_LIFETIME_HOURS = 24
+/** A room can never end further in the future than this. */
+export const ROOM_MAX_HOURS = 7 * 24

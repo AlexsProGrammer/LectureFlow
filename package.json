@@ -1,21 +1,22 @@
 {
   "name": "lectureflow-monorepo",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @lectureflow/backend dev",
-    "start": "pnpm --filter @lectureflow/backend start",
-    "dev:backend": "pnpm --filter @lectureflow/backend dev",
-    "start:backend": "pnpm --filter @lectureflow/backend start",
-    "dev:frontend": "pnpm --filter @lectureflow/frontend dev",
+    "dev": "pnpm build:shared && pnpm --parallel --filter @lectureflow/shared --filter @lectureflow/backend dev",
+    "start": "pnpm build:shared && pnpm --filter @lectureflow/backend start",
+    "dev:backend": "pnpm dev",
+    "start:backend": "pnpm start",
+    "dev:frontend": "pnpm build:shared && pnpm --filter @lectureflow/frontend dev",
     "db:generate": "pnpm --filter @lectureflow/backend db:generate",
-    "typecheck": "pnpm -r typecheck",
+    "typecheck": "pnpm build:shared && pnpm -r typecheck",
     "lint": "eslint .",
     "test:services": "node scripts/test-services.mjs",
-    "test": "pnpm test:services && pnpm --filter @lectureflow/backend test",
-    "test:e2e": "pnpm test:services && pnpm --filter @lectureflow/e2e test",
-    "check": "pnpm typecheck && pnpm lint && pnpm test"
+    "test": "pnpm build:shared && pnpm test:services && pnpm --filter @lectureflow/backend test",
+    "test:e2e": "pnpm build:shared && pnpm test:services && pnpm --filter @lectureflow/e2e test",
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "build:shared": "pnpm --filter @lectureflow/shared build"
   },
   "packageManager": "pnpm@12.14.0",
   "devDependencies": {

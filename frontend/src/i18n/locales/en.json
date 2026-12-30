@@ -24,7 +24,14 @@
       "totalQuizzes": "Quizzes",
       "joinRoom": "Join Room",
       "roomCreated": "Room created",
-      "roomCode": "Room Code"
+      "roomCode": "Room Code",
+      "roomName": "Room name (optional)",
+      "rename": "Rename",
+      "close": "Close",
+      "closeConfirm": "Close room {{code}}? Chat, polls and a running quiz will be deleted.",
+      "extend": "+{{hours}} h",
+      "remaining": "{{time}} left",
+      "quizActive": "Quiz running"
     },
     "layout": {
       "logout": "Logout",
@@ -95,7 +102,9 @@
     "save": "Save",
     "delete": "Delete",
     "edit": "Edit",
-    "retry": "Try again"
+    "retry": "Try again",
+    "back": "Back",
+    "close": "Close"
   },
   "room": {
     "title": "Live Room",
@@ -147,7 +156,11 @@
       "selectQuizToStart": "Select a quiz from the list",
       "searchQuiz": "Search quizzes...",
       "totalVotes": "Responses"
-    }
+    },
+    "closed": "This room has ended",
+    "reconnecting": "Connection lost. Trying again...",
+    "participants_one": "{{count}} participant",
+    "participants_other": "{{count}} participants"
   },
   "legal": {
     "imprint": "Legal notice",
@@ -166,6 +179,21 @@
     "VALIDATION_FAILED": "Please check your input",
     "BAD_ORIGIN": "This address is not allowed. Open the site under its official address.",
     "UNREACHABLE": "The server cannot be reached",
-    "UNKNOWN": "Something went wrong"
+    "UNKNOWN": "Something went wrong",
+    "BAD_REQUEST": "The request could not be processed",
+    "FORBIDDEN": "You are not allowed to do this",
+    "INTERNAL": "Something went wrong on the server",
+    "MESSAGE_NOT_FOUND": "This message no longer exists",
+    "NOT_JOINED": "You have not joined the room yet",
+    "PAYLOAD_TOO_LARGE": "The file or input is too large",
+    "POLL_NOT_FOUND": "This poll no longer exists",
+    "QUESTION_NOT_ACTIVE": "This question is no longer active",
+    "QUESTION_NOT_FOUND": "Question not found",
+    "QUIZ_EMPTY": "The quiz has no questions",
+    "QUIZ_NOT_ACTIVE": "No quiz is running",
+    "QUIZ_NOT_FOUND": "Quiz not found",
+    "ROOM_CODE_UNAVAILABLE": "No room could be created. Please try again.",
+    "ROOM_NOT_FOUND": "Room not found or expired",
+    "UNAUTHORIZED": "Please log in"
   }
 }

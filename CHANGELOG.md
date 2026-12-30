@@ -3,6 +3,42 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-30
+
+The real-time core. Fair polls, chat moderation and saved quiz results are still unfinished.
+
+### Upgrading from 0.4.0
+
+- Open live rooms have to be created again; their chat, polls and running quiz are not carried over. Accounts and quizzes are kept.
+- Reload every open page: the live connection speaks a new protocol.
+- Scripts using `POST /api/rooms` now get `201`, and the room list no longer contains `status`.
+
+### Added
+
+- Rooms can be named, extended (to at most 7 days ahead) and closed. The dashboard shows the time left.
+- The host sees how many people are in the room.
+- A banner while reconnecting, and a message when a room has ended.
+- Failed actions are explained, in German and English.
+- "End quiz" after the last question, so the results can still be saved.
+- A `shared/` package with the event schemas, types, error codes and limits used by both sides.
+
+### Changed
+
+- A reload or network change restores chat, poll results, the current quiz question, your own answer and a revealed solution. Typed text stays.
+- Every socket event is answered with a result or an error code. Events were renamed to `room:*`, `chat:*`, `poll:*` and `quiz:*`.
+- Room codes use only characters that are hard to confuse (no `0`, `1`, `i`, `l`, `o`).
+- All data of a room now lasts as long as the room, instead of a running quiz ending after one hour.
+- The super admin sees every room in the dashboard.
+
+### Security
+
+- Students are anonymous to everyone, including the host: messages no longer carry an identifier of their author.
+- A signed per-room token identifies a participant; it cannot be forged or moved to another room.
+- Every event is validated, checked for permission and rate limited. Messages over 16 KB close the connection.
+- Wrong room codes and new participants are limited per address.
+- Votes and answers are only counted for existing options.
+- Live quiz answers are sent to the host only, not to other students.
+
 ## [0.4.0] - 2026-12-30
 
 Logins and sessions. Anonymity, vote limits and live-room safety are still unfinished, so this is not ready for a public server yet.

@@ -18,8 +18,10 @@ import { initWebSockets } from "./sockets/index.js";
 import { registerErrorHandler } from "./lib/errors.js";
 import { checkOrigin, loadUser } from "./middlewares/auth.js";
 import { deleteExpiredSessions } from "./services/sessions.js";
+import { runRoomCleanup } from "./services/rooms.js";
 
 const SESSION_CLEANUP_MS = 60 * 60 * 1000;
+const ROOM_CLEANUP_MS = 60 * 1000;
 
 export interface BuildAppOptions {
   /** Receives the raw JSON log lines instead of pretty output (used by tests). */
@@ -100,6 +102,11 @@ export async function buildApp(options: BuildAppOptions = {}) {
     deleteExpiredSessions().catch((err) => app.log.error(err, "session cleanup failed"));
   }, SESSION_CLEANUP_MS).unref();
   app.addHook("onClose", async () => clearInterval(cleanup));
+
+  const roomCleanup = setInterval(() => {
+    runRoomCleanup().catch((err) => app.log.error(err, "room cleanup failed"));
+  }, ROOM_CLEANUP_MS).unref();
+  app.addHook("onClose", async () => clearInterval(roomCleanup));
 
   await app.ready();
   webSockets.close = initWebSockets(app.server, redis, app).close;

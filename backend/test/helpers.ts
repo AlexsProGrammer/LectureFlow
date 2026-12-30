@@ -1,5 +1,6 @@
 import type { AddressInfo } from "node:net";
 import { io, type Socket } from "socket.io-client";
+import type { Ack, ClientEvent, ClientEvents, ErrorCode, JoinResult } from "@lectureflow/shared";
 import { buildApp } from "../src/app.js";
 import { db, pool } from "../src/db/index.js";
 import { users } from "../src/db/schema.js";
@@ -85,11 +86,30 @@ export function nextEvent<T = unknown>(socket: Socket, event: string, timeoutMs 
   });
 }
 
-export async function joinRoom(socket: Socket, code: string) {
-  const joined = nextEvent<{ roomCode: string; isHost: boolean }>(socket, "joined");
-  const state = nextEvent(socket, "room_state");
-  socket.emit("join_room", { code });
-  const result = await joined;
-  await state;
-  return result;
+/** Sends an event and returns the server's answer. */
+export function request<E extends ClientEvent>(
+  socket: Socket,
+  event: E,
+  payload: ClientEvents[E][0],
+): Promise<Ack<ClientEvents[E][1]>> {
+  return socket.timeout(3000).emitWithAck(event, payload);
 }
+
+/** For events that have to succeed. */
+export async function send<E extends ClientEvent>(socket: Socket, event: E, payload: ClientEvents[E][0]) {
+  const answer = await request(socket, event, payload);
+  if (!answer.ok) throw new Error(`${event} failed with ${answer.error.code}`);
+  return answer.data;
+}
+
+export async function errorCode<E extends ClientEvent>(
+  socket: Socket,
+  event: E,
+  payload: ClientEvents[E][0],
+): Promise<ErrorCode | "OK"> {
+  const answer = await request(socket, event, payload);
+  return answer.ok ? "OK" : answer.error.code;
+}
+
+export const joinRoom = (socket: Socket, code: string, participantToken?: string): Promise<JoinResult> =>
+  send(socket, "room:join", { code, participantToken });

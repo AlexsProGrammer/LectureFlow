@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useRoomStore } from '../../store/useRoomStore'
+import { useRoomStore } from '../../store/room'
 import { Plus, X, Send } from 'lucide-react'
+import { LIMITS } from '@lectureflow/shared/limits'
 
 export function CreatePollModal() {
   const { t } = useTranslation()
@@ -27,13 +28,14 @@ export function CreatePollModal() {
     setOptions(updated)
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const trimmedQuestion = question.trim()
     const trimmedOptions = options.map((o) => o.trim()).filter((o) => o.length > 0)
 
     if (!trimmedQuestion || trimmedOptions.length < 2) return
 
-    createPoll(trimmedQuestion, trimmedOptions)
+    // A failed attempt keeps the dialog and what was typed.
+    if (!(await createPoll(trimmedQuestion, trimmedOptions))) return
     setQuestion('')
     setOptions(['', ''])
     setOpen(false)
@@ -74,6 +76,7 @@ export function CreatePollModal() {
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              maxLength={LIMITS.pollQuestion}
               placeholder="What do you want to ask?"
             />
           </div>
@@ -86,6 +89,7 @@ export function CreatePollModal() {
                   value={option}
                   onChange={(e) => updateOption(index, e.target.value)}
                   className="flex-1 rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                  maxLength={LIMITS.pollOption}
                   placeholder={`Option ${index + 1}`}
                 />
                 {options.length > 2 && (
@@ -103,7 +107,8 @@ export function CreatePollModal() {
 
           <button
             onClick={addOption}
-            className="flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-700"
+            disabled={options.length >= LIMITS.pollOptionsMax}
+            className="flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-700 disabled:opacity-50"
           >
             <Plus size={16} />
             <span>{t('room.poll.addOption')}</span>

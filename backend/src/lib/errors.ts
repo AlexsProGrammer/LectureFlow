@@ -1,10 +1,11 @@
 import type { FastifyError, FastifyInstance } from "fastify";
 import type { z } from "zod";
+import type { ErrorCode } from "@lectureflow/shared/errors";
 
 /** An expected failure. Only the code reaches the client; texts live in the translation files. */
 export class AppError extends Error {
   constructor(
-    readonly code: string,
+    readonly code: ErrorCode,
     readonly status: number,
     readonly details?: unknown,
   ) {
@@ -23,7 +24,7 @@ export function parse<T extends z.ZodType>(schema: T, data: unknown): z.infer<T>
 }
 
 /** Errors of Fastify and its plugins that are the client's fault. */
-const CLIENT_CODES: Record<number, string> = {
+const CLIENT_CODES: Record<number, ErrorCode> = {
   413: "PAYLOAD_TOO_LARGE",
   429: "TOO_MANY_REQUESTS",
 };

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useRoomStore } from '../../../store/useRoomStore'
+import { useRoomStore } from '../../../store/room'
 import { SkipForward, Eye, Square } from 'lucide-react'
 import { StartQuizModal } from './StartQuizModal'
 import { OpenTextFeed } from './OpenTextFeed'
@@ -36,6 +36,12 @@ export function AdminQuizControl() {
         <div className="rounded-2xl bg-white p-8 text-center shadow-xl">
           <h2 className="text-2xl font-bold text-green-700">{t('room.quiz.quizEnded')}</h2>
           <p className="mt-2 text-gray-600">{t('room.quiz.finished')}</p>
+          <button
+            onClick={() => void endQuiz()}
+            className="mt-6 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
+          >
+            {t('room.quiz.endQuiz')}
+          </button>
         </div>
       </div>
     )
@@ -123,21 +129,21 @@ export function AdminQuizControl() {
 
           <div className="flex flex-wrap gap-3">
             <button
-              onClick={revealSolution}
+              onClick={() => void revealSolution()}
               className="flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-amber-600"
             >
               <Eye className="h-4 w-4" />
               {t('room.quiz.revealSolution')}
             </button>
             <button
-              onClick={nextQuestion}
+              onClick={() => void nextQuestion()}
               className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
             >
               <SkipForward className="h-4 w-4" />
               {t('room.quiz.nextQuestion')}
             </button>
             <button
-              onClick={endQuiz}
+              onClick={() => void endQuiz()}
               className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
             >
               <Square className="h-4 w-4" />

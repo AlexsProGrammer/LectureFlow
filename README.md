@@ -19,6 +19,12 @@ Logins end after 14 days, or after 3 days without use. You can change your passw
 
 **Try it on your own machine:** use `PUBLIC_URL=http://localhost` and open exactly that address. Plain HTTP works for `localhost` only.
 
+## Rooms
+
+A room lasts 24 hours. On the dashboard you can name it, add time (up to 7 days ahead) or close it, which deletes its chat, polls and running quiz. End a quiz before closing to keep its results.
+
+Students need no account. Their browser keeps a random identity per room, which nobody else gets to see.
+
 ## Settings
 
 | Name | Required | Meaning |

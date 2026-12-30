@@ -1,191 +1,181 @@
-import type { Server, Socket } from "socket.io";
-import { safeOn } from "./safeOn.js";
-import { requireHost, socketMessage } from "./auth.js";
-import { AppError } from "../lib/errors.js";
-import { requireQuiz } from "../services/quizAccess.js";
-import { db } from "../db/index.js";
-import { questions, media } from "../db/schema.js";
 import { eq } from "drizzle-orm";
 import {
-  initQuiz,
-  getQuizState,
-  setCurrentQuestion,
-  incrementAnswer,
-  pushOpenTextAnswer,
-  getQuestionAnswers,
-  getOpenTextAnswers,
+  QuizAnswerSchema,
+  QuizControlSchema,
+  QuizStartSchema,
+  type QuizRevealed,
+  type QuizSnapshot,
+} from "@lectureflow/shared";
+import { db } from "../db/index.js";
+import { media, questions } from "../db/schema.js";
+import { AppError } from "../lib/errors.js";
+import { requireQuiz } from "../services/quizAccess.js";
+import {
+  addChoiceAnswer,
+  addTextAnswer,
   deleteQuizState,
-  isQuizActive,
+  getOpenTextAnswers,
+  getOwnAnswer,
+  getQuestionAnswers,
+  getQuizState,
+  initQuiz,
+  publicQuestion,
+  setCurrentQuestion,
+  setFinished,
+  setRevealed,
   type QuizQuestionData,
+  type QuizStateData,
 } from "../services/redisQuizState.js";
+import type { Room } from "../services/rooms.js";
 import { flushQuizResults } from "../services/syncService.js";
+import { handle } from "./handler.js";
+import type { Viewer } from "./snapshot.js";
+import { channels, type AppSocket } from "./types.js";
 
-export function registerQuizEvents(io: Server, socket: Socket) {
-  safeOn<{ roomCode: string; quizId: string }>(socket, "start_quiz", async ({ roomCode, quizId }) => {
-    const user = await requireHost(socket, roomCode);
-    if (!user) return;
+const CONTROL_LIMIT = { max: 30, seconds: 10 };
 
-    let quiz;
-    try {
-      quiz = await requireQuiz(quizId, user);
-    } catch (err) {
-      if (!(err instanceof AppError)) throw err;
-      return socket.emit("error", { message: socketMessage(err) });
-    }
+export async function quizSnapshot(room: Room, viewer: Viewer): Promise<QuizSnapshot | null> {
+  const state = await getQuizState(room.code);
+  const question = state?.questions[state.currentQuestionIndex];
+  if (!state || !question) return null;
+  const sees = viewer.role === "host" || state.revealed;
+  const choice = question.type === "multiple_choice";
+  return {
+    quizId: state.quizId,
+    title: state.title,
+    question: publicQuestion(question),
+    currentQuestionIndex: state.currentQuestionIndex,
+    totalQuestions: state.questions.length,
+    finished: state.finished,
+    solution: state.revealed ? { correctAnswer: question.correct_answer } : null,
+    myAnswer: await getOwnAnswer(room.code, question.id, viewer.participantId),
+    mcResults: sees && choice ? await getQuestionAnswers(room.code, question.id) : null,
+    openTextAnswers: sees && !choice ? await getOpenTextAnswers(room.code, question.id) : [],
+  };
+}
 
-    const quizQuestions = await db
-      .select({
-        id: questions.id,
-        type: questions.type,
-        content: questions.content,
-        options: questions.options,
-        correct_answer: questions.correct_answer,
-      })
-      .from(questions)
-      .where(eq(questions.quiz_id, quizId));
+/** The state of a quiz that is running and has a question on screen or behind it. */
+async function requireState(code: string): Promise<{ state: QuizStateData; current: QuizQuestionData }> {
+  const state = await getQuizState(code);
+  const current = state?.questions[state.currentQuestionIndex];
+  if (!state || !current) throw new AppError("QUIZ_NOT_ACTIVE", 409);
+  return { state, current };
+}
 
-    if (quizQuestions.length === 0) {
-      return socket.emit("error", { message: "Quiz has no questions" });
-    }
-
-    const questionIds = quizQuestions.map((q) => q.id);
-    const mediaRecords = questionIds.length > 0
-      ? await db
-          .select()
-          .from(media)
-          .where(eq(media.question_id, questionIds[0]))
-      : [];
-
-    const questionsWithData: QuizQuestionData[] = quizQuestions.map((q) => {
-      const questionMedia = mediaRecords.find((m) => m.question_id === q.id);
-      return {
-        id: q.id,
-        type: q.type as "multiple_choice" | "open_text",
-        content: q.content,
-        options: q.options as string[] | null,
-        correct_answer: q.correct_answer,
-        media: questionMedia
-          ? { id: questionMedia.id, file_path: questionMedia.file_path, type: questionMedia.type }
-          : null,
-      };
-    });
-
-    await initQuiz(roomCode, quizId, quiz.title, questionsWithData);
-
-    const firstQuestion = questionsWithData[0];
-    const { correct_answer: _, ...questionForStudents } = firstQuestion;
-
-    io.to(roomCode).emit("quiz_started", {
-      quizId,
-      title: quiz.title,
-      question: questionForStudents,
-      totalQuestions: questionsWithData.length,
-      currentQuestionIndex: 0,
-    });
+async function loadQuestions(quizId: string): Promise<QuizQuestionData[]> {
+  const rows = await db.select().from(questions).where(eq(questions.quiz_id, quizId));
+  const mediaRecords = rows.length
+    ? await db.select().from(media).where(eq(media.question_id, rows[0].id))
+    : [];
+  return rows.map((q) => {
+    const file = mediaRecords.find((m) => m.question_id === q.id);
+    return {
+      id: q.id,
+      type: q.type,
+      content: q.content,
+      options: q.options as string[] | null,
+      correct_answer: q.correct_answer,
+      media: file ? { id: file.id, file_path: file.file_path, type: file.type } : null,
+    };
   });
+}
 
-  safeOn<{ roomCode: string; questionId: string; answer: string }>(socket, "submit_answer", async ({ roomCode, questionId, answer }) => {
-    if (!(await isQuizActive(roomCode))) {
-      return socket.emit("error", { message: "No active quiz in this room" });
-    }
+export function registerQuizEvents(socket: AppSocket) {
+  handle(
+    socket,
+    "quiz:start",
+    { schema: QuizStartSchema, role: "host", limit: { max: 10, seconds: 60 } },
+    async ({ io, room, user }, { quizId }) => {
+      const quiz = await requireQuiz(quizId, user!);
+      const quizQuestions = await loadQuestions(quiz.id);
+      if (quizQuestions.length === 0) throw new AppError("QUIZ_EMPTY", 409);
 
-    const state = await getQuizState(roomCode);
-    if (!state) return;
-
-    const currentQuestion = state.questions[state.currentQuestionIndex];
-    if (!currentQuestion || currentQuestion.id !== questionId) {
-      return socket.emit("error", { message: "This question is not currently active" });
-    }
-
-    if (currentQuestion.type === "multiple_choice") {
-      await incrementAnswer(roomCode, questionId, answer);
-      const results = await getQuestionAnswers(roomCode, questionId);
-      socket.to(roomCode).emit("quiz_answer_update", {
-        questionId,
-        type: "multiple_choice",
-        results,
+      await initQuiz(room.code, quiz.id, quiz.title, quizQuestions);
+      io.to(channels.all(room.code)).emit("quiz:started", {
+        quizId: quiz.id,
+        title: quiz.title,
+        question: publicQuestion(quizQuestions[0]),
+        totalQuestions: quizQuestions.length,
+        currentQuestionIndex: 0,
       });
-    } else {
-      await pushOpenTextAnswer(roomCode, questionId, answer);
-      const answers = await getOpenTextAnswers(roomCode, questionId);
-      socket.to(roomCode).emit("quiz_answer_update", {
-        questionId,
-        type: "open_text",
-        answers,
+      return {};
+    },
+  );
+
+  handle(
+    socket,
+    "quiz:answer",
+    { schema: QuizAnswerSchema, role: "participant", limit: { max: 10, seconds: 10 } },
+    async ({ io, room, participantId }, { questionId, answer }) => {
+      const { state, current } = await requireState(room.code);
+      if (state.finished || current.id !== questionId) throw new AppError("QUESTION_NOT_ACTIVE", 409);
+      const host = io.to(channels.host(room.code));
+
+      if (current.type === "multiple_choice") {
+        if (!current.options?.includes(answer)) throw new AppError("VALIDATION_FAILED", 400);
+        await addChoiceAnswer(room.code, questionId, participantId, answer);
+        const results = await getQuestionAnswers(room.code, questionId);
+        host.emit("quiz:answers", { questionId, type: "multiple_choice", results });
+      } else {
+        await addTextAnswer(room.code, questionId, participantId, answer);
+        const answers = await getOpenTextAnswers(room.code, questionId);
+        host.emit("quiz:answers", { questionId, type: "open_text", answers });
+      }
+      return {};
+    },
+  );
+
+  handle(
+    socket,
+    "quiz:next",
+    { schema: QuizControlSchema, role: "host", limit: CONTROL_LIMIT },
+    async ({ io, room }) => {
+      const { state } = await requireState(room.code);
+      const nextIndex = state.currentQuestionIndex + 1;
+      const totalQuestions = state.questions.length;
+
+      if (nextIndex >= totalQuestions) {
+        await setFinished(room.code);
+        io.to(channels.all(room.code)).emit("quiz:question", { finished: true, totalQuestions });
+        return {};
+      }
+      await setCurrentQuestion(room.code, nextIndex);
+      io.to(channels.all(room.code)).emit("quiz:question", {
+        question: publicQuestion(state.questions[nextIndex]),
+        currentQuestionIndex: nextIndex,
+        totalQuestions,
       });
-    }
-  });
+      return {};
+    },
+  );
 
-  safeOn<{ roomCode: string }>(socket, "next_question", async ({ roomCode }) => {
-    if (!(await requireHost(socket, roomCode))) return;
+  handle(
+    socket,
+    "quiz:reveal",
+    { schema: QuizControlSchema, role: "host", limit: CONTROL_LIMIT },
+    async ({ io, room }) => {
+      const { current } = await requireState(room.code);
+      await setRevealed(room.code);
+      const shared = { questionId: current.id, correctAnswer: current.correct_answer };
+      const revealed: QuizRevealed =
+        current.type === "multiple_choice"
+          ? { ...shared, type: current.type, results: await getQuestionAnswers(room.code, current.id) }
+          : { ...shared, type: current.type, results: await getOpenTextAnswers(room.code, current.id) };
+      io.to(channels.all(room.code)).emit("quiz:revealed", revealed);
+      return {};
+    },
+  );
 
-    const state = await getQuizState(roomCode);
-    if (!state || state.status !== "active") {
-      return socket.emit("error", { message: "No active quiz" });
-    }
-
-    const nextIndex = state.currentQuestionIndex + 1;
-
-    if (nextIndex >= state.questions.length) {
-      io.to(roomCode).emit("quiz_question_changed", {
-        finished: true,
-        totalQuestions: state.questions.length,
-      });
-      return;
-    }
-
-    await setCurrentQuestion(roomCode, nextIndex);
-    const nextQuestion = state.questions[nextIndex];
-    const { correct_answer: _, ...questionForStudents } = nextQuestion;
-
-    io.to(roomCode).emit("quiz_question_changed", {
-      question: questionForStudents,
-      currentQuestionIndex: nextIndex,
-      totalQuestions: state.questions.length,
-    });
-  });
-
-  safeOn<{ roomCode: string }>(socket, "reveal_solution", async ({ roomCode }) => {
-    if (!(await requireHost(socket, roomCode))) return;
-
-    const state = await getQuizState(roomCode);
-    if (!state || state.status !== "active") {
-      return socket.emit("error", { message: "No active quiz" });
-    }
-
-    const currentQuestion = state.questions[state.currentQuestionIndex];
-    if (!currentQuestion) return;
-
-    let results: Record<string, number> | string[] = {};
-    if (currentQuestion.type === "multiple_choice") {
-      results = await getQuestionAnswers(roomCode, currentQuestion.id);
-    } else {
-      results = await getOpenTextAnswers(roomCode, currentQuestion.id);
-    }
-
-    io.to(roomCode).emit("quiz_solution_revealed", {
-      questionId: currentQuestion.id,
-      correctAnswer: currentQuestion.correct_answer,
-      type: currentQuestion.type,
-      results,
-    });
-  });
-
-  safeOn<{ roomCode: string }>(socket, "end_quiz", async ({ roomCode }) => {
-    if (!(await requireHost(socket, roomCode))) return;
-
-    const state = await getQuizState(roomCode);
-    if (!state) {
-      return socket.emit("error", { message: "No quiz state found" });
-    }
-
-    try {
-      await flushQuizResults(roomCode, state);
-      await deleteQuizState(roomCode);
-      io.to(roomCode).emit("quiz_ended", { quizId: state.quizId });
-    } catch (err) {
-      console.error("Failed to flush quiz results:", err);
-      socket.emit("error", { message: "Failed to save quiz results" });
-    }
-  });
+  handle(
+    socket,
+    "quiz:end",
+    { schema: QuizControlSchema, role: "host", limit: CONTROL_LIMIT },
+    async ({ io, room }) => {
+      const { state } = await requireState(room.code);
+      await flushQuizResults(room.code, state);
+      await deleteQuizState(room.code);
+      io.to(channels.all(room.code)).emit("quiz:ended", { quizId: state.quizId });
+      return {};
+    },
+  );
 }

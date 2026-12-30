@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { useRoomStore } from '../../../store/useRoomStore'
+import { useRoomStore } from '../../../store/room'
 
 export function OpenTextFeed() {
   const { t } = useTranslation()

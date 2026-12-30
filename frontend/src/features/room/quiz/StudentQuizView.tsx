@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useRoomStore } from '../../../store/useRoomStore'
+import { useRoomStore } from '../../../store/room'
 import { CheckCircle, XCircle, MinusCircle } from 'lucide-react'
+import { LIMITS } from '@lectureflow/shared/limits'
 
 export function StudentQuizView() {
   const { t } = useTranslation()
@@ -108,7 +109,7 @@ export function StudentQuizView() {
                   return (
                     <button
                       key={i}
-                      onClick={() => submitAnswer(question.id, option)}
+                      onClick={() => void submitAnswer(question.id, option)}
                       disabled={isDisabled}
                       className={`w-full rounded-lg border-2 px-4 py-3 text-left text-sm font-medium transition ${
                         isSelected
@@ -130,12 +131,13 @@ export function StudentQuizView() {
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder={t('room.quiz.openTextPlaceholder')}
                   disabled={isAnswered}
+                  maxLength={LIMITS.openAnswer}
                   className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-60"
                   rows={4}
                 />
                 {!isAnswered && (
                   <button
-                    onClick={() => submitAnswer(question.id, draft.trim())}
+                    onClick={() => void submitAnswer(question.id, draft.trim())}
                     disabled={!draft.trim()}
                     className="mt-3 rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >

@@ -48,6 +48,21 @@ export default tseslint.config(
     },
   },
   {
+    // Every client event has to pass the checks in `handle()`.
+    files: ['backend/src/**/*.ts'],
+    ignores: ['backend/src/sockets/handler.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.object.name='socket'][callee.property.name=/^(on|once|onAny|addListener|prependListener|prependAny)$/]",
+          message: 'Use `handle()` from sockets/handler.ts.',
+        },
+      ],
+    },
+  },
+  {
     files: ['frontend/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': reactHooks, 'react-refresh': reactRefresh },

@@ -1,16 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
-import { Plus, Loader2, ArrowRight } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Plus, Loader2 } from 'lucide-react'
+import { LIMITS } from '@lectureflow/shared/limits'
+import { RoomCard, type Room } from '../features/admin/RoomCard'
 import api from '../lib/api'
-
-interface Room {
-  code: string
-  status: string
-  createdAt: string
-  ownerId: string
-  hasActiveQuiz: boolean
-}
+import { errorText } from '../lib/errorText'
 
 export function AdminDashboardPage() {
   const { t } = useTranslation()
@@ -20,19 +15,19 @@ export function AdminDashboardPage() {
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [name, setName] = useState('')
   const [createdCode, setCreatedCode] = useState<string | null>(null)
 
   const fetchData = async () => {
     try {
-      setLoading(true)
       const [roomsRes, quizzesRes] = await Promise.all([
         api.get('/rooms'),
         api.get('/quizzes'),
       ])
       setRooms(roomsRes.data)
       setQuizCount(quizzesRes.data.length)
-    } catch {
-      setError(t('common.error'))
+    } catch (err) {
+      setError(errorText(t, err))
     } finally {
       setLoading(false)
     }
@@ -46,11 +41,12 @@ export function AdminDashboardPage() {
     try {
       setCreating(true)
       setError(null)
-      const res = await api.post('/rooms')
+      const res = await api.post('/rooms', { name: name.trim() })
       setCreatedCode(res.data.code)
-      fetchData()
-    } catch {
-      setError(t('common.error'))
+      setName('')
+      await fetchData()
+    } catch (err) {
+      setError(errorText(t, err))
     } finally {
       setCreating(false)
     }
@@ -67,16 +63,27 @@ export function AdminDashboardPage() {
 
   return (
     <div className="p-6">
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-900">{t('admin.dashboard.title')}</h1>
-        <button
-          onClick={handleCreateRoom}
-          disabled={creating}
-          className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
-        >
-          <Plus className="h-4 w-4" />
-          {creating ? t('common.loading') : t('admin.dashboard.createRoom')}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={LIMITS.roomName}
+            placeholder={t('admin.dashboard.roomName')}
+            aria-label={t('admin.dashboard.roomName')}
+            className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+          />
+          <button
+            onClick={handleCreateRoom}
+            disabled={creating}
+            className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
+          >
+            <Plus className="h-4 w-4" />
+            {creating ? t('common.loading') : t('admin.dashboard.createRoom')}
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -115,39 +122,7 @@ export function AdminDashboardPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {rooms.map((room) => (
-            <div
-              key={room.code}
-              className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm"
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-gray-900">{room.code.toUpperCase()}</h3>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                    room.status === 'active'
-                      ? 'bg-green-100 text-green-700'
-                      : 'bg-gray-100 text-gray-600'
-                  }`}
-                >
-                  {room.status}
-                </span>
-              </div>
-              {room.hasActiveQuiz && (
-                <span className="mt-1 inline-block rounded bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-700">
-                  Quiz aktiv
-                </span>
-              )}
-              <p className="mt-2 text-xs text-gray-400">
-                {new Date(Number(room.createdAt)).toLocaleString()}
-              </p>
-              <Link
-                to={`/room/${room.code}`}
-                target="_blank"
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-              >
-                {t('admin.dashboard.joinRoom')}
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
+            <RoomCard key={room.code} room={room} onChanged={fetchData} onError={setError} />
           ))}
         </div>
       )}

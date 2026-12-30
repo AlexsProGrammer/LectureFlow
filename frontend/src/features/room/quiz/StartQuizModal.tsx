@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useRoomStore } from '../../../store/useRoomStore'
+import { useRoomStore } from '../../../store/room'
 import { X, Search, Loader2 } from 'lucide-react'
 import api from '../../../lib/api'
 

@@ -46,7 +46,7 @@ export function LobbyPage() {
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               className="w-full rounded-lg border border-gray-300 px-4 py-3 text-center text-2xl tracking-widest uppercase focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-              placeholder="ABC123"
+              placeholder="ABC234"
               autoComplete="off"
             />
           </div>

@@ -1,4 +1,5 @@
-import { useRoomStore } from '../../store/useRoomStore'
+import { useRoomStore } from '../../store/room'
+import { votes as countVotes } from '../../store/room/polls'
 import type { Poll as PollType } from './types'
 
 function PollCard({ poll }: { poll: PollType }) {
@@ -8,9 +9,7 @@ function PollCard({ poll }: { poll: PollType }) {
   const hasVoted = votedPolls.includes(poll.id)
   const showResults = hasVoted || isHost
 
-  const totalVotes = poll.results
-    ? Object.values(poll.results).reduce((sum: number, v: string | number) => sum + Number(v), 0)
-    : poll.totalVotes
+  const totalVotes = countVotes(poll.results)
 
   return (
     <div className="bg-white rounded-lg border border-gray-200 p-4">
@@ -18,7 +17,7 @@ function PollCard({ poll }: { poll: PollType }) {
       <div className="space-y-2">
         {poll.options.map((option, idx) => {
           const optionId = `${poll.id}-${idx}`
-          const votes = poll.results ? Number(poll.results[optionId] || 0) : 0
+          const votes = poll.results[optionId] ?? 0
           const percentage = totalVotes > 0 ? (votes / totalVotes) * 100 : 0
 
           return (
@@ -26,7 +25,7 @@ function PollCard({ poll }: { poll: PollType }) {
               key={optionId}
               onClick={() => {
                 if (!hasVoted) {
-                  votePoll(poll.id, optionId)
+                  void votePoll(poll.id, optionId)
                 }
               }}
               disabled={hasVoted}

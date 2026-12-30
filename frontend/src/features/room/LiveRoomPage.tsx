@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useRoomStore } from '../../store/useRoomStore'
+import { useRoomStore } from '../../store/room'
 import { PollBoard } from './PollBoard'
 import { Chatwall } from './Chatwall'
 import { CreatePollModal } from './CreatePollModal'
@@ -14,10 +14,11 @@ export function LiveRoomPage() {
   const navigate = useNavigate()
   const connectToRoom = useRoomStore((state) => state.connectToRoom)
   const disconnect = useRoomStore((state) => state.disconnect)
-  const isConnected = useRoomStore((state) => state.isConnected)
+  const status = useRoomStore((state) => state.status)
+  const room = useRoomStore((state) => state.room)
+  const participants = useRoomStore((state) => state.participants)
   const quiz = useRoomStore((state) => state.quiz)
   const isHost = useRoomStore((state) => state.isHost)
-  const lastError = useRoomStore((state) => state.lastError)
   const [activeTab, setActiveTab] = useState<'chatwall' | 'quiz'>('chatwall')
 
   useEffect(() => {
@@ -33,23 +34,23 @@ export function LiveRoomPage() {
     }
   }, [code, connectToRoom, disconnect, navigate])
 
-  if (lastError === 'Room not found or expired') {
+  if (status === 'notFound' || status === 'closed') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
         <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl text-center">
-          <h1 className="text-2xl font-bold text-red-600 mb-4">{t('room.notFound')}</h1>
+          <h1 className="text-2xl font-bold text-red-600 mb-4">{t(status === 'closed' ? 'room.closed' : 'room.notFound')}</h1>
           <button
             onClick={() => navigate('/', { replace: true })}
             className="rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white transition hover:bg-indigo-700"
           >
-            {t('common.cancel')}
+            {t('common.back')}
           </button>
         </div>
       </div>
     )
   }
 
-  if (!isConnected) {
+  if (status === 'connecting') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
         <div className="text-center">
@@ -62,9 +63,19 @@ export function LiveRoomPage() {
 
   return (
     <div className="flex flex-col h-screen bg-gray-100">
+      {status === 'reconnecting' && (
+        <div role="alert" className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900">
+          {t('room.reconnecting')}
+        </div>
+      )}
       <header className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shrink-0">
-        <h1 className="text-lg font-bold text-gray-900">{t('room.title')} — {code?.toUpperCase()}</h1>
+        <h1 className="min-w-0 truncate text-lg font-bold text-gray-900">
+          {room?.name || t('room.title')} — {code?.toUpperCase()}
+        </h1>
         <div className="flex items-center gap-3">
+          {isHost && participants !== null && (
+            <span className="text-sm text-gray-500">{t('room.participants', { count: participants })}</span>
+          )}
           {!quiz && <CreatePollModal />}
         </div>
       </header>

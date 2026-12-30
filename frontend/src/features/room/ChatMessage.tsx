@@ -1,4 +1,5 @@
-import { useRoomStore } from '../../store/useRoomStore'
+import { useTranslation } from 'react-i18next'
+import { useRoomStore } from '../../store/room'
 import { Trash2, CheckCheck } from 'lucide-react'
 import type { ChatMessage as ChatMessageType } from './types'
 
@@ -7,22 +8,17 @@ interface ChatMessageProps {
 }
 
 export function ChatMessage({ message }: ChatMessageProps) {
-  const mySessionId = useRoomStore((state) => state.mySessionId)
+  const { t } = useTranslation()
   const deleteMessage = useRoomStore((state) => state.deleteMessage)
   const markAnswered = useRoomStore((state) => state.markAnswered)
-  const isOwner = mySessionId === message.sessionId
   const isHost = useRoomStore((state) => state.isHost)
 
   const handleDelete = () => {
-    if (isOwner) {
-      deleteMessage(message.id)
-    }
+    void deleteMessage(message.id)
   }
 
   const handleMarkAnswered = () => {
-    if (isHost) {
-      markAnswered(message.id)
-    }
+    void markAnswered(message.id)
   }
 
   return (
@@ -43,16 +39,16 @@ export function ChatMessage({ message }: ChatMessageProps) {
             <button
               onClick={handleMarkAnswered}
               className="p-1.5 rounded-md text-green-600 hover:bg-green-50 transition"
-              title="Mark as answered"
+              title={t('room.chatwall.markAnswered')}
             >
               <CheckCheck size={16} />
             </button>
           )}
-          {isOwner && (
+          {message.own && (
             <button
               onClick={handleDelete}
               className="p-1.5 rounded-md text-red-500 hover:bg-red-50 transition"
-              title="Delete message"
+              title={t('room.chatwall.delete')}
             >
               <Trash2 size={16} />
             </button>

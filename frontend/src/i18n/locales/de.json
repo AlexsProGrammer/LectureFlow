@@ -24,7 +24,14 @@
       "totalQuizzes": "Quizze",
       "joinRoom": "Raum beitreten",
       "roomCreated": "Raum erstellt",
-      "roomCode": "Raum-Code"
+      "roomCode": "Raum-Code",
+      "roomName": "Name des Raums (optional)",
+      "rename": "Umbenennen",
+      "close": "Schließen",
+      "closeConfirm": "Raum {{code}} wirklich schließen? Chat, Umfragen und ein laufendes Quiz werden gelöscht.",
+      "extend": "+{{hours}} h",
+      "remaining": "Noch {{time}}",
+      "quizActive": "Quiz aktiv"
     },
     "layout": {
       "logout": "Abmelden",
@@ -95,7 +102,9 @@
     "save": "Speichern",
     "delete": "Löschen",
     "edit": "Bearbeiten",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "back": "Zurück",
+    "close": "Schließen"
   },
   "room": {
     "title": "Live-Raum",
@@ -147,7 +156,11 @@
       "selectQuizToStart": "Wähle ein Quiz aus der Liste",
       "searchQuiz": "Quiz suchen...",
       "totalVotes": "Antworten"
-    }
+    },
+    "closed": "Dieser Raum wurde beendet",
+    "reconnecting": "Verbindung unterbrochen. Neuer Versuch läuft...",
+    "participants_one": "{{count}} Person",
+    "participants_other": "{{count}} Personen"
   },
   "legal": {
     "imprint": "Impressum",
@@ -166,6 +179,21 @@
     "VALIDATION_FAILED": "Bitte prüfe deine Eingaben",
     "BAD_ORIGIN": "Diese Adresse ist nicht erlaubt. Öffne die Seite unter ihrer offiziellen Adresse.",
     "UNREACHABLE": "Der Server ist nicht erreichbar",
-    "UNKNOWN": "Etwas ist schiefgelaufen"
+    "UNKNOWN": "Etwas ist schiefgelaufen",
+    "BAD_REQUEST": "Die Anfrage konnte nicht verarbeitet werden",
+    "FORBIDDEN": "Dafür fehlt dir die Berechtigung",
+    "INTERNAL": "Auf dem Server ist ein Fehler aufgetreten",
+    "MESSAGE_NOT_FOUND": "Diese Nachricht gibt es nicht mehr",
+    "NOT_JOINED": "Du bist noch nicht im Raum",
+    "PAYLOAD_TOO_LARGE": "Die Datei oder Eingabe ist zu groß",
+    "POLL_NOT_FOUND": "Diese Umfrage gibt es nicht mehr",
+    "QUESTION_NOT_ACTIVE": "Diese Frage ist nicht mehr aktiv",
+    "QUESTION_NOT_FOUND": "Frage nicht gefunden",
+    "QUIZ_EMPTY": "Das Quiz hat keine Fragen",
+    "QUIZ_NOT_ACTIVE": "Es läuft gerade kein Quiz",
+    "QUIZ_NOT_FOUND": "Quiz nicht gefunden",
+    "ROOM_CODE_UNAVAILABLE": "Es konnte kein Raum erstellt werden. Bitte versuche es erneut.",
+    "ROOM_NOT_FOUND": "Raum nicht gefunden oder abgelaufen",
+    "UNAUTHORIZED": "Bitte melde dich an"
   }
 }

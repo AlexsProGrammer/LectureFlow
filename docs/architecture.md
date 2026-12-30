@@ -15,6 +15,10 @@ Do not deviate from these technologies unless explicitly instructed by the user.
 - **One domain:** Caddy serves the frontend and forwards `/api`, `/uploads` and `/socket.io` to the backend; only Caddy publishes ports. The frontend uses relative URLs. In development the Vite proxy takes Caddy's role.
 - **Logins:** server-side sessions, the browser only holds an `HttpOnly` cookie. Every change needs an `Origin` equal to `PUBLIC_URL`, and so does the Socket.io handshake. Who may do what is decided only by `can()` in `backend/src/services/permissions.ts`.
 - **Errors:** new routes validate with zod and throw `AppError`; clients get a code, the texts live in the translation files.
+- **Contracts:** socket event schemas, types, error codes and limits live in `shared/`. A new error code needs a German and an English text.
+- **Socket events:** register them only with `handle()` (`backend/src/sockets/handler.ts`), which checks membership, room, role, rate limit and payload, and answers `{ ok, data | error }`. The server remembers the room per socket; clients never send it again. State that must survive a reconnect goes into the snapshot, because Socket.io delivers an event at most once.
+- **Room data:** call `registerKey()` (`backend/src/services/rooms.ts`) after every write to a room's key, so that it expires and is deleted with the room. Redis drops keys 5 minutes after a room ends; in between, the cleanup job closes it.
+- **Anonymity:** participant IDs never leave the server and never go into logs or Postgres.
 - **Configuration:** one `.env` in the repository root, validated in `backend/src/config.ts`, the only place that reads `process.env`.
 - **Database changes:** edit `schema.ts`, run `pnpm db:generate`, commit the migration. The backend applies migrations at startup.
 - **Backend (API & WebSockets):** Node.js, Fastify, Socket.io.
@@ -62,6 +66,8 @@ This represents the intended monorepo structure. AI agents should build towards 
 ├── docker-compose.dev.yml      # Development: DB and Redis only
 ├── .env.example                # Template for environment variables
 ├── README.md                   # This file
+│
+├── shared/                     # Types, schemas and limits used by both sides
 │
 ├── backend/                    # Node.js API & WebSocket Server
 │   ├── package.json

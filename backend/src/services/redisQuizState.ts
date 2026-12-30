@@ -1,13 +1,10 @@
+import type { QuizQuestion } from "@lectureflow/shared";
 import { redis } from "../plugins/redis.js";
 import { toCounts } from "../utils/redisCounts.js";
+import { registerKey } from "./rooms.js";
 
-export interface QuizQuestionData {
-  id: string;
-  type: "multiple_choice" | "open_text";
-  content: string;
-  options: string[] | null;
+export interface QuizQuestionData extends QuizQuestion {
   correct_answer: string | null;
-  media?: { id: string; file_path: string; type: string } | null;
 }
 
 export interface QuizStateData {
@@ -15,89 +12,96 @@ export interface QuizStateData {
   title: string;
   questions: QuizQuestionData[];
   currentQuestionIndex: number;
-  status: "active" | "ended";
+  /** The host has moved past the last question. */
+  finished: boolean;
+  /** The solution of the current question is visible to everyone. */
+  revealed: boolean;
   startedAt: string;
 }
 
-export async function initQuiz(
-  roomCode: string,
-  quizId: string,
-  title: string,
-  questions: QuizQuestionData[]
-): Promise<void> {
-  const key = `quiz_state:${roomCode}`;
-  await redis.hset(key, {
+const stateKey = (code: string) => `quiz_state:${code}`;
+const countsKey = (code: string, questionId: string) => `quiz_answers:${code}:${questionId}`;
+const textsKey = (code: string, questionId: string) => `quiz_open_answers:${code}:${questionId}`;
+/** Latest answer of each participant, so that a reload shows it again. */
+const ownKey = (code: string, questionId: string) => `quiz_own:${code}:${questionId}`;
+
+/** What participants may know about a question. */
+export const publicQuestion = ({ id, type, content, options, media }: QuizQuestionData): QuizQuestion => ({
+  id,
+  type,
+  content,
+  options,
+  media,
+});
+
+async function writeState(code: string, fields: Record<string, string>) {
+  await redis.hset(stateKey(code), fields);
+  await registerKey(code, stateKey(code));
+}
+
+export async function initQuiz(code: string, quizId: string, title: string, questions: QuizQuestionData[]) {
+  // A quiz that is replaced must not leave its votes behind.
+  await deleteQuizState(code);
+  await writeState(code, {
     quizId,
     title,
     questions: JSON.stringify(questions),
     currentQuestionIndex: "0",
-    status: "active",
+    finished: "0",
+    revealed: "0",
     startedAt: Date.now().toString(),
   });
-  await redis.expire(key, 3600);
 }
 
-export async function getQuizState(roomCode: string): Promise<QuizStateData | null> {
-  const key = `quiz_state:${roomCode}`;
-  const raw = await redis.hgetall(key);
-  if (!raw || Object.keys(raw).length === 0) return null;
-
+export async function getQuizState(code: string): Promise<QuizStateData | null> {
+  const raw = await redis.hgetall(stateKey(code));
+  if (!raw.quizId) return null;
   return {
     quizId: raw.quizId,
     title: raw.title,
     questions: JSON.parse(raw.questions),
-    currentQuestionIndex: parseInt(raw.currentQuestionIndex, 10),
-    status: raw.status as "active" | "ended",
+    currentQuestionIndex: Number(raw.currentQuestionIndex),
+    finished: raw.finished === "1",
+    revealed: raw.revealed === "1",
     startedAt: raw.startedAt,
   };
 }
 
-export async function setCurrentQuestion(roomCode: string, index: number): Promise<void> {
-  await redis.hset(`quiz_state:${roomCode}`, "currentQuestionIndex", String(index));
+export const setCurrentQuestion = (code: string, index: number) =>
+  writeState(code, { currentQuestionIndex: String(index), revealed: "0" });
+export const setFinished = (code: string) => writeState(code, { finished: "1" });
+export const setRevealed = (code: string) => writeState(code, { revealed: "1" });
+
+export async function addChoiceAnswer(code: string, questionId: string, participantId: string, option: string) {
+  await redis.hincrby(countsKey(code, questionId), option, 1);
+  await registerKey(code, countsKey(code, questionId));
+  await setOwnAnswer(code, questionId, participantId, option);
 }
 
-export async function incrementAnswer(
-  roomCode: string,
-  questionId: string,
-  optionId: string
-): Promise<number> {
-  return redis.hincrby(`quiz_answers:${roomCode}:${questionId}`, optionId, 1);
+export async function addTextAnswer(code: string, questionId: string, participantId: string, text: string) {
+  await redis.rpush(textsKey(code, questionId), text);
+  await registerKey(code, textsKey(code, questionId));
+  await setOwnAnswer(code, questionId, participantId, text);
 }
 
-export async function pushOpenTextAnswer(
-  roomCode: string,
-  questionId: string,
-  text: string
-): Promise<void> {
-  await redis.rpush(`quiz_open_answers:${roomCode}:${questionId}`, text);
+async function setOwnAnswer(code: string, questionId: string, participantId: string, answer: string) {
+  await redis.hset(ownKey(code, questionId), participantId, answer);
+  await registerKey(code, ownKey(code, questionId));
 }
 
-export async function getQuestionAnswers(
-  roomCode: string,
-  questionId: string
-): Promise<Record<string, number>> {
-  return toCounts(await redis.hgetall(`quiz_answers:${roomCode}:${questionId}`));
+export const getOwnAnswer = (code: string, questionId: string, participantId: string) =>
+  redis.hget(ownKey(code, questionId), participantId);
+
+export async function getQuestionAnswers(code: string, questionId: string): Promise<Record<string, number>> {
+  return toCounts(await redis.hgetall(countsKey(code, questionId)));
 }
 
-export async function getOpenTextAnswers(
-  roomCode: string,
-  questionId: string
-): Promise<string[]> {
-  return redis.lrange(`quiz_open_answers:${roomCode}:${questionId}`, 0, -1);
-}
+export const getOpenTextAnswers = (code: string, questionId: string) =>
+  redis.lrange(textsKey(code, questionId), 0, -1);
 
-export async function deleteQuizState(roomCode: string): Promise<void> {
-  const stateKeys = await redis.keys(`quiz_state:${roomCode}`);
-  const answerKeys = await redis.keys(`quiz_answers:${roomCode}:*`);
-  const openTextKeys = await redis.keys(`quiz_open_answers:${roomCode}:*`);
-
-  const allKeys = [...stateKeys, ...answerKeys, ...openTextKeys];
-  if (allKeys.length > 0) {
-    await redis.del(...allKeys);
-  }
-}
-
-export async function isQuizActive(roomCode: string): Promise<boolean> {
-  const state = await getQuizState(roomCode);
-  return state !== null && state.status === "active";
+export async function deleteQuizState(code: string): Promise<void> {
+  const state = await getQuizState(code);
+  if (!state) return;
+  const answers = state.questions.flatMap(({ id }) => [countsKey(code, id), textsKey(code, id), ownKey(code, id)]);
+  await redis.del(stateKey(code), ...answers);
 }

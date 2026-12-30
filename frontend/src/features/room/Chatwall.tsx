@@ -1,32 +1,36 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useRoomStore } from '../../store/useRoomStore'
+import { useRoomStore } from '../../store/room'
 import { ChatMessage } from './ChatMessage'
 import { Send } from 'lucide-react'
+import { LIMITS } from '@lectureflow/shared/limits'
 
 export function Chatwall() {
   const { t } = useTranslation()
   const messages = useRoomStore((state) => state.messages)
-  const isConnected = useRoomStore((state) => state.isConnected)
+  const isConnected = useRoomStore((state) => state.status === 'joined')
   const sendMessage = useRoomStore((state) => state.sendMessage)
   const [input, setInput] = useState('')
+  const [sending, setSending] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const trimmed = input.trim()
-    if (!trimmed || !isConnected) return
-    sendMessage(trimmed)
-    setInput('')
+    if (!trimmed || !isConnected || sending) return
+    setSending(true)
+    // The text stays until the server has it.
+    if (await sendMessage(trimmed)) setInput((current) => (current.trim() === trimmed ? '' : current))
+    setSending(false)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      handleSubmit()
+      void handleSubmit()
     }
   }
 
@@ -55,12 +59,12 @@ export function Chatwall() {
             autoCorrect="off"
             data-gramm="false"
             rows={1}
-            className="flex-1 resize-none rounded-lg border border-gray-300 px-4 py-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:opacity-50"
-            disabled={!isConnected}
+            maxLength={LIMITS.chatMessage}
+            className="flex-1 resize-none rounded-lg border border-gray-300 px-4 py-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
           />
           <button
             onClick={handleSubmit}
-            disabled={!isConnected || !input.trim()}
+            disabled={!isConnected || sending || !input.trim()}
             className="rounded-lg bg-indigo-600 p-3 text-white transition hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
             aria-label={t('room.chatwall.send')}
           >
