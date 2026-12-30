@@ -1,5 +1,4 @@
 import { useRoomStore } from '../../store/useRoomStore'
-import { useAuthStore } from '../../store/useAuthStore'
 import { Trash2, CheckCheck } from 'lucide-react'
 import type { ChatMessage as ChatMessageType } from './types'
 
@@ -11,9 +10,8 @@ export function ChatMessage({ message }: ChatMessageProps) {
   const mySessionId = useRoomStore((state) => state.mySessionId)
   const deleteMessage = useRoomStore((state) => state.deleteMessage)
   const markAnswered = useRoomStore((state) => state.markAnswered)
-  const token = useAuthStore((state) => state.token)
   const isOwner = mySessionId === message.sessionId
-  const isAdmin = !!token
+  const isHost = useRoomStore((state) => state.isHost)
 
   const handleDelete = () => {
     if (isOwner) {
@@ -22,7 +20,7 @@ export function ChatMessage({ message }: ChatMessageProps) {
   }
 
   const handleMarkAnswered = () => {
-    if (isAdmin) {
+    if (isHost) {
       markAnswered(message.id)
     }
   }
@@ -41,7 +39,7 @@ export function ChatMessage({ message }: ChatMessageProps) {
         </p>
 
         <div className="flex items-center gap-1 shrink-0">
-          {isAdmin && (
+          {isHost && (
             <button
               onClick={handleMarkAnswered}
               className="p-1.5 rounded-md text-green-600 hover:bg-green-50 transition"

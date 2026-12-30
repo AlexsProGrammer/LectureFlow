@@ -1,13 +1,12 @@
 import { useRoomStore } from '../../store/useRoomStore'
-import { useAuthStore } from '../../store/useAuthStore'
 import type { Poll as PollType } from './types'
 
 function PollCard({ poll }: { poll: PollType }) {
   const votePoll = useRoomStore((state) => state.votePoll)
   const votedPolls = useRoomStore((state) => state.votedPolls)
-  const token = useAuthStore((state) => state.token)
+  const isHost = useRoomStore((state) => state.isHost)
   const hasVoted = votedPolls.includes(poll.id)
-  const showResults = hasVoted || !!token
+  const showResults = hasVoted || isHost
 
   const totalVotes = poll.results
     ? Object.values(poll.results).reduce((sum: number, v: string | number) => sum + Number(v), 0)

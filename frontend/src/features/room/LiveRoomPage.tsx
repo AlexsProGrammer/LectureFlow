@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useRoomStore } from '../../store/useRoomStore'
-import { useAuthStore } from '../../store/useAuthStore'
 import { PollBoard } from './PollBoard'
 import { Chatwall } from './Chatwall'
 import { CreatePollModal } from './CreatePollModal'
@@ -17,7 +16,7 @@ export function LiveRoomPage() {
   const disconnect = useRoomStore((state) => state.disconnect)
   const isConnected = useRoomStore((state) => state.isConnected)
   const quiz = useRoomStore((state) => state.quiz)
-  const isSuperAdmin = useAuthStore((state) => state.isSuperAdmin)
+  const isHost = useRoomStore((state) => state.isHost)
   const lastError = useRoomStore((state) => state.lastError)
   const [activeTab, setActiveTab] = useState<'chatwall' | 'quiz'>('chatwall')
 
@@ -61,8 +60,6 @@ export function LiveRoomPage() {
     )
   }
 
-  const isAdmin = isSuperAdmin
-
   return (
     <div className="flex flex-col h-screen bg-gray-100">
       <header className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shrink-0">
@@ -102,7 +99,7 @@ export function LiveRoomPage() {
             <Chatwall />
           </div>
         ) : (
-          isAdmin ? <AdminQuizControl /> : <StudentQuizView />
+          isHost ? <AdminQuizControl /> : <StudentQuizView />
         )}
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
-import { Plus, Loader2, ExternalLink } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Plus, Loader2, ArrowRight } from 'lucide-react'
 import api from '../lib/api'
 
 interface Room {
@@ -139,15 +139,13 @@ export function AdminDashboardPage() {
               <p className="mt-2 text-xs text-gray-400">
                 {new Date(Number(room.createdAt)).toLocaleString()}
               </p>
-              <a
-                href={`/room/${room.code}`}
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                to={`/room/${room.code}`}
                 className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
               >
                 {t('admin.dashboard.joinRoom')}
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
           ))}
         </div>

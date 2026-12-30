@@ -27,7 +27,9 @@ export function registerRoomEvents(io: Server, socket: Socket, app: FastifyInsta
     }
 
     socket.join(code);
-    socket.emit("joined", { roomCode: code });
+    const adminId: unknown = socket.data.admin?.admin_id;
+    const isHost = !!adminId && (await getRoomOwner(code)) === adminId;
+    socket.emit("joined", { roomCode: code, isHost });
 
     const chat = await getChatMessages(code);
     const polls = await getPolls(code);

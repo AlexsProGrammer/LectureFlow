@@ -11,6 +11,7 @@ interface RoomStore {
   mySessionId: string | null
   roomCode: string | null
   lastError: string | null
+  isHost: boolean
   votedPolls: string[]
   quiz: QuizState | null
   connectToRoom: (code: string) => void
@@ -64,13 +65,14 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
   mySessionId: null,
   roomCode: null,
   lastError: null,
+  isHost: false,
   votedPolls: getVotedPolls(),
   quiz: null,
 
   connectToRoom: (code: string) => {
     const existing = get().socket
     if (existing) existing.disconnect()
-    set({ lastError: null })
+    set({ lastError: null, isHost: false })
 
     const baseUrl = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:3000'
     const token = useAuthStore.getState().token
@@ -103,8 +105,8 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
       saveSessionId(sid)
     })
 
-    socket.on('joined', () => {
-      set({ isConnected: true, roomCode: code })
+    socket.on('joined', ({ isHost }: { isHost: boolean }) => {
+      set({ isConnected: true, roomCode: code, isHost })
     })
 
     socket.on('room_state', ({ chat, polls }: { chat: ChatMessage[]; polls: Poll[] }) => {
@@ -271,7 +273,7 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
     if (socket) {
       socket.disconnect()
     }
-    set({ socket: null, isConnected: false, messages: [], polls: [], roomCode: null, mySessionId: null, quiz: null, lastError: null })
+    set({ socket: null, isConnected: false, messages: [], polls: [], roomCode: null, mySessionId: null, quiz: null, lastError: null, isHost: false })
   },
 
   sendMessage: (content: string) => {

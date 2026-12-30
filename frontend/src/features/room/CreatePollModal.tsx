@@ -1,18 +1,17 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useAuthStore } from '../../store/useAuthStore'
 import { useRoomStore } from '../../store/useRoomStore'
 import { Plus, X, Send } from 'lucide-react'
 
 export function CreatePollModal() {
   const { t } = useTranslation()
-  const token = useAuthStore((state) => state.token)
+  const isHost = useRoomStore((state) => state.isHost)
   const createPoll = useRoomStore((state) => state.createPoll)
   const [open, setOpen] = useState(false)
   const [question, setQuestion] = useState('')
   const [options, setOptions] = useState(['', ''])
 
-  if (!token) return null
+  if (!isHost) return null
 
   const addOption = () => setOptions([...options, ''])
 
