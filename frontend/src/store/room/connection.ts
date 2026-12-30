@@ -1,6 +1,8 @@
 import { io } from 'socket.io-client'
 import type { JoinResult } from '@lectureflow/shared/events'
 import type { RoomInfo } from '../../features/room/types'
+import { hostKeyName, readHostKey, storage } from '../../lib/storage'
+import { useAuthStore } from '../useAuthStore'
 import { useToastStore } from '../useToastStore'
 import { defaultChatOptions, listenToChat } from './chat'
 import { listenToPolls } from './polls'
@@ -8,7 +10,7 @@ import { listenToQuiz, quizFrom } from './quiz'
 import { connection, EventError, send, type RoomSocket } from './socket'
 import type { Slice } from './store'
 
-export type RoomStatus = 'connecting' | 'joined' | 'reconnecting' | 'notFound' | 'closed'
+export type RoomStatus = 'connecting' | 'joined' | 'reconnecting' | 'notFound' | 'closed' | 'loginRequired' | 'full'
 
 export interface ConnectionSlice {
   status: RoomStatus
@@ -21,17 +23,10 @@ export interface ConnectionSlice {
 }
 
 const RETRY_SECONDS = 3
+const FULL_RETRY_SECONDS = 10
 
 // Kept per browser, so that a reload and a second tab are the same participant.
 const tokenKey = (code: string) => `lf-participant:${code}`
-function storage<T>(action: () => T): T | undefined {
-  try {
-    return action()
-  } catch {
-    return undefined // storage is blocked: a new identity after a reload
-  }
-}
-
 const empty = { room: null, isHost: false, participants: null, messages: [], chatOptions: defaultChatOptions, polls: [], quiz: null }
 
 function close() {
@@ -73,6 +68,7 @@ export const createConnectionSlice: Slice<ConnectionSlice> = (set, get) => ({
 
     const gone = (status: 'notFound' | 'closed') => {
       storage(() => localStorage.removeItem(tokenKey(code)))
+      storage(() => localStorage.removeItem(hostKeyName(code)))
       close()
       set({ ...empty, status })
     }
@@ -85,16 +81,24 @@ export const createConnectionSlice: Slice<ConnectionSlice> = (set, get) => ({
       let result: JoinResult
       try {
         const participantToken = storage(() => localStorage.getItem(tokenKey(code))) ?? undefined
-        result = await send(socket, 'room:join', { code, participantToken })
+        result = await send(socket, 'room:join', { code, participantToken, hostKey: readHostKey(code) })
       } catch (err) {
         // Without a connection, the next `connect` tries again.
         if (stale() || !socket.connected) return
         const { code: reason, retryAfter } = err as EventError
         if (reason === 'ROOM_NOT_FOUND') return gone(get().room ? 'closed' : 'notFound')
-        useToastStore.getState().showError(reason)
+        if (reason === 'LOGIN_REQUIRED') {
+          // Whatever we thought, this browser has no login: otherwise the login page sends us back.
+          useAuthStore.setState({ user: null })
+          close()
+          return set({ ...empty, status: 'loginRequired' })
+        }
+        const full = reason === 'ROOM_FULL'
+        if (full) set({ ...empty, status: 'full' })
+        else useToastStore.getState().showError(reason)
         setTimeout(() => {
           if (!stale() && socket.connected) void join()
-        }, (retryAfter ?? RETRY_SECONDS) * 1000)
+        }, (full ? FULL_RETRY_SECONDS : (retryAfter ?? RETRY_SECONDS)) * 1000)
         return
       }
       if (stale()) return

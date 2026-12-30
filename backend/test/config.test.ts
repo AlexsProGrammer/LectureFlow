@@ -69,4 +69,38 @@ describe("configuration", () => {
     expect(parseConfig({ ...valid, PUBLIC_URL: "http://localhost" }).ok).toBe(true);
     expect(parseConfig({ ...valid, NODE_ENV: "development", REDIS_URL: "redis://localhost:6379" }).ok).toBe(true);
   });
+
+  it("opens nothing by default", () => {
+    const result = parseConfig(valid);
+    expect(result.ok && result.config).toMatchObject({
+      REGISTRATION_MODE: "closed",
+      ROOM_CREATION: "admin",
+      LOGIN_ENABLED: true,
+      ROOM_JOIN: "guests",
+      ALLOWED_EMAIL_DOMAINS: [],
+    });
+  });
+
+  const mail = { SMTP_URL: "smtp://lf:0a1b@mail.example.org:587", MAIL_FROM: "noreply@example.org" };
+  const open = { ROOM_CREATION: "guests" };
+
+  it.each([
+    ["ROOM_CREATION", { LOGIN_ENABLED: "false" }],
+    ["ROOM_JOIN", { ...open, LOGIN_ENABLED: "false", ROOM_JOIN: "users" }],
+    ["REGISTRATION_MODE", { ...open, LOGIN_ENABLED: "false", REGISTRATION_MODE: "open" }],
+    ["ALLOWED_EMAIL_DOMAINS", { ...mail, REGISTRATION_MODE: "domain" }],
+    ["SMTP_URL", { REGISTRATION_MODE: "domain", ALLOWED_EMAIL_DOMAINS: "uni-example.de" }],
+    ["MAIL_FROM", { SMTP_URL: mail.SMTP_URL }],
+    ["ALLOWED_EMAIL_DOMAINS", { ALLOWED_EMAIL_DOMAINS: "@uni-example.de" }],
+    ["ROOM_TTL_HOURS", { ROOM_TTL_HOURS: "169" }],
+    ["ROOM_TTL_HOURS", { ROOM_TTL_HOURS: "0" }],
+    ["LOGIN_ENABLED", { LOGIN_ENABLED: "no" }],
+    ["ROOM_CREATION", { ROOM_CREATION: "everyone" }],
+  ] as const)("refuses to start and names %s", (name, changes) => {
+    expect(problemsOf(changes)).toContain(name);
+  });
+
+  it("accepts a server without accounts", () => {
+    expect(parseConfig({ ...valid, ...open, LOGIN_ENABLED: "false" }).ok).toBe(true);
+  });
 });

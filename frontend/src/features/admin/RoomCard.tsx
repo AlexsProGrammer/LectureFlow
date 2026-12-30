@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Clock, Pencil, Trash2 } from 'lucide-react'
-import { LIMITS, ROOM_LIFETIME_HOURS } from '@lectureflow/shared/limits'
+import { LIMITS, ROOM_EXTEND_HOURS } from '@lectureflow/shared/limits'
 import api from '../../lib/api'
 import { errorText } from '../../lib/errorText'
 
@@ -115,11 +115,11 @@ export function RoomCard({ room, onChanged, onError }: RoomCardProps) {
       </Link>
       <div className="mt-2 flex justify-between gap-2">
         <button
-          onClick={() => void run(() => api.post(`/rooms/${room.code}/extend`, { hours: ROOM_LIFETIME_HOURS }))}
+          onClick={() => void run(() => api.post(`/rooms/${room.code}/extend`, { hours: ROOM_EXTEND_HOURS }))}
           className={`${action} text-gray-700`}
         >
           <Clock className="h-3.5 w-3.5" />
-          {t('admin.dashboard.extend', { hours: ROOM_LIFETIME_HOURS })}
+          {t('admin.dashboard.extend', { hours: ROOM_EXTEND_HOURS })}
         </button>
         <button onClick={closeRoom} className={`${action} text-red-600`}>
           <Trash2 className="h-3.5 w-3.5" />

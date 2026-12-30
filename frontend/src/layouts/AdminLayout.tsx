@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../store/useAuthStore'
 import { errorText } from '../lib/errorText'
 import { useConfigStore } from '../store/useConfigStore'
-import { LayoutDashboard, BookOpen, ChartColumn, UserCog } from 'lucide-react'
+import { canCreateRooms } from '../lib/access'
+import { LayoutDashboard, BookOpen, ChartColumn, UserCog, Users } from 'lucide-react'
 
 export function AdminLayout() {
   const { t } = useTranslation()
@@ -13,6 +14,7 @@ export function AdminLayout() {
   const navigate = useNavigate()
   const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
+  const roomCreation = useConfigStore((state) => state.roomCreation)
   const [logoutError, setLogoutError] = useState('')
 
   if (!user) {
@@ -31,8 +33,13 @@ export function AdminLayout() {
 
   const navItems = [
     { path: '/admin', label: t('admin.dashboard.title'), icon: LayoutDashboard },
-    { path: '/admin/quizzes', label: t('admin.layout.quizzes'), icon: BookOpen },
-    { path: '/admin/results', label: t('admin.results.title'), icon: ChartColumn },
+    ...(canCreateRooms(user, { roomCreation })
+      ? [
+          { path: '/admin/quizzes', label: t('admin.layout.quizzes'), icon: BookOpen },
+          { path: '/admin/results', label: t('admin.results.title'), icon: ChartColumn },
+        ]
+      : []),
+    ...(user.role === 'superadmin' ? [{ path: '/admin/users', label: t('admin.users.title'), icon: Users }] : []),
     { path: '/admin/account', label: t('admin.layout.account'), icon: UserCog },
   ]
 

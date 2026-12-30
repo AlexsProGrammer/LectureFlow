@@ -12,8 +12,11 @@ import { useConfigStore } from './store/useConfigStore'
 // Versions before 0.4.0 kept the login token here.
 sessionStorage.removeItem('lectureflow-auth')
 
-void useConfigStore.getState().load()
-void useAuthStore.getState().load()
+// The settings first: without logins there is nobody to ask about.
+void useConfigStore.getState().load().then(() => {
+  if (useConfigStore.getState().loginEnabled) void useAuthStore.getState().load()
+  else useAuthStore.setState({ status: 'ready' })
+})
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

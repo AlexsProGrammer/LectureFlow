@@ -83,6 +83,27 @@ export async function storeImage(ownerId: string, input: Buffer): Promise<Media>
   }
 }
 
+/**
+ * For an account that is about to go: images that others use pass to them, the
+ * rest is removed. Returns the files to delete once the transaction is through.
+ */
+export async function releaseMedia(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], ownerId: string) {
+  await tx.execute(sql`
+    UPDATE media SET owner_id = quizzes.owner_id
+    FROM questions JOIN quizzes ON quizzes.id = questions.quiz_id
+    WHERE questions.media_id = media.id AND media.owner_id = ${ownerId} AND quizzes.owner_id <> ${ownerId}`);
+  await tx.execute(sql`
+    UPDATE media SET owner_id = quiz_runs.owner_id
+    FROM quiz_run_questions JOIN quiz_runs ON quiz_runs.id = quiz_run_questions.run_id
+    WHERE quiz_run_questions.question -> 'media' ->> 'url' = '/uploads/' || media.filename
+      AND media.owner_id = ${ownerId} AND quiz_runs.owner_id <> ${ownerId}`);
+  const rows = await tx.delete(media).where(eq(media.ownerId, ownerId)).returning({ filename: media.filename });
+  return rows.map((row) => row.filename);
+}
+
+export const deleteFiles = (filenames: string[]) =>
+  Promise.all(filenames.map((filename) => rm(path.join(config.UPLOAD_DIR, filename), { force: true })));
+
 /** Removes images that no question and no stored result uses, once they are old enough to not be part of an unsaved quiz. */
 export async function deleteUnusedMedia(now = Date.now()): Promise<number> {
   const unused = await db
@@ -102,6 +123,6 @@ export async function deleteUnusedMedia(now = Date.now()): Promise<number> {
       ),
     )
     .returning({ filename: media.filename });
-  await Promise.all(unused.map(({ filename }) => rm(path.join(config.UPLOAD_DIR, filename), { force: true })));
+  await deleteFiles(unused.map(({ filename }) => filename));
   return unused.length;
 }

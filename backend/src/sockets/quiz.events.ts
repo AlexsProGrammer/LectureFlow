@@ -134,7 +134,9 @@ export function registerQuizEvents(socket: AppSocket) {
     "quiz:start",
     { schema: QuizStartSchema, role: "host", limit: { max: 10, seconds: 60 } },
     async ({ io, room, user }, { quizId }) => {
-      const quiz = await getQuiz(quizId, user!);
+      // Results belong to an account, which a guest room does not have.
+      if (!user || !room.ownerId) throw new AppError("FORBIDDEN", 403);
+      const quiz = await getQuiz(quizId, user);
       if (quiz.questions.length === 0) throw new AppError("QUIZ_EMPTY", 409);
       const questions: LiveQuestion[] = quiz.questions.map(({ media, ...question }) => ({
         ...question,

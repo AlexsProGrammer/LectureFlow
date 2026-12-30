@@ -21,8 +21,6 @@ export const LIMITS = {
   /** Seconds. */
   timeLimitMin: 5,
   timeLimitMax: 3600,
-  /** Bytes of one uploaded image. */
-  imageBytes: 10 * 1024 * 1024,
   roomName: 80,
   roomExtendHoursMax: 7 * 24,
 } as const
@@ -31,6 +29,7 @@ export const ROOM_CODE_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz'
 export const ROOM_CODE_LENGTH = 6
 export const ROOM_CODE_PATTERN = new RegExp(`^[${ROOM_CODE_ALPHABET}]{${ROOM_CODE_LENGTH}}$`)
 
-export const ROOM_LIFETIME_HOURS = 24
+/** The step of "extend". How long a new room lasts is the setting `ROOM_TTL_HOURS`. */
+export const ROOM_EXTEND_HOURS = 24
 /** A room can never end further in the future than this. */
 export const ROOM_MAX_HOURS = 7 * 24

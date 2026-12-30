@@ -10,6 +10,8 @@ export const users = pgTable("users", {
   /** One of `ROLES`, checked in the application. */
   role: varchar("role", { length: 20 }).notNull().default("user"),
   isActive: boolean("is_active").notNull().default(true),
+  /** Registered, but the address is not confirmed yet. Such accounts are inactive. */
+  pending: boolean("pending").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -23,6 +25,31 @@ export const sessions = pgTable("sessions", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+/** Links sent by mail or handed over by a super admin. Deleted when used. */
+export const userTokens = pgTable(
+  "user_tokens",
+  {
+    tokenHash: char("token_hash", { length: 64 }).primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    purpose: varchar("purpose", { length: 10 }).$type<"verify" | "reset">().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("user_tokens_user_idx").on(table.userId)],
+);
+
+export const invites = pgTable("invites", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tokenHash: char("token_hash", { length: 64 }).notNull().unique(),
+  role: varchar("role", { length: 20 }).$type<"user" | "admin">().notNull(),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
 });
 
 /** Millisecond precision, so that a value survives the round trip through JSON. */

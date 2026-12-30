@@ -9,6 +9,8 @@ export interface SocketData {
   room?: { code: string; id: string };
   participantId?: string;
   role?: Role;
+  /** Host because of the key of a guest room, not because of a login. */
+  hostByKey?: boolean;
 }
 
 export type AppServer = Server<ClientToServerEvents, ServerToClientEvents, DefaultEventsMap, SocketData>;

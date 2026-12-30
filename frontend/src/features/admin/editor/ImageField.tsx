@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Trash2, Upload } from 'lucide-react'
-import { LIMITS } from '@lectureflow/shared/limits'
 import type { Media } from '@lectureflow/shared/quiz'
 import api from '../../../lib/api'
 import { errorText } from '../../../lib/errorText'
+import { useConfigStore } from '../../../store/useConfigStore'
 import { label } from './styles'
 
 interface ImageFieldProps {
@@ -18,13 +18,14 @@ const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
 
 export function ImageField({ media, onChange, onUploading }: ImageFieldProps) {
   const { t } = useTranslation()
+  const { uploadsEnabled, maxUploadMb } = useConfigStore()
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const upload = async (file: File) => {
     // Checked again by the server; this only spares the wait.
     if (!ACCEPTED.includes(file.type)) return setError(t('errors.INVALID_IMAGE'))
-    if (file.size > LIMITS.imageBytes) return setError(t('errors.PAYLOAD_TOO_LARGE'))
+    if (file.size > maxUploadMb * 1024 * 1024) return setError(t('errors.PAYLOAD_TOO_LARGE'))
 
     const form = new FormData()
     form.append('file', file)
@@ -58,7 +59,7 @@ export function ImageField({ media, onChange, onUploading }: ImageFieldProps) {
         />
       )}
       <div className="flex flex-wrap items-center gap-4">
-        <label className="flex cursor-pointer items-center gap-2 text-sm text-indigo-600 transition focus-within:ring-2 focus-within:ring-indigo-300 hover:text-indigo-800">
+        {uploadsEnabled && <label className="flex cursor-pointer items-center gap-2 text-sm text-indigo-600 transition focus-within:ring-2 focus-within:ring-indigo-300 hover:text-indigo-800">
           <Upload className="h-4 w-4" />
           {t(media ? 'admin.quizEditor.replaceImage' : 'admin.quizEditor.addImage')}
           <input
@@ -73,7 +74,7 @@ export function ImageField({ media, onChange, onUploading }: ImageFieldProps) {
               if (file) void upload(file)
             }}
           />
-        </label>
+        </label>}
         {media && (
           <button
             type="button"

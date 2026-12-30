@@ -4,10 +4,15 @@ const INTERVAL_MS = 2000;
 /** Rooms that were just announced; `true` if something changed since. */
 const cooling = new Map<string, boolean>();
 
+/** The participant of every connected tab, so one person can appear several times. */
+export async function participantIds(io: AppServer, code: string): Promise<string[]> {
+  const sockets = await io.in(channels.participants(code)).fetchSockets();
+  return sockets.map((socket) => socket.data.participantId!);
+}
+
 /** People, not tabs: every tab of one browser is the same participant. */
 export async function countParticipants(io: AppServer, code: string): Promise<number> {
-  const sockets = await io.in(channels.participants(code)).fetchSockets();
-  return new Set(sockets.map((socket) => socket.data.participantId)).size;
+  return new Set(await participantIds(io, code)).size;
 }
 
 /** Tells the host how many are there, at most every two seconds. */

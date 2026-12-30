@@ -1,16 +1,19 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../store/useAuthStore'
 import { errorText } from '../lib/errorText'
 import { safeNext } from '../lib/safeNext'
 import { LegalFooter } from '../components/LegalFooter'
+import { useConfigStore } from '../store/useConfigStore'
 
 export function AdminLoginPage() {
   const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const user = useAuthStore((state) => state.user)
   const login = useAuthStore((state) => state.login)
+  const { registrationMode, mailEnabled } = useConfigStore()
+  const forRoom = searchParams.get('next')?.startsWith('/room/')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -39,6 +42,7 @@ export function AdminLoginPage() {
         <h1 className="mb-8 text-center text-3xl font-bold text-gray-900">
           {t('admin.login.title')}
         </h1>
+        {forRoom && <p className="-mt-4 mb-6 text-sm text-gray-600">{t('admin.login.joinHint')}</p>}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -81,6 +85,13 @@ export function AdminLoginPage() {
             {loading ? t('common.loading') : t('admin.login.signIn')}
           </button>
         </form>
+
+        <div className="mt-4 flex justify-center gap-4 text-sm text-indigo-600">
+          {mailEnabled && <Link to="/forgot" className="underline">{t('admin.login.forgot')}</Link>}
+          {(registrationMode === 'domain' || registrationMode === 'open') && (
+            <Link to="/register" className="underline">{t('lobby.register')}</Link>
+          )}
+        </div>
       </div>
       <LegalFooter />
     </div>

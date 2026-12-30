@@ -21,17 +21,42 @@ Logins end after 14 days, or after 3 days without use. You can change your passw
 
 ## Rooms
 
-A room lasts 24 hours. On the dashboard you can name it, add time (up to 7 days ahead) or close it, which deletes its chat, polls and running quiz. The results of that quiz are saved first.
+A room lasts 24 hours (`ROOM_TTL_HOURS`). On the dashboard you can name it, add time (up to 7 days ahead) or close it, which deletes its chat, polls and running quiz. The results of that quiz are saved first.
 
 In the room, students ask questions in the chat, reply to each other and vote in polls. The host marks questions as answered, deletes messages, blocks authors or pauses the chat, and decides when poll results are visible.
 
-Students need no account. Their browser keeps a random identity per room, which nobody else gets to see.
+By default students need no account. Their browser keeps a random identity per room, which nobody else gets to see.
+
+With `ROOM_CREATION=guests`, anyone can create a room on the start page. Only that browser controls it, or whoever has the **host link**. Such rooms last 4 hours and have chat and polls; quizzes and saved results need an account.
+
+## Accounts
+
+By default only the first account and those a super admin creates under **Users** exist. There you also change roles, deactivate and delete accounts, and reset passwords: the reset produces a link that works once within 24 hours.
+
+A forgotten super admin password is reset on the server:
+
+```bash
+docker compose exec app node dist/cli.js reset-password <username>
+```
+
+## Who may do what
+
+| Action | Guest | `user` | `admin` | `superadmin` |
+|---|---|---|---|---|
+| Join a room | if `ROOM_JOIN=guests` | yes | yes | yes |
+| Create a room | if `ROOM_CREATION=guests` | if `users` or `guests` | yes | yes |
+| Host a room | with the host key | own | own | all |
+| Create quizzes, upload images | no | if they may create rooms | yes | yes |
+| See saved results | no | own | own | own |
+| Manage users and invites | no | no | no | yes |
+
+Two complete examples to copy into `.env`: [private](docs/examples/private.env) (only you have an account) and [university](docs/examples/university.env) (registration with a university address). Changing between them needs only `.env` and `docker compose up -d`.
 
 ## Quizzes
 
 Create quizzes under **Quizzes** before the lecture, then start one in a room. A question has one correct answer, several, or none (survey), or asks for free text.
 
-Questions, options and explanations are Markdown: `` `inline code` ``, fenced code blocks with a language such as `java`, and formulas as `$a^2$` or `$$…$$`. Write a real dollar sign as `\$`. Images are uploaded with the question (PNG, JPEG, WebP or GIF, up to 10 MB); images linked in the text are not shown.
+Questions, options and explanations are Markdown: `` `inline code` ``, fenced code blocks with a language such as `java`, and formulas as `$a^2$` or `$$…$$`. Write a real dollar sign as `\$`. Images are uploaded with the question (PNG, JPEG, WebP or GIF, up to `MAX_UPLOAD_MB`, default 10); images linked in the text are not shown.
 
 A quiz can be exported as a JSON file and imported again. Images are not part of that file.
 
@@ -61,6 +86,28 @@ If the database is unreachable, the room keeps the data and offers to try again.
 | `IMPRINT_URL`, `PRIVACY_URL` | no | Links to your legal pages. You provide the texts |
 | `RESULT_RETENTION_DAYS` | no | Saved results are deleted after this many days, default 365 |
 | `DOCKER_SUBNET` | no | Internal network, default `172.30.0.0/24` |
+
+### Access
+
+All optional. The defaults are the strictest useful choice.
+
+| Name | Default | Meaning |
+|---|---|---|
+| `REGISTRATION_MODE` | `closed` | Who may register: nobody (`closed`), holders of an invite link (`invite`), addresses of certain domains (`domain`) or anyone (`open`) |
+| `ALLOWED_EMAIL_DOMAINS` | empty | Domains for `domain`, separated by commas; subdomains count only if listed |
+| `ROOM_CREATION` | `admin` | Who may create rooms: admins (`admin`), every account (`users`) or everybody (`guests`) |
+| `LOGIN_ENABLED` | `true` | `false` switches accounts off entirely and needs `ROOM_CREATION=guests` |
+| `ROOM_JOIN` | `guests` | `users` lets only logged-in people join, one participant per account |
+| `ROOM_TTL_HOURS` | `24` | How long a new room lasts, 1 to 168 |
+| `MAX_ROOMS_PER_USER` | `20` | Open rooms one account may have |
+| `MAX_PARTICIPANTS_PER_ROOM` | `200` | People in one room, the host not counted |
+| `UPLOADS_ENABLED` | `true` | Whether images can be uploaded |
+| `MAX_UPLOAD_MB` | `10` | Largest image, up to 100 |
+| `SMTP_URL` | empty | Mail server for registration and "Forgot password"; required for `domain` |
+| `MAIL_FROM` | empty | Sender of those mails; required with `SMTP_URL` |
+| `REGISTRATION_LIMIT_PER_HOUR` | `5` | Registrations per address and hour; raise it where a campus shares one address |
+
+With `open` and no `SMTP_URL`, no address is asked for, and only a super admin can reset a password. With `ROOM_JOIN=users`, people are anonymous to each other, but you as the operator could technically link answers to accounts while a room is open. Say so in your privacy policy, which must also cover the stored email addresses.
 
 Wrong or unsafe values stop the start with a message naming the setting.
 

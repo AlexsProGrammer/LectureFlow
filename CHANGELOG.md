@@ -3,6 +3,41 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] - 2026-12-30
+
+Access settings. The same software fits a private server and a university: a few lines in `.env` decide who may register, log in, create rooms and join.
+
+### Upgrading from 0.8.0
+
+- Without new lines in `.env`, the server stays as closed as before, with these differences:
+  - A room holds at most 200 participants (`MAX_PARTICIPANTS_PER_ROOM`) and an account at most 20 open rooms (`MAX_ROOMS_PER_USER`).
+  - Accounts with the role `user` can no longer create rooms or quizzes unless `ROOM_CREATION` is `users` or `guests`.
+  - A super admin can no longer read or delete the saved results of others.
+- The database is updated automatically.
+- Use the new `docker-compose.yml`: it passes the new settings to the app.
+
+### Added
+
+- Settings for registration, room creation, login, joining, room lifetime, limits and uploads, with two examples in `docs/examples/`. Combinations that make no sense stop the start.
+- User management for super admins: create, change role, deactivate, delete and reset passwords.
+- Invite links, registration with an email address, and "Forgot password" with a mail server.
+- Rooms without an account, controlled by a host key and a host link.
+- Rooms that only logged-in people can join, with one participant per account.
+- `node dist/cli.js reset-password <username>` for a forgotten password.
+
+### Changed
+
+- The login page is titled "Log in" instead of "Admin Login".
+- What a setting switches off is hidden in the UI and answers 404.
+
+### Security
+
+- Every default is the strictest useful one.
+- Registration and "Forgot password" do not reveal whether an address has an account.
+- Links work once; only their hashes and those of host keys are stored.
+- The last active super admin cannot be removed, also not by two requests at once.
+- Changing role, password or status ends the logins of that account.
+
 ## [0.8.0] - 2026-12-30
 
 Live quiz and results. Everyone sees the right state at any time, every answer counts once, and results are saved and can be viewed later.

@@ -9,6 +9,8 @@ const nothing = z.strictObject({})
 export const RoomJoinSchema = z.object({
   code: z.string().trim().toLowerCase().min(1).max(16),
   participantToken: z.string().max(512).optional(),
+  /** Proves that a guest created this room. */
+  hostKey: z.string().max(64).optional(),
 })
 export const RoomLeaveSchema = nothing
 

@@ -19,7 +19,18 @@ describe("public endpoints", () => {
 
   it("exposes only the public settings", async () => {
     const res = await t.app.inject({ method: "GET", url: "/api/config" });
-    expect(res.json()).toEqual({ instanceName: "LectureFlow", imprintUrl: null, privacyUrl: null });
+    expect(res.json()).toEqual({
+      instanceName: "LectureFlow",
+      imprintUrl: null,
+      privacyUrl: null,
+      loginEnabled: true,
+      registrationMode: "closed",
+      roomCreation: "admin",
+      roomJoin: "guests",
+      uploadsEnabled: true,
+      maxUploadMb: 10,
+      mailEnabled: false,
+    });
   });
 });
 

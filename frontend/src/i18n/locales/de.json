@@ -5,14 +5,20 @@
     "enterCode": "6-stelligen Code eingeben",
     "join": "Beitreten",
     "codeRequired": "Bitte gib einen Code ein",
-    "codeInvalid": "Der Code muss 6 Zeichen lang sein"
+    "codeInvalid": "Der Code muss 6 Zeichen lang sein",
+    "createRoom": "Raum erstellen",
+    "login": "Anmelden",
+    "register": "Registrieren",
+    "dashboard": "Mein Dashboard"
   },
   "admin": {
     "login": {
-      "title": "Admin Login",
+      "title": "Anmelden",
       "username": "Benutzername",
       "password": "Passwort",
-      "signIn": "Anmelden"
+      "signIn": "Anmelden",
+      "forgot": "Passwort vergessen?",
+      "joinHint": "Dieser Raum erfordert eine Anmeldung. Für andere im Raum bist du anonym. Der Betreiber könnte Antworten technisch deinem Konto zuordnen, solange der Raum offen ist."
     },
     "dashboard": {
       "title": "Dashboard",
@@ -159,6 +165,37 @@
       "room": "Raum: {{name}}",
       "view": "Ansehen",
       "quizDeleted": "Das Quiz wurde gelöscht."
+    },
+    "users": {
+      "title": "Benutzer",
+      "create": "Neuer Benutzer",
+      "emailOptional": "E-Mail-Adresse (optional)",
+      "role": "Rolle",
+      "roles": {
+        "user": "Benutzer",
+        "admin": "Admin",
+        "superadmin": "Super-Admin"
+      },
+      "add": "Anlegen",
+      "active": "Aktiv",
+      "inactive": "Deaktiviert",
+      "pending": "Adresse nicht bestätigt",
+      "activate": "Aktivieren",
+      "deactivate": "Deaktivieren",
+      "resetPassword": "Passwort zurücksetzen",
+      "delete": "Löschen",
+      "deleteConfirm": "„{{name}}“ endgültig löschen? Damit werden auch {{quizzes}} Quizze und {{results}} gespeicherte Ergebnisse gelöscht und offene Räume geschlossen. Beim Deaktivieren bleibt alles erhalten.",
+      "owns": "{{quizzes}} Quizze, {{results}} Ergebnisse",
+      "linkTitle": "Link zum Setzen des Passworts von {{name}}",
+      "linkHint": "Funktioniert einmal, 24 Stunden lang. Gib ihn persönlich weiter. Er wird nur jetzt angezeigt.",
+      "copy": "Link kopieren",
+      "invites": "Einladungen",
+      "invite": "Einladung erstellen",
+      "inviteTitle": "Einladungslink",
+      "inviteHint": "7 Tage gültig, für ein Konto. Er wird nur jetzt angezeigt.",
+      "noInvites": "Keine offenen Einladungen",
+      "expires": "gültig bis {{date}}",
+      "withdraw": "Zurückziehen"
     }
   },
   "common": {
@@ -299,7 +336,9 @@
     "closed": "Dieser Raum wurde beendet",
     "reconnecting": "Verbindung unterbrochen. Neuer Versuch läuft...",
     "participants_one": "{{count}} Person",
-    "participants_other": "{{count}} Personen"
+    "participants_other": "{{count}} Personen",
+    "memberNotice": "Für andere in diesem Raum bist du anonym. Der Betreiber könnte Antworten technisch Konten zuordnen, solange der Raum offen ist.",
+    "full": "Dieser Raum ist voll. Neuer Versuch folgt…"
   },
   "legal": {
     "imprint": "Impressum",
@@ -348,6 +387,55 @@
     "QUIZ_RUNNING": "In diesem Raum läuft bereits ein Quiz",
     "RUN_NOT_FOUND": "Diese Ergebnisse gibt es nicht",
     "SAVE_FAILED": "Die Ergebnisse konnten nicht gespeichert werden. Es ist nichts verloren, bitte erneut versuchen.",
-    "STALE_ACTION": "Das Quiz ist inzwischen weitergegangen"
+    "STALE_ACTION": "Das Quiz ist inzwischen weitergegangen",
+    "EMAIL_NOT_ALLOWED": "Diese E-Mail-Adresse kann hier nicht verwendet werden",
+    "EMAIL_TAKEN": "Für diese E-Mail-Adresse gibt es schon ein Konto",
+    "INVALID_TOKEN": "Dieser Link ist nicht mehr gültig. Er funktioniert nur einmal und nur begrenzte Zeit.",
+    "INVITE_NOT_FOUND": "Diese Einladung gibt es nicht mehr",
+    "LAST_SUPERADMIN": "Das ist der letzte aktive Super-Admin. Ernenne zuerst einen weiteren.",
+    "LOGIN_REQUIRED": "Bitte melde dich an, um beizutreten",
+    "ROOM_FULL": "Dieser Raum ist voll",
+    "ROOM_LIMIT": "Du hast die Höchstzahl offener Räume erreicht. Schließe zuerst einen.",
+    "USER_NOT_FOUND": "Diesen Benutzer gibt es nicht mehr"
+  },
+  "guest": {
+    "created": "Dein Raum ist bereit",
+    "warning": "Nur dieser Browser kann den Raum steuern. Speichere den Host-Link.",
+    "linkHint": "Wer den Link hat, steuert den Raum. Gib ihn nicht an Teilnehmende weiter; sie brauchen nur den Code.",
+    "hostLink": "Host-Link",
+    "copy": "Host-Link kopieren",
+    "copied": "Link kopiert",
+    "open": "Raum öffnen",
+    "needsAccount": "Für Quizze und gespeicherte Ergebnisse braucht man ein Konto. Chat und Umfragen gehen auch ohne."
+  },
+  "account": {
+    "email": "E-Mail-Adresse",
+    "username": "Benutzername",
+    "password": "Passwort",
+    "newPassword": "Neues Passwort",
+    "passwordRule": "Mindestens 10 Zeichen",
+    "toLogin": "Zur Anmeldung",
+    "home": "Zur Startseite"
+  },
+  "register": {
+    "title": "Konto erstellen",
+    "submit": "Registrieren",
+    "done": "Dein Konto ist angelegt. Du kannst dich jetzt anmelden.",
+    "mailSent": "Falls die Adresse gültig ist, haben wir eine E-Mail geschickt.",
+    "needsInvite": "Zum Registrieren brauchst du einen Einladungslink."
+  },
+  "verify": {
+    "title": "Adresse bestätigen",
+    "submit": "Konto aktivieren",
+    "done": "Dein Konto ist aktiv. Du kannst dich jetzt anmelden."
+  },
+  "forgot": {
+    "title": "Passwort vergessen",
+    "submit": "Link senden"
+  },
+  "reset": {
+    "title": "Neues Passwort setzen",
+    "submit": "Passwort speichern",
+    "done": "Das Passwort ist gesetzt. Du kannst dich jetzt anmelden."
   }
 }

@@ -4,6 +4,7 @@
  */
 import type { z } from "zod";
 import type { Ack, ClientEvent, ClientEvents, ErrorCode, Role } from "@lectureflow/shared";
+import { config } from "../config.js";
 import { AppError } from "../lib/errors.js";
 import { can, type User } from "../services/permissions.js";
 import { hit, type Limit } from "../services/rateLimit.js";
@@ -20,7 +21,7 @@ export interface RoomContext extends VisitorContext {
   room: Room;
   role: Role;
   participantId: string;
-  /** Set for host events only. */
+  /** Set for host events only; `null` for a guest who hosts with the key. */
   user: User | null;
 }
 
@@ -35,11 +36,16 @@ type Handler<E extends ClientEvent, S extends z.ZodType, C> = (
   data: z.output<S>,
 ) => Promise<ClientEvents[E][1]>;
 
-/** For events that hosts and participants share. Asked anew, like for host events. */
-export async function stillHost(socket: AppSocket, room: Room): Promise<boolean> {
-  if (socket.data.role !== "host") return false;
+/** Asked on each call: a login can end while its socket stays open. */
+async function hostAccess(socket: AppSocket, room: Room) {
   const user = await socketUser(socket);
-  return !!user && can(user, "room.host", room);
+  const allowed = can(user, "room.host", { ownerId: room.ownerId, hasHostKey: socket.data.hostByKey });
+  return { user, allowed };
+}
+
+/** For events that hosts and participants share. */
+export async function stillHost(socket: AppSocket, room: Room): Promise<boolean> {
+  return socket.data.role === "host" && (await hostAccess(socket, room)).allowed;
 }
 
 async function joinedRoom(socket: AppSocket, needsHost: boolean) {
@@ -47,11 +53,15 @@ async function joinedRoom(socket: AppSocket, needsHost: boolean) {
   if (!joined || !role || !participantId) throw new AppError("NOT_JOINED", 409);
   const room = await getRoom(joined.code);
   if (!room || room.id !== joined.id) throw new AppError("ROOM_NOT_FOUND", 404);
-  if (!needsHost) return { room, role, participantId, user: null };
+  if (!needsHost) {
+    if (role === "participant" && config.ROOM_JOIN === "users" && !(await socketUser(socket))) {
+      throw new AppError("LOGIN_REQUIRED", 401);
+    }
+    return { room, role, participantId, user: null };
+  }
 
-  // Asked on each call: a login can end while its socket stays open.
-  const user = await socketUser(socket);
-  if (!user || !can(user, "room.host", room)) {
+  const { user, allowed } = await hostAccess(socket, room);
+  if (!allowed) {
     await socket.leave(channels.host(room.code));
     throw user ? new AppError("FORBIDDEN", 403) : new AppError("UNAUTHORIZED", 401);
   }

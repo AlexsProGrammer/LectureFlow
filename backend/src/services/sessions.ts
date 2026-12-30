@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, lte, ne, or } from "drizzle-orm";
 import type { Server } from "socket.io";
 import { z } from "zod";
+import { config } from "../config.js";
 import { db } from "../db/index.js";
 import { sessions, users } from "../db/schema.js";
 import { ROLES, type User } from "./permissions.js";
@@ -44,7 +45,8 @@ export async function createSession(userId: string): Promise<string> {
 }
 
 export async function getSession(token: string | undefined): Promise<Session | null> {
-  if (!token) return null;
+  // Without logins, cookies from earlier settings count for nothing.
+  if (!token || !config.LOGIN_ENABLED) return null;
   const [row] = await db
     .select({
       id: sessions.id,

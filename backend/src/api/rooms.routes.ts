@@ -1,9 +1,11 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { RoomCreateSchema, RoomExtendSchema, RoomUpdateSchema } from "@lectureflow/shared";
 import { AppError, parse } from "../lib/errors.js";
+import { hashToken, newToken } from "../lib/tokens.js";
 import { currentUser, requireUser } from "../middlewares/auth.js";
 import { can } from "../services/permissions.js";
 import { hasQuiz } from "../services/liveQuiz.js";
+import { addressKey, hit } from "../services/rateLimit.js";
 import { closeRoom, createRoom, extendRoom, getRoom, listRooms, renameRoom, type Room } from "../services/rooms.js";
 
 const toResponse = async ({ code, name, ownerId, createdAt, expiresAt }: Room) => ({
@@ -14,6 +16,9 @@ const toResponse = async ({ code, name, ownerId, createdAt, expiresAt }: Room) =
   expiresAt,
   hasActiveQuiz: await hasQuiz(code),
 });
+
+/** Per address: without an account there is nothing else to count. */
+const GUEST_ROOMS = { max: 5, seconds: 60 * 60 };
 
 /** The room of the URL, if the user may host it. */
 async function hostedRoom(request: FastifyRequest): Promise<Room> {
@@ -27,12 +32,23 @@ async function hostedRoom(request: FastifyRequest): Promise<Room> {
 export async function roomsRoutes(fastify: FastifyInstance) {
   const preHandler = [requireUser];
 
-  fastify.post("/rooms", { preHandler }, async (request, reply) => {
-    const user = currentUser(request);
-    if (!can(user, "room.create")) throw new AppError("FORBIDDEN", 403);
+  fastify.post("/rooms", async (request, reply) => {
+    const { user } = request;
+    if (!can(user, "room.create")) {
+      throw user ? new AppError("FORBIDDEN", 403) : new AppError("UNAUTHORIZED", 401);
+    }
     const { name } = parse(RoomCreateSchema, request.body ?? {});
-    const room = await createRoom({ ownerId: user.id, name });
-    return reply.code(201).send(await toResponse(room));
+    if (user) return reply.code(201).send(await toResponse(await createRoom({ ownerId: user.id, name })));
+
+    const retryAfter = await hit(addressKey("guest-room", request.ip), GUEST_ROOMS);
+    if (retryAfter) {
+      reply.header("retry-after", retryAfter);
+      throw new AppError("TOO_MANY_REQUESTS", 429);
+    }
+    // Shown once. The server only keeps the hash.
+    const hostKey = newToken();
+    const { code, expiresAt } = await createRoom({ name, hostKeyHash: hashToken(hostKey) });
+    return reply.code(201).send({ code, hostKey, expiresAt });
   });
 
   fastify.get("/rooms", { preHandler }, async (request) =>

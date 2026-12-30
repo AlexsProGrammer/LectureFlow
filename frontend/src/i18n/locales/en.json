@@ -5,14 +5,20 @@
     "enterCode": "Enter 6-digit code",
     "join": "Join",
     "codeRequired": "Please enter a code",
-    "codeInvalid": "Code must be 6 characters"
+    "codeInvalid": "Code must be 6 characters",
+    "createRoom": "Create a room",
+    "login": "Log in",
+    "register": "Register",
+    "dashboard": "My dashboard"
   },
   "admin": {
     "login": {
-      "title": "Admin Login",
+      "title": "Login",
       "username": "Username",
       "password": "Password",
-      "signIn": "Sign In"
+      "signIn": "Sign In",
+      "forgot": "Forgot password?",
+      "joinHint": "This room requires a login. You are anonymous to others in the room. The operator could technically link answers to accounts while the room is open."
     },
     "dashboard": {
       "title": "Dashboard",
@@ -159,6 +165,37 @@
       "room": "Room: {{name}}",
       "view": "View",
       "quizDeleted": "The quiz has been deleted."
+    },
+    "users": {
+      "title": "Users",
+      "create": "New user",
+      "emailOptional": "Email address (optional)",
+      "role": "Role",
+      "roles": {
+        "user": "User",
+        "admin": "Admin",
+        "superadmin": "Super admin"
+      },
+      "add": "Create",
+      "active": "Active",
+      "inactive": "Deactivated",
+      "pending": "Address not confirmed",
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "resetPassword": "Reset password",
+      "delete": "Delete",
+      "deleteConfirm": "Delete “{{name}}” for good? This also deletes {{quizzes}} quizzes and {{results}} saved results, and closes their rooms. Deactivating keeps all of it.",
+      "owns": "{{quizzes}} quizzes, {{results}} results",
+      "linkTitle": "Link to set the password of {{name}}",
+      "linkHint": "Works once, within 24 hours. Hand it over personally. It is shown only now.",
+      "copy": "Copy link",
+      "invites": "Invites",
+      "invite": "Create invite",
+      "inviteTitle": "Invite link",
+      "inviteHint": "Valid for 7 days and one account. It is shown only now.",
+      "noInvites": "No open invites",
+      "expires": "valid until {{date}}",
+      "withdraw": "Withdraw"
     }
   },
   "common": {
@@ -299,7 +336,9 @@
     "closed": "This room has ended",
     "reconnecting": "Connection lost. Trying again...",
     "participants_one": "{{count}} participant",
-    "participants_other": "{{count}} participants"
+    "participants_other": "{{count}} participants",
+    "memberNotice": "You are anonymous to others in this room. The operator could technically link answers to accounts while the room is open.",
+    "full": "This room is full. Trying again…"
   },
   "legal": {
     "imprint": "Legal notice",
@@ -348,6 +387,55 @@
     "QUIZ_RUNNING": "A quiz is already running in this room",
     "RUN_NOT_FOUND": "These results do not exist",
     "SAVE_FAILED": "The results could not be saved. Nothing is lost, please try again.",
-    "STALE_ACTION": "The quiz has moved on in the meantime"
+    "STALE_ACTION": "The quiz has moved on in the meantime",
+    "EMAIL_NOT_ALLOWED": "This email address cannot be used here",
+    "EMAIL_TAKEN": "This email address already has an account",
+    "INVALID_TOKEN": "This link is not valid any more. It works only once and only for a limited time.",
+    "INVITE_NOT_FOUND": "This invite no longer exists",
+    "LAST_SUPERADMIN": "This is the last active super admin. Appoint another one first.",
+    "LOGIN_REQUIRED": "Please log in to join",
+    "ROOM_FULL": "This room is full",
+    "ROOM_LIMIT": "You have reached the limit of open rooms. Close one first.",
+    "USER_NOT_FOUND": "This user no longer exists"
+  },
+  "guest": {
+    "created": "Your room is ready",
+    "warning": "Only this browser can control the room. Save the host link.",
+    "linkHint": "Whoever has the link controls the room. Do not share it with participants; they only need the code.",
+    "hostLink": "Host link",
+    "copy": "Copy host link",
+    "copied": "Link copied",
+    "open": "Open the room",
+    "needsAccount": "Quizzes and saved results need an account. Chat and polls work without one."
+  },
+  "account": {
+    "email": "Email address",
+    "username": "Username",
+    "password": "Password",
+    "newPassword": "New password",
+    "passwordRule": "At least 10 characters",
+    "toLogin": "To the login",
+    "home": "To the start page"
+  },
+  "register": {
+    "title": "Create an account",
+    "submit": "Register",
+    "done": "Your account is ready. You can log in now.",
+    "mailSent": "If the address is valid, we have sent a mail.",
+    "needsInvite": "You need an invite link to register."
+  },
+  "verify": {
+    "title": "Confirm your address",
+    "submit": "Activate account",
+    "done": "Your account is active. You can log in now."
+  },
+  "forgot": {
+    "title": "Forgot password",
+    "submit": "Send link"
+  },
+  "reset": {
+    "title": "Set a new password",
+    "submit": "Save password",
+    "done": "The password is set. You can log in now."
   }
 }

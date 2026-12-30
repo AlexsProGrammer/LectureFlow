@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { z } from "zod";
+import { REGISTRATION_MODES, ROOM_CREATION_MODES, ROOM_JOIN_MODES } from "@lectureflow/shared/access";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -16,6 +17,36 @@ const isPlaceholder = (value: string) => PLACEHOLDERS.includes(value);
 /** An empty line in `.env` counts as "not set" for optional values. */
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
+
+const oneOf = <const T extends readonly [string, ...string[]]>(values: T, fallback: T[number]) =>
+  optional(z.enum(values, { error: `must be ${values.join(", ")}` })).transform((value) => value ?? fallback);
+
+const flag = (fallback: boolean) =>
+  optional(z.enum(["true", "false"], { error: "must be true or false" })).transform((value) =>
+    value === undefined ? fallback : value === "true",
+  );
+
+const wholeNumber = (fallback: number, min: number, max: number) =>
+  optional(
+    z.coerce
+      .number({ error: `must be a number from ${min} to ${max}` })
+      .int(`must be a number from ${min} to ${max}`)
+      .min(min, `must be a number from ${min} to ${max}`)
+      .max(max, `must be a number from ${min} to ${max}`),
+  ).transform((value) => value ?? fallback);
+
+const DOMAIN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+
+const domains = optional(z.string()).transform((value, ctx) => {
+  const list = (value ?? "")
+    .split(",")
+    .map((domain) => domain.trim().toLowerCase())
+    .filter(Boolean);
+  if (!list.every((domain) => DOMAIN.test(domain))) {
+    ctx.addIssue({ code: "custom", message: "must be domains such as uni-example.de, separated by commas" });
+  }
+  return list;
+});
 
 const secret = z
   .string({ error: "is required" })
@@ -76,8 +107,44 @@ const schema = z
         .int("must be a number of days")
         .min(1, "must be at least 1"),
     ),
+    // Every default is the strictest useful choice: forgetting a line never opens the server.
+    REGISTRATION_MODE: oneOf(REGISTRATION_MODES, "closed"),
+    ALLOWED_EMAIL_DOMAINS: domains,
+    ROOM_CREATION: oneOf(ROOM_CREATION_MODES, "admin"),
+    LOGIN_ENABLED: flag(true),
+    ROOM_JOIN: oneOf(ROOM_JOIN_MODES, "guests"),
+    ROOM_TTL_HOURS: wholeNumber(24, 1, 168),
+    MAX_ROOMS_PER_USER: wholeNumber(20, 1, 10_000),
+    MAX_PARTICIPANTS_PER_ROOM: wholeNumber(200, 1, 100_000),
+    UPLOADS_ENABLED: flag(true),
+    MAX_UPLOAD_MB: wholeNumber(10, 1, 100),
+    SMTP_URL: optional(serviceUrl(["smtp:", "smtps:"])),
+    MAIL_FROM: optional(z.string().max(200, "must have at most 200 characters")),
+    /** Per address. A campus network may need more. */
+    REGISTRATION_LIMIT_PER_HOUR: wholeNumber(5, 1, 100_000),
     UPLOAD_DIR: optional(z.string()),
     MIGRATIONS_DIR: optional(z.string()),
+  })
+  .superRefine((env, ctx) => {
+    const refuse = (name: string, message: string) => ctx.addIssue({ code: "custom", path: [name], message });
+    if (!env.LOGIN_ENABLED) {
+      if (env.ROOM_CREATION !== "guests") {
+        refuse("ROOM_CREATION", "must be guests with LOGIN_ENABLED=false, or nobody could create a room");
+      }
+      if (env.ROOM_JOIN === "users") {
+        refuse("ROOM_JOIN", "must be guests with LOGIN_ENABLED=false, or nobody could join");
+      }
+      if (env.REGISTRATION_MODE !== "closed") {
+        refuse("REGISTRATION_MODE", "must be closed with LOGIN_ENABLED=false, an account would have no use");
+      }
+    }
+    if (env.REGISTRATION_MODE === "domain") {
+      if (env.ALLOWED_EMAIL_DOMAINS.length === 0) {
+        refuse("ALLOWED_EMAIL_DOMAINS", "is required with REGISTRATION_MODE=domain");
+      }
+      if (!env.SMTP_URL) refuse("SMTP_URL", "is required with REGISTRATION_MODE=domain, to check addresses");
+    }
+    if (env.SMTP_URL && !env.MAIL_FROM) refuse("MAIL_FROM", "is required with SMTP_URL");
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return;
@@ -125,3 +192,4 @@ function loadConfig() {
 }
 
 export const config = loadConfig();
+export type Config = typeof config;

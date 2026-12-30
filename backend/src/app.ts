@@ -14,6 +14,9 @@ import { runsRoutes } from "./api/runs.routes.js";
 import { setupRoutes } from "./api/setup.routes.js";
 import { configRoutes } from "./api/config.routes.js";
 import { healthRoutes } from "./api/health.routes.js";
+import { registrationRoutes } from "./api/registration.routes.js";
+import { usersRoutes } from "./api/users.routes.js";
+import { deleteExpiredLinks } from "./services/accounts.js";
 import { initWebSockets } from "./sockets/index.js";
 import { registerErrorHandler } from "./lib/errors.js";
 import { checkOrigin, loadUser } from "./middlewares/auth.js";
@@ -22,7 +25,6 @@ import { runRoomCleanup } from "./services/rooms.js";
 import { deleteUnusedMedia } from "./services/media.js";
 import { deleteOldRuns } from "./services/quizRuns.js";
 import { saveEndingRuns } from "./services/liveQuiz.js";
-import { LIMITS } from "@lectureflow/shared/limits";
 
 const SESSION_CLEANUP_MS = 60 * 60 * 1000;
 const ROOM_CLEANUP_MS = 60 * 1000;
@@ -86,7 +88,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
 
   await app.register(multipart, {
     limits: {
-      fileSize: LIMITS.imageBytes,
+      fileSize: config.MAX_UPLOAD_MB * 1024 * 1024,
       files: 1,
       fields: 0,
     },
@@ -100,10 +102,15 @@ export async function buildApp(options: BuildAppOptions = {}) {
     immutable: true,
   });
 
-  await app.register(authRoutes, { prefix: "/api/auth" });
-  await app.register(setupRoutes, { prefix: "/api/setup" });
+  // What a setting switches off is not registered at all, and so answers 404.
+  if (config.LOGIN_ENABLED) {
+    await app.register(authRoutes, { prefix: "/api/auth" });
+    await app.register(setupRoutes, { prefix: "/api/setup" });
+    await app.register(registrationRoutes, { prefix: "/api/auth" });
+    await app.register(usersRoutes, { prefix: "/api" });
+  }
   await app.register(quizzesRoutes, { prefix: "/api" });
-  await app.register(mediaRoutes, { prefix: "/api" });
+  if (config.UPLOADS_ENABLED) await app.register(mediaRoutes, { prefix: "/api" });
   await app.register(roomsRoutes, { prefix: "/api" });
   await app.register(runsRoutes, { prefix: "/api" });
   await app.register(configRoutes, { prefix: "/api" });
@@ -114,6 +121,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
 
   const cleanup = setInterval(() => {
     deleteExpiredSessions().catch((err) => app.log.error(err, "session cleanup failed"));
+    deleteExpiredLinks().catch((err) => app.log.error(err, "link cleanup failed"));
   }, SESSION_CLEANUP_MS).unref();
   app.addHook("onClose", async () => clearInterval(cleanup));
 

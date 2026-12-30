@@ -19,6 +19,9 @@ export const testEnv = {
   APP_SECRET: "test-only-secret-test-only-secret",
   SETUP_TOKEN: "test-setup-token",
   TRUSTED_PROXY: "172.30.0.0/24",
+  // The suites reuse their accounts for many rooms.
+  MAX_ROOMS_PER_USER: "10000",
+  MAX_PARTICIPANTS_PER_ROOM: "1000",
 };
 
 function assertTestService(value: string, port: string) {

@@ -60,7 +60,7 @@ export async function listRuns(user: User, quizId?: unknown): Promise<(RunSummar
     .leftJoin(quizRunQuestions, eq(quizRunQuestions.runId, quizRuns.id))
     .where(
       and(
-        can(user, "results.view") ? undefined : eq(quizRuns.ownerId, user.id),
+        eq(quizRuns.ownerId, user.id),
         filter.data ? eq(quizRuns.quizId, filter.data) : undefined,
       ),
     )

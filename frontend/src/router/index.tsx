@@ -8,6 +8,11 @@ import { AdminLoginPage } from '../pages/AdminLoginPage'
 import { AdminDashboardPage } from '../pages/AdminDashboardPage'
 import { AdminAccountPage } from '../pages/AdminAccountPage'
 import { AdminSetupPage } from '../pages/AdminSetupPage'
+import { AdminUsersPage } from '../pages/AdminUsersPage'
+import { RegisterPage } from '../pages/RegisterPage'
+import { VerifyPage } from '../pages/VerifyPage'
+import { ForgotPage } from '../pages/ForgotPage'
+import { ResetPage } from '../pages/ResetPage'
 import { QuizList } from '../features/admin/QuizList'
 import { RunList } from '../features/admin/results/RunList'
 import { RunPage } from '../features/admin/results/RunPage'
@@ -30,6 +35,10 @@ export const router = createBrowserRouter([
         path: 'room/:code',
         element: <LiveRoomPage />,
       },
+      { path: 'register', element: <RegisterPage /> },
+      { path: 'verify', element: <VerifyPage /> },
+      { path: 'forgot', element: <ForgotPage /> },
+      { path: 'reset', element: <ResetPage /> },
     ],
   },
   {
@@ -51,6 +60,7 @@ export const router = createBrowserRouter([
             index: true,
             element: <AdminDashboardPage />,
           },
+          { path: 'users', element: <AdminUsersPage /> },
           {
             path: 'account',
             element: <AdminAccountPage />,

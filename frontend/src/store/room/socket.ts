@@ -64,7 +64,7 @@ export async function emit<E extends ClientEvent>(event: E, payload: ClientEvent
     const code = err instanceof EventError ? err.code : 'INTERNAL'
     showError(code)
     // Our role or membership is not what we think: ask again.
-    if (code === 'UNAUTHORIZED' || code === 'NOT_JOINED') connection.rejoin()
+    if (code === 'UNAUTHORIZED' || code === 'NOT_JOINED' || code === 'LOGIN_REQUIRED') connection.rejoin()
     return false
   }
 }

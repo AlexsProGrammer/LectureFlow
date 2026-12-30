@@ -13,7 +13,9 @@ Do not deviate from these technologies unless explicitly instructed by the user.
 
 - **Infrastructure:** Docker Compose (Self-hosted on Hetzner VM, Germany).
 - **One domain:** Caddy serves the frontend and forwards `/api`, `/uploads` and `/socket.io` to the backend; only Caddy publishes ports. The frontend uses relative URLs. In development the Vite proxy takes Caddy's role.
-- **Logins:** server-side sessions, the browser only holds an `HttpOnly` cookie. Every change needs an `Origin` equal to `PUBLIC_URL`, and so does the Socket.io handshake. Who may do what is decided only by `can()` in `backend/src/services/permissions.ts`.
+- **Logins:** server-side sessions, the browser only holds an `HttpOnly` cookie. Every change needs an `Origin` equal to `PUBLIC_URL`, and so does the Socket.io handshake. Who may do what is decided only by `can()` in `backend/src/services/permissions.ts`; its test covers every role under every setting.
+- **Access settings:** routes that a setting switches off are not registered. Rooms of guests have an empty `ownerId` and the hash of a host key; they cannot run quizzes. The frontend reads `/api/config` and only hides, the server decides.
+- **Links:** verify, reset and invite tokens are stored as hashes and used up in the same transaction that acts on them. Registration by mail answers the same whatever happens.
 - **Errors:** new routes validate with zod and throw `AppError`; clients get a code, the texts live in the translation files.
 - **Contracts:** socket event schemas, types, error codes and limits live in `shared/`. A new error code needs a German and an English text.
 - **Socket events:** register them only with `handle()` (`backend/src/sockets/handler.ts`), which checks membership, room, role, rate limit and payload, and answers `{ ok, data | error }`. The server remembers the room per socket; clients never send it again. State that must survive a reconnect goes into the snapshot, because Socket.io delivers an event at most once.

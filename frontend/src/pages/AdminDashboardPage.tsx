@@ -6,10 +6,16 @@ import { LIMITS } from '@lectureflow/shared/limits'
 import { RoomCard, type Room } from '../features/admin/RoomCard'
 import api from '../lib/api'
 import { errorText } from '../lib/errorText'
+import { canCreateRooms } from '../lib/access'
+import { useAuthStore } from '../store/useAuthStore'
+import { useConfigStore } from '../store/useConfigStore'
 
 export function AdminDashboardPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const user = useAuthStore((state) => state.user)
+  const roomCreation = useConfigStore((state) => state.roomCreation)
+  const mayCreate = canCreateRooms(user, { roomCreation })
   const [rooms, setRooms] = useState<Room[]>([])
   const [quizCount, setQuizCount] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -65,7 +71,7 @@ export function AdminDashboardPage() {
     <div className="p-6">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-900">{t('admin.dashboard.title')}</h1>
-        <div className="flex flex-wrap items-center gap-2">
+        {mayCreate && <div className="flex flex-wrap items-center gap-2">
           <input
             type="text"
             value={name}
@@ -83,7 +89,7 @@ export function AdminDashboardPage() {
             <Plus className="h-4 w-4" />
             {creating ? t('common.loading') : t('admin.dashboard.createRoom')}
           </button>
-        </div>
+        </div>}
       </div>
 
       {error && (
@@ -102,7 +108,7 @@ export function AdminDashboardPage() {
           <p className="mt-2 text-3xl font-bold text-indigo-600">{rooms.length}</p>
           <p className="text-sm text-gray-500">{t('admin.dashboard.active')}</p>
         </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+        {mayCreate && <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-gray-800">{t('admin.dashboard.totalQuizzes')}</h2>
           <p className="mt-2 text-3xl font-bold text-indigo-600">{quizCount}</p>
           <button
@@ -111,7 +117,7 @@ export function AdminDashboardPage() {
           >
             {t('admin.quizzes.title')} &rarr;
           </button>
-        </div>
+        </div>}
       </div>
 
       <h2 className="mb-3 text-lg font-semibold text-gray-800">{t('admin.dashboard.rooms')}</h2>

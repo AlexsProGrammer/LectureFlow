@@ -8,9 +8,9 @@ import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   ROOM_CODE_PATTERN,
-  ROOM_LIFETIME_HOURS,
   ROOM_MAX_HOURS,
 } from "@lectureflow/shared/limits";
+import { config } from "../config.js";
 import { AppError } from "../lib/errors.js";
 import { redis } from "../plugins/redis.js";
 import { channels, type AppServer } from "../sockets/types.js";
@@ -23,6 +23,8 @@ const HOUR = 60 * 60 * 1000;
  */
 const GRACE_MS = 5 * 60 * 1000;
 const CREATE_ATTEMPTS = 5;
+/** A room of a guest, who has no account that could be asked later. */
+export const GUEST_ROOM_HOURS = 4;
 const ACTIVE = "rooms:active";
 
 export interface Room {
@@ -34,6 +36,8 @@ export interface Room {
   createdAt: number;
   expiresAt: number;
   settings: Record<string, unknown>;
+  /** Only rooms of guests: their `ownerId` is empty. */
+  hostKeyHash?: string;
 }
 
 export const generateRoomCode = customAlphabet(ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH);
@@ -42,13 +46,23 @@ const roomKey = (code: string) => `room:${code}`;
 const keySet = (code: string) => `room:${code}:keys`;
 const ownerSet = (ownerId: string) => `rooms:owner:${ownerId}`;
 
+// Counting and creating in one step, so that parallel requests cannot exceed the limit.
 const CREATE = `
 if redis.call('exists', KEYS[1]) == 1 then return 0 end
+if KEYS[3] then
+  local open = 0
+  for _, code in ipairs(redis.call('smembers', KEYS[3])) do
+    if redis.call('exists', 'room:' .. code) == 1 then open = open + 1
+    else redis.call('srem', KEYS[3], code) end
+  end
+  if open >= tonumber(ARGV[9]) then return -1 end
+end
 redis.call('hset', KEYS[1], 'id', ARGV[2], 'ownerId', ARGV[3], 'name', ARGV[4],
   'createdAt', ARGV[5], 'expiresAt', ARGV[6], 'settings', '{}')
+if ARGV[8] ~= '' then redis.call('hset', KEYS[1], 'hostKeyHash', ARGV[8]) end
 redis.call('pexpireat', KEYS[1], ARGV[7])
 redis.call('zadd', KEYS[2], ARGV[6], ARGV[1])
-redis.call('sadd', KEYS[3], ARGV[1])
+if KEYS[3] then redis.call('sadd', KEYS[3], ARGV[1]) end
 return 1`;
 
 // A write that arrives after the room is gone is undone here.
@@ -112,6 +126,7 @@ function toRoom(code: string, raw: Record<string, string>): Room {
     createdAt: Number(raw.createdAt),
     expiresAt: Number(raw.expiresAt),
     settings: JSON.parse(raw.settings),
+    hostKeyHash: raw.hostKeyHash,
   };
 }
 
@@ -124,13 +139,16 @@ export async function getRoom(code: string): Promise<Room | null> {
   return toRoom(code, raw);
 }
 
+/** Without an owner it is a room of a guest, who proves to be its host with a key. */
 export async function createRoom({
-  ownerId,
+  ownerId = "",
   name = "",
-  lifetimeMs = ROOM_LIFETIME_HOURS * HOUR,
+  hostKeyHash = "",
+  lifetimeMs = (ownerId ? config.ROOM_TTL_HOURS : Math.min(config.ROOM_TTL_HOURS, GUEST_ROOM_HOURS)) * HOUR,
 }: {
-  ownerId: string;
+  ownerId?: string;
   name?: string;
+  hostKeyHash?: string;
   lifetimeMs?: number;
 }): Promise<Room> {
   const id = randomUUID();
@@ -139,14 +157,21 @@ export async function createRoom({
 
   for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++) {
     const code = generateRoomCode();
+    const keys = [roomKey(code), ACTIVE, ...(ownerId ? [ownerSet(ownerId)] : [])];
     const created = await redis.eval(
-      CREATE, 3, roomKey(code), ACTIVE, ownerSet(ownerId),
-      code, id, ownerId, name, createdAt, expiresAt, expiresAt + GRACE_MS,
+      CREATE, keys.length, ...keys,
+      code, id, ownerId, name, createdAt, expiresAt, expiresAt + GRACE_MS, hostKeyHash, config.MAX_ROOMS_PER_USER,
     );
-    if (created === 1) return { code, id, ownerId, name, createdAt, expiresAt, settings: {} };
+    if (created === -1) throw new AppError("ROOM_LIMIT", 409);
+    if (created === 1) {
+      return { code, id, ownerId, name, createdAt, expiresAt, settings: {}, hostKeyHash: hostKeyHash || undefined };
+    }
   }
   throw new AppError("ROOM_CODE_UNAVAILABLE", 503);
 }
+
+/** Every room of an account, also one that has just ended. */
+export const listOwnedCodes = (ownerId: string): Promise<string[]> => redis.smembers(ownerSet(ownerId));
 
 /** Call after every write to a key of this room. */
 export async function registerKey(code: string, ...keys: string[]): Promise<void> {
