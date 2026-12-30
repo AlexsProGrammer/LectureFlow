@@ -2,6 +2,13 @@ packages:
   - "backend"
   - "frontend"
 
-onlyBuiltDependencies:
-  - bcrypt
-  - esbuild
+# Packages that may run install scripts.
+allowBuilds:
+  bcrypt: true
+  esbuild: true
+
+# Security floors for transitive Socket.io packages.
+overrides:
+  engine.io: ^6.6.13
+  socket.io-parser: ^4.2.7
+  ws@8: ^8.23.0
