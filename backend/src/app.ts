@@ -8,8 +8,7 @@ import { config } from "./config.js";
 import { redis } from "./plugins/redis.js";
 import { authRoutes } from "./api/auth.routes.js";
 import { quizzesRoutes } from "./api/quizzes.routes.js";
-import { uploadsRoutes } from "./api/uploads.routes.js";
-import { exportRoutes } from "./api/export.routes.js";
+import { mediaRoutes } from "./api/media.routes.js";
 import { roomsRoutes } from "./api/rooms.routes.js";
 import { setupRoutes } from "./api/setup.routes.js";
 import { configRoutes } from "./api/config.routes.js";
@@ -19,9 +18,14 @@ import { registerErrorHandler } from "./lib/errors.js";
 import { checkOrigin, loadUser } from "./middlewares/auth.js";
 import { deleteExpiredSessions } from "./services/sessions.js";
 import { runRoomCleanup } from "./services/rooms.js";
+import { deleteUnusedMedia } from "./services/media.js";
+import { LIMITS } from "@lectureflow/shared/limits";
 
 const SESSION_CLEANUP_MS = 60 * 60 * 1000;
 const ROOM_CLEANUP_MS = 60 * 1000;
+const MEDIA_CLEANUP_MS = 24 * 60 * 60 * 1000;
+/** Not right away: a server that restarts often would otherwise never wait a whole day. */
+const FIRST_MEDIA_CLEANUP_MS = 5 * 60 * 1000;
 
 export interface BuildAppOptions {
   /** Receives the raw JSON log lines instead of pretty output (used by tests). */
@@ -66,6 +70,8 @@ export async function buildApp(options: BuildAppOptions = {}) {
     max: 100,
     timeWindow: "1 minute",
     redis: redis,
+    // A whole lecture hall behind one address loads the images of a question at once.
+    allowList: (request) => request.url.startsWith("/uploads/"),
   });
 
   await app.register(cookie);
@@ -77,20 +83,24 @@ export async function buildApp(options: BuildAppOptions = {}) {
 
   await app.register(multipart, {
     limits: {
-      fileSize: 10 * 1024 * 1024,
+      fileSize: LIMITS.imageBytes,
+      files: 1,
+      fields: 0,
     },
   });
 
   await app.register(fastifyStatic, {
     root: config.UPLOAD_DIR,
     prefix: "/uploads/",
+    // A file never changes: its name is random and new for every upload.
+    maxAge: "365d",
+    immutable: true,
   });
 
   await app.register(authRoutes, { prefix: "/api/auth" });
   await app.register(setupRoutes, { prefix: "/api/setup" });
   await app.register(quizzesRoutes, { prefix: "/api" });
-  await app.register(uploadsRoutes, { prefix: "/api" });
-  await app.register(exportRoutes, { prefix: "/api" });
+  await app.register(mediaRoutes, { prefix: "/api" });
   await app.register(roomsRoutes, { prefix: "/api" });
   await app.register(configRoutes, { prefix: "/api" });
   await app.register(healthRoutes);
@@ -107,6 +117,16 @@ export async function buildApp(options: BuildAppOptions = {}) {
     runRoomCleanup().catch((err) => app.log.error(err, "room cleanup failed"));
   }, ROOM_CLEANUP_MS).unref();
   app.addHook("onClose", async () => clearInterval(roomCleanup));
+
+  const cleanMedia = () => {
+    deleteUnusedMedia().catch((err) => app.log.error(err, "media cleanup failed"));
+  };
+  const firstMediaCleanup = setTimeout(cleanMedia, FIRST_MEDIA_CLEANUP_MS).unref();
+  const mediaCleanup = setInterval(cleanMedia, MEDIA_CLEANUP_MS).unref();
+  app.addHook("onClose", async () => {
+    clearTimeout(firstMediaCleanup);
+    clearInterval(mediaCleanup);
+  });
 
   await app.ready();
   webSockets.close = initWebSockets(app.server, redis, app).close;

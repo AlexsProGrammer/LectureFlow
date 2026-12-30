@@ -1,11 +1,6 @@
-import type { QuizQuestion as PublicQuestion } from '@lectureflow/shared/events'
+import type { QuizQuestion, QuizSolution } from '@lectureflow/shared/events'
 
-export type { ChatMessage, ChatOptions, Poll, RoomInfo, ShowResults } from '@lectureflow/shared/events'
-
-export interface QuizQuestion extends PublicQuestion {
-  /** Known once the solution is revealed. */
-  correctAnswer: string | null
-}
+export type { ChatMessage, ChatOptions, Poll, QuizQuestion, RoomInfo, ShowResults } from '@lectureflow/shared/events'
 
 export interface QuizState {
   quizId: string
@@ -14,7 +9,8 @@ export interface QuizState {
   currentQuestionIndex: number
   totalQuestions: number
   myAnswer: string | null
-  solutionRevealed: boolean
+  /** Known once the host has revealed it. */
+  solution: QuizSolution | null
   quizEnded: boolean
   mcResults: Record<string, number> | null
   openTextAnswers: string[]

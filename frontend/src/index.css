@@ -1,3 +1,60 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Markdown of questions, options and explanations (Tailwind resets these). */
+.rich-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rich-text > * + * {
+  margin-top: 0.5em;
+}
+.rich-text ul {
+  list-style: disc;
+  padding-left: 1.5em;
+}
+.rich-text ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+}
+.rich-text a {
+  color: #4f46e5;
+  text-decoration: underline;
+}
+.rich-text table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.rich-text th,
+.rich-text td {
+  border: 1px solid #d1d5db;
+  padding: 0.25em 0.75em;
+}
+.rich-text :not(pre) > code {
+  border-radius: 0.25rem;
+  background: #f3f4f6;
+  padding: 0.1em 0.3em;
+  font-size: 0.9em;
+}
+/* Long lines scroll sideways instead of widening the page on phones. */
+.rich-text pre {
+  overflow-x: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  background: #f9fafb;
+  text-align: left;
+  font-weight: 400;
+  font-size: 0.875rem;
+}
+.rich-text pre code.hljs {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  background: transparent;
+}
+.rich-text .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}

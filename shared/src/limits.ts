@@ -10,6 +10,17 @@ export const LIMITS = {
   pollOption: 150,
   pollOptionsMax: 10,
   openAnswer: 2000,
+  quizTitle: 200,
+  quizQuestions: 100,
+  questionContent: 5000,
+  quizOption: 500,
+  quizOptionsMax: 10,
+  explanation: 5000,
+  /** Seconds. */
+  timeLimitMin: 5,
+  timeLimitMax: 3600,
+  /** Bytes of one uploaded image. */
+  imageBytes: 10 * 1024 * 1024,
   roomName: 80,
   roomExtendHoursMax: 7 * 24,
 } as const

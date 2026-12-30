@@ -14,3 +14,5 @@ overrides:
   engine.io: ^6.6.13
   socket.io-parser: ^4.2.7
   ws@8: ^8.23.0
+  # `remark-math` still asks for a version with a known advisory.
+  katex: ^0.19.4

@@ -34,6 +34,7 @@ export const PollVoteSchema = z.object({ pollId: id, optionId: id })
 export const PollIdSchema = z.object({ pollId: id })
 
 export const QuizStartSchema = z.object({ quizId: id })
+/** `answer` is the ID of an option, or the text of an open answer. */
 export const QuizAnswerSchema = z.object({ questionId: id, answer: text(LIMITS.openAnswer) })
 export const QuizControlSchema = nothing
 

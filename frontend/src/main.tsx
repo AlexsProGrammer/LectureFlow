@@ -1,3 +1,5 @@
+// First: it has to run before any schema is built.
+import './lib/zodSetup'
 import '@fontsource/inter'
 import React from 'react'
 import ReactDOM from 'react-dom/client'

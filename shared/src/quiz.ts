@@ -1,0 +1,146 @@
+/**
+ * A complete quiz, as it is saved, exported and imported. The server validates
+ * with these schemas; the editor uses the same ones to mark the wrong fields.
+ */
+import { z } from 'zod'
+import { LIMITS } from './limits.js'
+
+export const QUESTION_TYPES = ['single_choice', 'multiple_choice', 'open_text'] as const
+export type QuestionType = (typeof QUESTION_TYPES)[number]
+
+export const QUIZ_EXPORT_VERSION = 1
+
+/** Why a field was rejected. Each one has a text in both translation files. */
+export const QUIZ_PROBLEMS = [
+  'REQUIRED',
+  'TOO_LONG',
+  'TOO_MANY_QUESTIONS',
+  'TOO_FEW_OPTIONS',
+  'TOO_MANY_OPTIONS',
+  'DUPLICATE_OPTION',
+  'TOO_MANY_CORRECT',
+  'UNKNOWN_CORRECT',
+  'OPEN_TEXT_OPTIONS',
+  'TIME_LIMIT',
+] as const
+export type QuizProblem = (typeof QUIZ_PROBLEMS)[number]
+
+const problem = (code: QuizProblem) => ({ error: code })
+
+/** Markdown keeps its indentation, so only the check looks at the trimmed text. */
+const markdown = (max: number) =>
+  z
+    .string()
+    .max(max, problem('TOO_LONG'))
+    .refine((value) => value.trim().length > 0, problem('REQUIRED'))
+
+/** Option IDs become keys of objects and Redis hashes, hence the narrow alphabet. */
+const optionId = z.string().regex(/^[A-Za-z0-9-]{1,64}$/)
+
+export const QuizTitleSchema = z
+  .string()
+  .trim()
+  .min(1, problem('REQUIRED'))
+  .max(LIMITS.quizTitle, problem('TOO_LONG'))
+
+const questionFields = {
+  type: z.enum(QUESTION_TYPES),
+  content: markdown(LIMITS.questionContent),
+  options: z
+    .array(z.object({ id: optionId, text: markdown(LIMITS.quizOption) }))
+    .max(LIMITS.quizOptionsMax, problem('TOO_MANY_OPTIONS')),
+  /** Empty for a survey question without a right answer. */
+  correctOptionIds: z.array(optionId).max(LIMITS.quizOptionsMax),
+  explanation: z.string().max(LIMITS.explanation, problem('TOO_LONG')).nullable().default(null),
+  timeLimitSeconds: z
+    .number()
+    .int(problem('TIME_LIMIT'))
+    .min(LIMITS.timeLimitMin, problem('TIME_LIMIT'))
+    .max(LIMITS.timeLimitMax, problem('TIME_LIMIT'))
+    .nullable()
+    .default(null),
+}
+
+type QuestionRules = {
+  type: QuestionType
+  options: { id: string; text: string }[]
+  correctOptionIds: string[]
+}
+
+/** The rules that involve more than one field. */
+function checkQuestion({ type, options, correctOptionIds }: QuestionRules, ctx: z.RefinementCtx) {
+  const fail = (path: string, code: QuizProblem) => ctx.addIssue({ code: 'custom', path: [path], message: code })
+  if (type === 'open_text') {
+    if (options.length || correctOptionIds.length) fail('options', 'OPEN_TEXT_OPTIONS')
+    return
+  }
+  if (options.length < 2) fail('options', 'TOO_FEW_OPTIONS')
+  const ids = new Set(options.map((option) => option.id))
+  const texts = new Set(options.map((option) => option.text.trim()))
+  if (ids.size < options.length || texts.size < options.length) fail('options', 'DUPLICATE_OPTION')
+  if (correctOptionIds.some((id) => !ids.has(id)) || new Set(correctOptionIds).size < correctOptionIds.length) {
+    fail('correctOptionIds', 'UNKNOWN_CORRECT')
+  }
+  if (type === 'single_choice' && correctOptionIds.length > 1) fail('correctOptionIds', 'TOO_MANY_CORRECT')
+}
+
+/** A question of a saved quiz. `id` is absent for a new one. */
+export const QuestionSchema = z
+  .object({ id: z.string().max(64).optional(), ...questionFields, mediaId: z.uuid().nullable().default(null) })
+  .superRefine(checkQuestion)
+
+const questionList = <T extends z.ZodType>(question: T) =>
+  z.array(question).max(LIMITS.quizQuestions, problem('TOO_MANY_QUESTIONS'))
+
+export const QuizSaveSchema = z.object({ title: QuizTitleSchema, questions: questionList(QuestionSchema) })
+
+export const QuizUpdateSchema = QuizSaveSchema.extend({
+  /** The value the quiz was loaded with. Saving fails if somebody else saved since. */
+  updatedAt: z.iso.datetime(),
+})
+
+/** The exported file. Images are not part of it. */
+export const QuizFileSchema = z.object({
+  version: z.literal(QUIZ_EXPORT_VERSION),
+  title: QuizTitleSchema,
+  questions: questionList(z.object(questionFields).superRefine(checkQuestion)),
+})
+
+export type QuestionInput = z.input<typeof QuestionSchema>
+export type QuizSaveInput = z.input<typeof QuizSaveSchema>
+export type QuizFile = z.output<typeof QuizFileSchema>
+
+export interface QuizOption {
+  id: string
+  text: string
+}
+
+/** An uploaded image. */
+export interface Media {
+  id: string
+  url: string
+  width: number
+  height: number
+}
+
+export interface Question {
+  id: string
+  type: QuestionType
+  content: string
+  options: QuizOption[]
+  correctOptionIds: string[]
+  explanation: string | null
+  timeLimitSeconds: number | null
+  media: Media | null
+}
+
+export interface Quiz {
+  id: string
+  title: string
+  ownerId: string
+  createdAt: string
+  updatedAt: string
+  questions: Question[]
+}
+
+export type QuizSummary = Omit<Quiz, 'questions'> & { questionCount: number }

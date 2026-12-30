@@ -1,11 +1,9 @@
-import type { QuizQuestion } from "@lectureflow/shared";
+import type { QuizQuestion, QuizSolution } from "@lectureflow/shared";
 import { redis } from "../plugins/redis.js";
 import { toCounts } from "../utils/redisCounts.js";
 import { registerKey } from "./rooms.js";
 
-export interface QuizQuestionData extends QuizQuestion {
-  correct_answer: string | null;
-}
+export type QuizQuestionData = QuizQuestion & QuizSolution;
 
 export interface QuizStateData {
   quizId: string;

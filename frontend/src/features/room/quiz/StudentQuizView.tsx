@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRoomStore } from '../../../store/room'
+import { LazyRichText } from '../../../components/LazyRichText'
+import { Explanation, QuestionBody } from './QuestionBody'
 import { CheckCircle, XCircle, MinusCircle } from 'lucide-react'
 import { LIMITS } from '@lectureflow/shared/limits'
 
@@ -48,7 +50,7 @@ export function StudentQuizView() {
   const isAnswered = quiz.myAnswer !== null
 
   const getResultBadge = () => {
-    if (!quiz.solutionRevealed) return null
+    if (!quiz.solution) return null
     if (!quiz.myAnswer) {
       return (
         <div className="mt-4 flex items-center gap-2 rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-600">
@@ -57,9 +59,9 @@ export function StudentQuizView() {
         </div>
       )
     }
-    // Open-text questions have no correct answer.
-    if (question.type === 'open_text') return null
-    if (quiz.myAnswer === question.correctAnswer) {
+    // Open-text and survey questions have no correct answer.
+    if (!quiz.solution.correctOptionIds.length) return null
+    if (quiz.solution.correctOptionIds.includes(quiz.myAnswer)) {
       return (
         <div className="mt-4 flex items-center gap-2 rounded-lg bg-green-100 px-4 py-2 text-sm font-medium text-green-700">
           <CheckCircle className="h-5 w-5" />
@@ -89,27 +91,17 @@ export function StudentQuizView() {
       <div className="flex-1 overflow-auto p-6">
         <div className="mx-auto max-w-2xl">
           <div className="rounded-2xl bg-white p-6 shadow-sm">
-            <p className="text-lg font-medium text-gray-900">{question.content}</p>
+            <QuestionBody question={question} />
 
-            {question.media?.file_path && (
-              <div className="mt-4">
-                <img
-                  src={question.media.file_path}
-                  alt="Question media"
-                  className="max-h-64 rounded-lg border border-gray-200 object-contain"
-                />
-              </div>
-            )}
-
-            {question.type === 'multiple_choice' && question.options && (
+            {question.type !== 'open_text' && (
               <div className="mt-6 space-y-3">
-                {question.options.map((option, i) => {
-                  const isSelected = quiz.myAnswer === option
+                {question.options.map((option) => {
+                  const isSelected = quiz.myAnswer === option.id
                   const isDisabled = isAnswered
                   return (
                     <button
-                      key={i}
-                      onClick={() => void submitAnswer(question.id, option)}
+                      key={option.id}
+                      onClick={() => void submitAnswer(question.id, option.id)}
                       disabled={isDisabled}
                       className={`w-full rounded-lg border-2 px-4 py-3 text-left text-sm font-medium transition ${
                         isSelected
@@ -117,7 +109,7 @@ export function StudentQuizView() {
                           : 'border-gray-200 bg-white text-gray-700 hover:border-indigo-300'
                       } ${isDisabled ? 'cursor-not-allowed opacity-60' : ''}`}
                     >
-                      {option}
+                      <LazyRichText text={option.text} inline />
                     </button>
                   )
                 })}
@@ -152,6 +144,7 @@ export function StudentQuizView() {
             )}
 
             {getResultBadge()}
+            <Explanation text={quiz.solution?.explanation} />
           </div>
         </div>
       </div>

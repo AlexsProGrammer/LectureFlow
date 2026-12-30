@@ -1,7 +1,9 @@
+import type { Quiz } from "@lectureflow/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ROOM_CODE_PATTERN } from "@lectureflow/shared/limits";
 import { redis } from "../src/plugins/redis.js";
 import { closeExpiredRooms, closeRoom, createRoom, getRoom, onRoomClose } from "../src/services/rooms.js";
+import { choice } from "./quizData.js";
 import { joinRoom, nextEvent, send, startTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
@@ -50,16 +52,15 @@ async function busyRoom(lifetimeMs?: number) {
   await send(hostSocket, "poll:close", { pollId: poll.id });
 
   const headers = owner.headers;
-  const quiz = await t.app.inject({ method: "POST", url: "/api/quizzes", headers, payload: { title: "Q" } });
-  const { id } = quiz.json<{ id: string }>();
-  const question = await t.app.inject({
+  const quiz = await t.app.inject({
     method: "POST",
-    url: `/api/quizzes/${id}/questions`,
+    url: "/api/quizzes",
     headers,
-    payload: { content: "?", options: ["A"] },
+    payload: { title: "Q", questions: [choice("?")] },
   });
+  const { id, questions } = quiz.json<Quiz>();
   await send(hostSocket, "quiz:start", { quizId: id });
-  await send(student, "quiz:answer", { questionId: question.json<{ id: string }>().id, answer: "A" });
+  await send(student, "quiz:answer", { questionId: questions[0].id, answer: "a" });
   return { code, hostSocket, student };
 }
 

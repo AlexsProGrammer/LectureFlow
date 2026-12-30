@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRoomStore } from '../../../store/room'
+import { LazyRichText } from '../../../components/LazyRichText'
+import { Explanation, QuestionBody } from './QuestionBody'
 import { SkipForward, Eye, Square } from 'lucide-react'
 import { StartQuizModal } from './StartQuizModal'
 import { OpenTextFeed } from './OpenTextFeed'
@@ -71,33 +73,26 @@ export function AdminQuizControl() {
       <div className="flex-1 overflow-auto p-6">
         <div className="mx-auto max-w-3xl space-y-6">
           <div className="rounded-2xl bg-white p-6 shadow-sm">
-            <p className="text-lg font-medium text-gray-900">{question.content}</p>
-            {question.media?.file_path && (
-              <div className="mt-4">
-                <img
-                  src={question.media.file_path}
-                  alt="Question media"
-                  className="max-h-48 rounded-lg border border-gray-200 object-contain"
-                />
-              </div>
-            )}
+            <QuestionBody question={question} />
 
-            {question.type === 'multiple_choice' && question.options && (
+            {question.type !== 'open_text' && (
               <div className="mt-4 space-y-2">
-                {question.options.map((option, i) => {
-                  const isCorrect = option === question.correctAnswer
-                  const voteCount = quiz.mcResults?.[option] ?? 0
+                {question.options.map((option) => {
+                  const isCorrect = quiz.solution?.correctOptionIds.includes(option.id)
+                  const voteCount = quiz.mcResults?.[option.id] ?? 0
                   const totalVotes = quiz.mcResults
                     ? Object.values(quiz.mcResults).reduce((sum, v) => sum + v, 0)
                     : 0
                   const percentage = totalVotes > 0 ? (voteCount / totalVotes) * 100 : 0
 
                   return (
-                    <div key={i} className="relative">
+                    <div key={option.id} className="relative">
                       <div className="flex items-center justify-between rounded-lg border border-gray-200 bg-white px-4 py-3">
-                        <span className="text-sm font-medium text-gray-700">{option}</span>
-                        <div className="flex items-center gap-2">
-                          {quiz.solutionRevealed && isCorrect && (
+                        <span className="min-w-0 text-sm font-medium text-gray-700">
+                          <LazyRichText text={option.text} inline />
+                        </span>
+                        <div className="flex shrink-0 items-center gap-2 pl-2">
+                          {isCorrect && (
                             <span className="rounded bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
                               {t('room.quiz.result.correct')}
                             </span>
@@ -123,6 +118,7 @@ export function AdminQuizControl() {
                 )}
               </div>
             )}
+            <Explanation text={quiz.solution?.explanation} />
           </div>
 
           {question.type === 'open_text' && <OpenTextFeed />}

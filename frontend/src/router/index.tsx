@@ -9,7 +9,11 @@ import { AdminDashboardPage } from '../pages/AdminDashboardPage'
 import { AdminAccountPage } from '../pages/AdminAccountPage'
 import { AdminSetupPage } from '../pages/AdminSetupPage'
 import { QuizList } from '../features/admin/QuizList'
-import { QuizEditor } from '../features/admin/QuizEditor'
+
+// Only hosts need the editor and its validation rules.
+const quizEditor = async () => ({
+  Component: (await import('../features/admin/editor/QuizEditorPage')).QuizEditorPage,
+})
 
 export const router = createBrowserRouter([
   {
@@ -55,11 +59,11 @@ export const router = createBrowserRouter([
           },
           {
             path: 'quizzes/new',
-            element: <QuizEditor />,
+            lazy: quizEditor,
           },
           {
             path: 'quizzes/:quizId/edit',
-            element: <QuizEditor />,
+            lazy: quizEditor,
           },
         ],
       },

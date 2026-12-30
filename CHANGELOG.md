@@ -3,6 +3,44 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-30
+
+Quiz editor and media. Saved quiz results are still unfinished.
+
+### Upgrading from 0.6.0
+
+- End running quizzes before the update.
+- The database is converted automatically: questions keep their order, options and correct answer. "Multiple choice" becomes "One correct answer".
+- **Images uploaded before are no longer attached to their questions.** They were never checked, so upload them again. The old files stay in the uploads folder.
+- The quiz API has changed, and the CSV export of quizzes is gone. Scripts using the old routes need to be updated.
+
+### Added
+
+- Questions with several correct answers, survey questions without a right answer, and an explanation shown with the solution.
+- Markdown with code highlighting and formulas in questions, options and explanations.
+- A new editor with preview, reordering and duplicating of questions, image upload with progress, messages at the wrong field, and a warning before unsaved changes are lost.
+- Copy, export, import and search of quizzes.
+
+### Changed
+
+- A quiz is loaded and saved as a whole, in one step. Saving keeps the order of the questions.
+- If someone else saved in the meantime, nothing is overwritten: reload, or save as a copy.
+- Images are rewritten as WebP, at most 2000 px wide.
+- Another user's quiz is now reported as "not found".
+
+### Fixed
+
+- Questions could change their order after editing, and questions without text were silently dropped.
+- Renaming an option lost the mark of the correct answer.
+- Only the image of the first question was shown in a live quiz.
+- The logout button of the admin area covered the bottom of long pages.
+
+### Security
+
+- Only real PNG, JPEG, WebP and GIF images are accepted, never SVG. Every upload is re-encoded, which removes hidden content and metadata such as GPS positions.
+- Images in Markdown are not shown, so that no other server learns the address of a student.
+- Uploads are limited to 10 MB each and 30 per 10 minutes. Unused images are deleted after a day.
+
 ## [0.6.0] - 2026-12-30
 
 Chat and polls. Saved quiz results are still unfinished.

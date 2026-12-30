@@ -37,7 +37,7 @@ export function AdminLayout() {
 
   return (
     <div className="flex min-h-screen bg-gray-50">
-      <aside className="w-64 border-r border-gray-200 bg-white">
+      <aside className="relative w-64 shrink-0 border-r border-gray-200 bg-white">
         <div className="flex h-16 items-center border-b border-gray-200 px-6">
           <span className="text-lg font-bold text-gray-900">{instanceName}</span>
           {user.role === 'superadmin' && (
@@ -82,7 +82,7 @@ export function AdminLayout() {
         </div>
       </aside>
 
-      <main className="flex-1">
+      <main className="min-w-0 flex-1">
         <Outlet />
       </main>
     </div>

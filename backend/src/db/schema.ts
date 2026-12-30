@@ -1,7 +1,5 @@
-import { pgTable, uuid, varchar, boolean, char, text, jsonb, timestamp, pgEnum } from "drizzle-orm/pg-core";
-
-export const questionTypeEnum = pgEnum("question_type", ["multiple_choice", "open_text"]);
-export const mediaTypeEnum = pgEnum("media_type", ["image", "document"]);
+import { pgTable, uuid, varchar, boolean, char, text, jsonb, timestamp, integer, index } from "drizzle-orm/pg-core";
+import type { QuestionType, QuizOption } from "@lectureflow/shared";
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -27,34 +25,52 @@ export const sessions = pgTable("sessions", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
+/** Millisecond precision, so that a value survives the round trip through JSON. */
+const moment = (name: string) => timestamp(name, { withTimezone: true, precision: 3 }).notNull().defaultNow();
+
 export const quizzes = pgTable("quizzes", {
   id: uuid("id").primaryKey().defaultRandom(),
   ownerId: uuid("owner_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  title: varchar("title", { length: 255 }).notNull(),
-  created_at: timestamp("created_at").notNull().defaultNow(),
+  title: varchar("title", { length: 200 }).notNull(),
+  createdAt: moment("created_at"),
+  updatedAt: moment("updated_at"),
 });
 
-export const questions = pgTable("questions", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  quiz_id: uuid("quiz_id")
-    .notNull()
-    .references(() => quizzes.id, { onDelete: "cascade" }),
-  type: questionTypeEnum("type").notNull().default("multiple_choice"),
-  content: text("content").notNull(),
-  options: jsonb("options"),
-  correct_answer: varchar("correct_answer", { length: 500 }),
-});
-
+/** An uploaded image. It belongs to a user, so it can exist before its question is saved. */
 export const media = pgTable("media", {
   id: uuid("id").primaryKey().defaultRandom(),
-  question_id: uuid("question_id")
+  ownerId: uuid("owner_id")
     .notNull()
-    .references(() => questions.id, { onDelete: "cascade" }),
-  file_path: varchar("file_path", { length: 500 }).notNull(),
-  type: mediaTypeEnum("type").notNull().default("image"),
+    .references(() => users.id, { onDelete: "cascade" }),
+  filename: varchar("filename", { length: 100 }).notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
+  createdAt: moment("created_at"),
 });
+
+export const questions = pgTable(
+  "questions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    quizId: uuid("quiz_id")
+      .notNull()
+      .references(() => quizzes.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    /** One of `QUESTION_TYPES`, checked in the application. */
+    type: varchar("type", { length: 20 }).$type<QuestionType>().notNull(),
+    /** Markdown, as are the options and the explanation. */
+    content: text("content").notNull(),
+    options: jsonb("options").$type<QuizOption[]>().notNull(),
+    correctOptionIds: jsonb("correct_option_ids").$type<string[]>().notNull(),
+    explanation: text("explanation"),
+    timeLimitSeconds: integer("time_limit_seconds"),
+    mediaId: uuid("media_id").references(() => media.id, { onDelete: "set null" }),
+  },
+  (table) => [index("questions_quiz_position_idx").on(table.quizId, table.position)],
+);
 
 export const quizResults = pgTable("quiz_results", {
   id: uuid("id").primaryKey().defaultRandom(),

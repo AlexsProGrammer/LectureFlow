@@ -27,6 +27,16 @@ In the room, students ask questions in the chat, reply to each other and vote in
 
 Students need no account. Their browser keeps a random identity per room, which nobody else gets to see.
 
+## Quizzes
+
+Create quizzes under **Quizzes** before the lecture, then start one in a room. A question has one correct answer, several, or none (survey), or asks for free text.
+
+Questions, options and explanations are Markdown: `` `inline code` ``, fenced code blocks with a language such as `java`, and formulas as `$a^2$` or `$$…$$`. Write a real dollar sign as `\$`. Images are uploaded with the question (PNG, JPEG, WebP or GIF, up to 10 MB); images linked in the text are not shown.
+
+A quiz can be exported as a JSON file and imported again. Images are not part of that file.
+
+In the live quiz a participant currently chooses **one** option, also where several are correct.
+
 ## Settings
 
 | Name | Required | Meaning |

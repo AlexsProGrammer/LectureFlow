@@ -1,6 +1,7 @@
 /** Types of everything that travels over the socket. Types only, no runtime code. */
 import type { z } from 'zod'
 import type { ErrorCode } from './errors.js'
+import type { Media, QuestionType, QuizOption } from './quiz.js'
 import type * as schemas from './schemas.js'
 
 export type Role = 'host' | 'participant'
@@ -53,12 +54,19 @@ export interface Poll {
   total: number | null
 }
 
+/** What participants may know about a question. */
 export interface QuizQuestion {
   id: string
-  type: 'multiple_choice' | 'open_text'
+  type: QuestionType
   content: string
-  options: string[] | null
-  media: { id: string; file_path: string; type: string } | null
+  options: QuizOption[]
+  media: Pick<Media, 'url' | 'width' | 'height'> | null
+}
+
+export interface QuizSolution {
+  /** Empty for open text and survey questions. */
+  correctOptionIds: string[]
+  explanation: string | null
 }
 
 export interface QuizSnapshot {
@@ -69,8 +77,8 @@ export interface QuizSnapshot {
   totalQuestions: number
   finished: boolean
   /** Present once the host has revealed the solution. */
-  solution: { correctAnswer: string | null } | null
-  /** The receiver's own answer to the current question. */
+  solution: QuizSolution | null
+  /** The receiver's own answer to the current question: an option ID or the text. */
   myAnswer: string | null
   /** Hosts always see these, participants only after the solution was revealed. */
   mcResults: Record<string, number> | null
@@ -99,11 +107,11 @@ export type QuizQuestionChanged =
   | { finished?: false; question: QuizQuestion; currentQuestionIndex: number; totalQuestions: number }
 
 export type QuizAnswers =
-  | { questionId: string; type: 'multiple_choice'; results: Record<string, number> }
+  | { questionId: string; type: 'choice'; results: Record<string, number> }
   | { questionId: string; type: 'open_text'; answers: string[] }
 
-export type QuizRevealed = { questionId: string; correctAnswer: string | null } & (
-  | { type: 'multiple_choice'; results: Record<string, number> }
+export type QuizRevealed = { questionId: string } & QuizSolution & (
+  | { type: 'choice'; results: Record<string, number> }
   | { type: 'open_text'; results: string[] }
 )
 

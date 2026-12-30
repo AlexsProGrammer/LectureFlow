@@ -46,25 +46,30 @@ async function createQuiz(request: APIRequestContext) {
     data: { username: USERNAME, password: PASSWORD },
   })
   expect(login.status()).toBe(200)
-  const quiz = await request.post(`${API_URL}/api/quizzes`, { headers, data: { title: 'E2E quiz' } })
-  const { id } = await quiz.json()
-  const add = async (data: object) => {
-    const res = await request.post(`${API_URL}/api/quizzes/${id}/questions`, { headers, data })
-    return (await res.json()).id as string
-  }
-  const choiceId = await add({
-    content: 'Capital of France?',
-    options: ['Paris', 'Rome'],
-    correct_answer: 'Paris',
-  })
-  await add({ type: 'open_text', content: 'Why?' })
-  const upload = await request.post(`${API_URL}/api/upload`, {
+  // The server reads exactly one file.
+  const upload = await request.post(`${API_URL}/api/media`, {
     headers,
-    // The server reads `question_id` only if it comes before the file.
-    multipart: { question_id: choiceId, file: { name: 'pixel.png', mimeType: 'image/png', buffer: IMAGE } },
+    multipart: { file: { name: 'pixel.png', mimeType: 'image/png', buffer: IMAGE } },
   })
   expect(upload.status()).toBe(201)
-  return { choiceId }
+  const { id: mediaId } = await upload.json()
+  const options = [
+    { id: 'paris', text: 'Paris' },
+    { id: 'rome', text: 'Rome' },
+  ]
+  const quiz = await request.post(`${API_URL}/api/quizzes`, {
+    headers,
+    data: {
+      title: 'E2E quiz',
+      questions: [
+        { type: 'single_choice', content: 'Capital of France?', options, correctOptionIds: ['paris'], mediaId },
+        { type: 'open_text', content: 'Why?', options: [], correctOptionIds: [] },
+      ],
+    },
+  })
+  expect(quiz.status()).toBe(201)
+  const { questions } = await quiz.json()
+  return { choiceId: questions[0].id as string }
 }
 
 const violations: string[] = []
@@ -160,7 +165,10 @@ test('a host and two students run a full session', async ({ browser, page: dashb
   const markup = '<img src=x onerror=alert(1)>'
   await anna.getByPlaceholder(de.room.chatwall.placeholder).fill(markup)
   await anna.getByPlaceholder(de.room.chatwall.placeholder).press('Enter')
-  for (const page of [anna, ben, host]) await expect(page.getByText(markup)).toBeVisible()
+  // The paragraph: the sender's input may still hold the text for a moment.
+  for (const page of [anna, ben, host]) {
+    await expect(page.getByRole('paragraph').filter({ hasText: markup })).toBeVisible()
+  }
   await expect(host.locator('img[src="x"]')).toHaveCount(0)
 
   // A reply, the host's answer mark, then the host removes the whole thread.
@@ -210,7 +218,7 @@ test('a host and two students run a full session', async ({ browser, page: dashb
   await expect(anna.getByText(quizText.answerSent)).toBeVisible()
 
   const voters = await Promise.all(
-    Array.from({ length: 4 }, () => voteWithoutBrowser(code, choiceId, 'Paris')),
+    Array.from({ length: 4 }, () => voteWithoutBrowser(code, choiceId, 'paris')),
   )
   await expect(host.getByText('5 (83%)')).toBeVisible()
   await expect(host.getByText('1 (17%)')).toBeVisible()
@@ -245,7 +253,7 @@ test('a host and two students run a full session', async ({ browser, page: dashb
   const results = await savedResults(code)
   expect(results).toEqual(
     expect.arrayContaining([
-      { votes: { Paris: 5, Rome: 1 } },
+      { votes: { paris: 5, rome: 1 } },
       { openTextAnswers: ['Because', 'No idea'] },
     ]),
   )

@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import {
   QuizAnswerSchema,
   QuizControlSchema,
@@ -6,10 +5,8 @@ import {
   type QuizRevealed,
   type QuizSnapshot,
 } from "@lectureflow/shared";
-import { db } from "../db/index.js";
-import { media, questions } from "../db/schema.js";
 import { AppError } from "../lib/errors.js";
-import { requireQuiz } from "../services/quizAccess.js";
+import { getQuiz } from "../services/quizzes.js";
 import {
   addChoiceAnswer,
   addTextAnswer,
@@ -34,12 +31,14 @@ import { channels, type AppSocket } from "./types.js";
 
 const CONTROL_LIMIT = { max: 30, seconds: 10 };
 
+const solutionOf = ({ correctOptionIds, explanation }: QuizQuestionData) => ({ correctOptionIds, explanation });
+
 export async function quizSnapshot(room: Room, viewer: Viewer): Promise<QuizSnapshot | null> {
   const state = await getQuizState(room.code);
   const question = state?.questions[state.currentQuestionIndex];
   if (!state || !question) return null;
   const sees = viewer.role === "host" || state.revealed;
-  const choice = question.type === "multiple_choice";
+  const choice = question.type !== "open_text";
   return {
     quizId: state.quizId,
     title: state.title,
@@ -47,7 +46,7 @@ export async function quizSnapshot(room: Room, viewer: Viewer): Promise<QuizSnap
     currentQuestionIndex: state.currentQuestionIndex,
     totalQuestions: state.questions.length,
     finished: state.finished,
-    solution: state.revealed ? { correctAnswer: question.correct_answer } : null,
+    solution: state.revealed ? solutionOf(question) : null,
     myAnswer: await getOwnAnswer(room.code, question.id, viewer.participantId),
     mcResults: sees && choice ? await getQuestionAnswers(room.code, question.id) : null,
     openTextAnswers: sees && !choice ? await getOpenTextAnswers(room.code, question.id) : [],
@@ -62,33 +61,18 @@ async function requireState(code: string): Promise<{ state: QuizStateData; curre
   return { state, current };
 }
 
-async function loadQuestions(quizId: string): Promise<QuizQuestionData[]> {
-  const rows = await db.select().from(questions).where(eq(questions.quiz_id, quizId));
-  const mediaRecords = rows.length
-    ? await db.select().from(media).where(eq(media.question_id, rows[0].id))
-    : [];
-  return rows.map((q) => {
-    const file = mediaRecords.find((m) => m.question_id === q.id);
-    return {
-      id: q.id,
-      type: q.type,
-      content: q.content,
-      options: q.options as string[] | null,
-      correct_answer: q.correct_answer,
-      media: file ? { id: file.id, file_path: file.file_path, type: file.type } : null,
-    };
-  });
-}
-
 export function registerQuizEvents(socket: AppSocket) {
   handle(
     socket,
     "quiz:start",
     { schema: QuizStartSchema, role: "host", limit: { max: 10, seconds: 60 } },
     async ({ io, room, user }, { quizId }) => {
-      const quiz = await requireQuiz(quizId, user!);
-      const quizQuestions = await loadQuestions(quiz.id);
-      if (quizQuestions.length === 0) throw new AppError("QUIZ_EMPTY", 409);
+      const quiz = await getQuiz(quizId, user!);
+      if (quiz.questions.length === 0) throw new AppError("QUIZ_EMPTY", 409);
+      const quizQuestions: QuizQuestionData[] = quiz.questions.map(({ media, timeLimitSeconds: _, ...question }) => ({
+        ...question,
+        media: media && { url: media.url, width: media.width, height: media.height },
+      }));
 
       await initQuiz(room.code, quiz.id, quiz.title, quizQuestions);
       io.to(channels.all(room.code)).emit("quiz:started", {
@@ -111,11 +95,11 @@ export function registerQuizEvents(socket: AppSocket) {
       if (state.finished || current.id !== questionId) throw new AppError("QUESTION_NOT_ACTIVE", 409);
       const host = io.to(channels.host(room.code));
 
-      if (current.type === "multiple_choice") {
-        if (!current.options?.includes(answer)) throw new AppError("VALIDATION_FAILED", 400);
+      if (current.type !== "open_text") {
+        if (!current.options.some((option) => option.id === answer)) throw new AppError("INVALID_OPTION", 400);
         await addChoiceAnswer(room.code, questionId, participantId, answer);
         const results = await getQuestionAnswers(room.code, questionId);
-        host.emit("quiz:answers", { questionId, type: "multiple_choice", results });
+        host.emit("quiz:answers", { questionId, type: "choice", results });
       } else {
         await addTextAnswer(room.code, questionId, participantId, answer);
         const answers = await getOpenTextAnswers(room.code, questionId);
@@ -156,11 +140,11 @@ export function registerQuizEvents(socket: AppSocket) {
     async ({ io, room }) => {
       const { current } = await requireState(room.code);
       await setRevealed(room.code);
-      const shared = { questionId: current.id, correctAnswer: current.correct_answer };
+      const shared = { questionId: current.id, ...solutionOf(current) };
       const revealed: QuizRevealed =
-        current.type === "multiple_choice"
-          ? { ...shared, type: current.type, results: await getQuestionAnswers(room.code, current.id) }
-          : { ...shared, type: current.type, results: await getOpenTextAnswers(room.code, current.id) };
+        current.type !== "open_text"
+          ? { ...shared, type: "choice", results: await getQuestionAnswers(room.code, current.id) }
+          : { ...shared, type: "open_text", results: await getOpenTextAnswers(room.code, current.id) };
       io.to(channels.all(room.code)).emit("quiz:revealed", revealed);
       return {};
     },

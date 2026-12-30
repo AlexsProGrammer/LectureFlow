@@ -33,9 +33,9 @@ export const createQuizSlice: Slice<QuizSlice> = (set, get) => ({
 })
 
 const unanswered = (question: PublicQuestion) => ({
-  currentQuestion: { ...question, correctAnswer: null },
+  currentQuestion: question,
   myAnswer: null,
-  solutionRevealed: false,
+  solution: null,
   quizEnded: false,
   mcResults: null,
   openTextAnswers: [],
@@ -43,11 +43,10 @@ const unanswered = (question: PublicQuestion) => ({
 
 export function quizFromSnapshot(snapshot: QuizSnapshot | null): QuizState | null {
   if (!snapshot) return null
-  const { question, solution, finished, ...rest } = snapshot
+  const { question, finished, ...rest } = snapshot
   return {
     ...rest,
-    currentQuestion: finished ? null : { ...question, correctAnswer: solution?.correctAnswer ?? null },
-    solutionRevealed: solution !== null,
+    currentQuestion: finished ? null : question,
     quizEnded: finished,
   }
 }
@@ -56,7 +55,7 @@ export function listenToQuiz(socket: RoomSocket, set: SetRoom) {
   socket.on('quiz:started', ({ question, ...started }) => {
     set(({ quiz }) => {
       // Already part of the snapshot: keep the answer.
-      if (quiz?.quizId === started.quizId && quiz.currentQuestion?.id === question.id && !quiz.solutionRevealed) {
+      if (quiz?.quizId === started.quizId && quiz.currentQuestion?.id === question.id && !quiz.solution) {
         return {}
       }
       return { quiz: { ...started, ...unanswered(question) } }
@@ -75,7 +74,7 @@ export function listenToQuiz(socket: RoomSocket, set: SetRoom) {
     set(({ quiz }) => {
       if (quiz?.currentQuestion?.id !== update.questionId) return {}
       // Answers are only added, so fewer of them means an older event.
-      if (update.type === 'multiple_choice') {
+      if (update.type === 'choice') {
         return votes(update.results) >= votes(quiz.mcResults ?? {}) ? { quiz: { ...quiz, mcResults: update.results } } : {}
       }
       return update.answers.length >= quiz.openTextAnswers.length
@@ -89,9 +88,8 @@ export function listenToQuiz(socket: RoomSocket, set: SetRoom) {
       return {
         quiz: {
           ...quiz,
-          solutionRevealed: true,
-          currentQuestion: { ...quiz.currentQuestion, correctAnswer: revealed.correctAnswer },
-          mcResults: revealed.type === 'multiple_choice' ? revealed.results : null,
+          solution: { correctOptionIds: revealed.correctOptionIds, explanation: revealed.explanation },
+          mcResults: revealed.type === 'choice' ? revealed.results : null,
           openTextAnswers: revealed.type === 'open_text' ? revealed.results : [],
         },
       }

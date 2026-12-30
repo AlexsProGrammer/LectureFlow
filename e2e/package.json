@@ -1,6 +1,6 @@
 {
   "name": "@lectureflow/e2e",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,6 +11,7 @@
     "@playwright/test": "^1.66.1",
     "@types/node": "^22.15.29",
     "@types/pg": "^8.15.5",
+    "ioredis": "^5.11.1",
     "pg": "^8.16.3",
     "socket.io-client": "^4.8.4",
     "typescript": "^5.8.3"

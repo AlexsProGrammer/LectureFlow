@@ -8,7 +8,7 @@ export async function flushQuizResults(roomCode: string, state: QuizStateData): 
   for (const question of questionsToFlush) {
     let aggregated_results: Record<string, unknown>;
 
-    if (question.type === "multiple_choice") {
+    if (question.type !== "open_text") {
       const votes = await getQuestionAnswers(roomCode, question.id);
       aggregated_results = { votes };
     } else {

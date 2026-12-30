@@ -8,6 +8,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    // Small fonts of KaTeX would become `data:` URLs, which the security policy forbids.
+    build: { assetsInlineLimit: (file: string) => (/\.(woff2?|ttf)$/.test(file) ? false : undefined) },
     server: {
       port: 5173,
       // Takes the role Caddy has in production. `changeOrigin` stays off so the

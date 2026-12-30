@@ -2,13 +2,8 @@ import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRoomStore } from '../../../store/room'
 import { X, Search, Loader2 } from 'lucide-react'
+import type { QuizSummary } from '@lectureflow/shared/quiz'
 import api from '../../../lib/api'
-
-interface Quiz {
-  id: string
-  title: string
-  created_at: string
-}
 
 interface StartQuizModalProps {
   open: boolean
@@ -18,7 +13,7 @@ interface StartQuizModalProps {
 export function StartQuizModal({ open, onClose }: StartQuizModalProps) {
   const { t } = useTranslation()
   const startQuiz = useRoomStore((state) => state.startQuiz)
-  const [quizzes, setQuizzes] = useState<Quiz[]>([])
+  const [quizzes, setQuizzes] = useState<QuizSummary[]>([])
   const [loading, setLoading] = useState(false)
   const [search, setSearch] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -93,7 +88,7 @@ export function StartQuizModal({ open, onClose }: StartQuizModalProps) {
               >
                 <span>{quiz.title}</span>
                 <span className="ml-2 text-xs text-gray-400">
-                  {new Date(quiz.created_at).toLocaleDateString()}
+                  {new Date(quiz.updatedAt).toLocaleDateString()}
                 </span>
               </button>
             ))}
