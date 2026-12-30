@@ -10,8 +10,7 @@
     "dev:frontend": "pnpm --filter @lectureflow/frontend dev",
     "db:generate": "pnpm --filter @lectureflow/backend db:generate",
     "db:push": "pnpm --filter @lectureflow/backend db:push",
-    "db:migrate": "pnpm --filter @lectureflow/backend db:migrate",
-    "db:seed": "pnpm --filter @lectureflow/backend db:seed"
+    "db:migrate": "pnpm --filter @lectureflow/backend db:migrate"
   },
   "pnpm": {
     "onlyBuiltDependencies": ["bcrypt"]

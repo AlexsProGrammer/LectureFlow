@@ -86,13 +86,6 @@ export async function getOpenTextAnswers(
   return redis.lrange(`quiz_open_answers:${roomCode}:${questionId}`, 0, -1);
 }
 
-export async function setQuizStatus(
-  roomCode: string,
-  status: "active" | "ended"
-): Promise<void> {
-  await redis.hset(`quiz_state:${roomCode}`, "status", status);
-}
-
 export async function deleteQuizState(roomCode: string): Promise<void> {
   const stateKeys = await redis.keys(`quiz_state:${roomCode}`);
   const answerKeys = await redis.keys(`quiz_answers:${roomCode}:*`);
