@@ -10,6 +10,7 @@ interface RoomStore {
   polls: Poll[]
   mySessionId: string | null
   roomCode: string | null
+  lastError: string | null
   votedPolls: string[]
   quiz: QuizState | null
   connectToRoom: (code: string) => void
@@ -62,27 +63,35 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
   polls: [],
   mySessionId: null,
   roomCode: null,
+  lastError: null,
   votedPolls: getVotedPolls(),
   quiz: null,
 
   connectToRoom: (code: string) => {
     const existing = get().socket
     if (existing) existing.disconnect()
+    set({ lastError: null })
 
     const baseUrl = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:3000'
     const token = useAuthStore.getState().token
     const sessionId = getSessionId()
 
     const socket = io(baseUrl, {
-      autoConnect: true,
+      autoConnect: false,
       auth: {
         sessionId,
         token,
       },
     })
 
+    // Registered before connecting so that no server error is missed.
+    socket.on('error', ({ message }: { message: string }) => {
+      set({ lastError: message })
+    })
+
+    // Runs again after every reconnect, so the room is rejoined automatically.
     socket.on('connect', () => {
-      set({ isConnected: true })
+      socket.emit('join_room', { code })
     })
 
     socket.on('disconnect', () => {
@@ -254,6 +263,7 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
     })
 
     set({ socket })
+    socket.connect()
   },
 
   disconnect: () => {
@@ -261,7 +271,7 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
     if (socket) {
       socket.disconnect()
     }
-    set({ socket: null, isConnected: false, messages: [], polls: [], roomCode: null, mySessionId: null, quiz: null })
+    set({ socket: null, isConnected: false, messages: [], polls: [], roomCode: null, mySessionId: null, quiz: null, lastError: null })
   },
 
   sendMessage: (content: string) => {

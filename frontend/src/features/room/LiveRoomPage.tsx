@@ -18,7 +18,7 @@ export function LiveRoomPage() {
   const isConnected = useRoomStore((state) => state.isConnected)
   const quiz = useRoomStore((state) => state.quiz)
   const isSuperAdmin = useAuthStore((state) => state.isSuperAdmin)
-  const [error, setError] = useState<string | null>(null)
+  const lastError = useRoomStore((state) => state.lastError)
   const [activeTab, setActiveTab] = useState<'chatwall' | 'quiz'>('chatwall')
 
   useEffect(() => {
@@ -34,26 +34,7 @@ export function LiveRoomPage() {
     }
   }, [code, connectToRoom, disconnect, navigate])
 
-  useEffect(() => {
-    if (code) {
-      const socket = useRoomStore.getState().socket
-      if (!socket) return
-
-      const handleError = ({ message }: { message: string }) => {
-        if (message === 'Room not found or expired') {
-          setError(message)
-        }
-      }
-
-      socket.on('error', handleError)
-
-      return () => {
-        socket.off('error', handleError)
-      }
-    }
-  }, [code])
-
-  if (error) {
+  if (lastError === 'Room not found or expired') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
         <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl text-center">
