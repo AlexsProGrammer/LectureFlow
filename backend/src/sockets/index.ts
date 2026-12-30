@@ -8,6 +8,7 @@ import { registerRoomEvents } from "./room.events.js";
 import { registerQuizEvents } from "./quiz.events.js";
 import { registerChatEvents } from "./chat.events.js";
 import { registerPollEvents } from "./poll.events.js";
+import { registerPresentEvents, sendPresent } from "./present.events.js";
 import { authenticateSocket } from "./auth.js";
 import { ignoreClientErrors, onDisconnect } from "./handler.js";
 import { announceParticipants } from "./presence.js";
@@ -67,9 +68,14 @@ export function initWebSockets(server: HttpServer, redisClient: Redis, app: Fast
     registerChatEvents(socket);
     registerPollEvents(socket);
     registerQuizEvents(socket);
+    registerPresentEvents(socket);
     onDisconnect(socket, () => {
       const { room, role } = socket.data;
       if (room && role === "participant") announceParticipants(io, room.code);
+      // The host sees whether a projector is connected.
+      if (room && role === "presenter") {
+        sendPresent(io, room.code).catch((err: Error) => console.error("present update failed:", err.message));
+      }
     });
   });
 

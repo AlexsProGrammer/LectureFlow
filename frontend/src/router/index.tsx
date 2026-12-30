@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-do
 import { ErrorPage } from '../components/ErrorPage'
 import { Spinner } from '../components/ui/States'
 import { LobbyPage } from '../pages/LobbyPage'
+import { ShortLink } from './ShortLink'
 
 /**
  * Only the start page is part of the first download. A student needs the room
@@ -16,6 +17,8 @@ const shared = { errorElement: <ErrorPage />, hydrateFallbackElement: <Spinner /
 export const router = createBrowserRouter([
   { path: '/', element: <LobbyPage />, ...shared },
   { path: '/room/:code', lazy: lazy(() => import('../features/room/LiveRoomPage'), 'LiveRoomPage'), ...shared },
+  { path: '/room/:code/present', lazy: lazy(() => import('../features/present/PresenterPage'), 'PresenterPage'), ...shared },
+  { path: '/j/:code', element: <ShortLink />, ...shared },
   { path: '/register', lazy: lazy(() => import('../pages/RegisterPage'), 'RegisterPage'), ...shared },
   { path: '/verify', lazy: lazy(() => import('../pages/VerifyPage'), 'VerifyPage'), ...shared },
   { path: '/forgot', lazy: lazy(() => import('../pages/ForgotPage'), 'ForgotPage'), ...shared },

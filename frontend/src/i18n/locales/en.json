@@ -1,15 +1,18 @@
 {
   "lobby": {
     "subtitle": "Join a Session",
-    "enterCode": "Enter 6-digit code",
+    "enterCode": "Enter the room code",
     "join": "Join",
     "codeRequired": "Please enter a code",
-    "codeInvalid": "Code must be 6 characters",
+    "codeInvalid": "A code has 6 characters, without 0, 1, I, L and O",
     "createRoom": "Create a room",
     "login": "Log in",
     "register": "Register",
     "dashboard": "My dashboard",
-    "codeExample": "ABC234"
+    "codeExample": "K7M PQ2",
+    "unknownCode": "There is no room with this code. Check it and try again.",
+    "recent": "Recently visited",
+    "clearRecent": "Clear"
   },
   "admin": {
     "login": {
@@ -26,7 +29,6 @@
       "noRooms": "No active rooms",
       "totalQuizzes": "Quizzes",
       "joinRoom": "Join Room",
-      "roomCreated": "Room created",
       "roomCode": "Room Code",
       "roomName": "Room name (optional)",
       "rename": "Rename",
@@ -346,7 +348,8 @@
       "secondsLeft_one": "{{count}} second left",
       "secondsLeft_other": "{{count}} seconds left",
       "score_one": "You answered {{correct}} of {{count}} question correctly.",
-      "score_other": "You answered {{correct}} of {{count}} questions correctly."
+      "score_other": "You answered {{correct}} of {{count}} questions correctly.",
+      "startReady": "Start “{{title}}”"
     },
     "closed": "This room has ended",
     "reconnecting": "Connection lost. Trying again...",
@@ -423,13 +426,11 @@
     "USER_NOT_FOUND": "This user no longer exists"
   },
   "guest": {
-    "created": "Your room is ready",
     "warning": "Only this browser can control the room. Save the host link.",
     "linkHint": "Whoever has the link controls the room. Do not share it with participants; they only need the code.",
     "hostLink": "Host link",
     "copy": "Copy host link",
     "copied": "Link copied",
-    "open": "Open the room",
     "needsAccount": "Quizzes and saved results need an account. Chat and polls work without one."
   },
   "account": {
@@ -461,5 +462,50 @@
     "title": "Set a new password",
     "submit": "Save password",
     "done": "The password is set. You can log in now."
+  },
+  "create": {
+    "title": "Create a room",
+    "quiz": "Prepare a quiz (optional)",
+    "noQuiz": "No quiz",
+    "submit": "Create"
+  },
+  "share": {
+    "button": "Invite",
+    "title": "Invite to the room",
+    "qr": "QR code with the address of the room",
+    "link": "Link for participants",
+    "linkHint": "Anyone with this link can join.",
+    "copyLink": "Copy link",
+    "copyCode": "Copy code",
+    "codeCopied": "Code copied",
+    "download": "QR code as image",
+    "share": "Share"
+  },
+  "present": {
+    "open": "Presenter view",
+    "connected": "Projector connected",
+    "notConnected": "No projector",
+    "shows": "The projector shows",
+    "views": {
+      "join": "Join",
+      "quiz": "Quiz",
+      "poll": "Poll",
+      "chat": "Chat",
+      "blank": "Blank"
+    },
+    "options": "Projector settings",
+    "textSize": "Text size",
+    "zoomIn": "Larger text",
+    "zoomOut": "Smaller text",
+    "showChat": "Show new questions beside it",
+    "auto": "Switch when a quiz or poll starts",
+    "keys": "Keyboard: space or right arrow for the next quiz step, B for a blank screen.",
+    "show": "Show on projector",
+    "showAnswer": "Show the answer “{{answer}}” on the projector",
+    "joinAt": "Join at",
+    "answered_one": "{{count}} answered",
+    "answered_other": "{{count}} answered",
+    "fullscreen": "Full screen",
+    "denied": "Only the host of this room can open the presenter view."
   }
 }

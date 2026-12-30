@@ -1,66 +1,56 @@
-import { useState, type FormEvent } from 'react'
+import { lazy, Suspense, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { CenteredPage } from '../components/CenteredPage'
-import { SecretLink } from '../components/SecretLink'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Field'
 import { buttonClass } from '../components/ui/styles'
-import api from '../lib/api'
-import { hostLink, saveHostKey } from '../lib/storage'
+import { canCreateRooms } from '../lib/access'
+import { parseRoomInput } from '../lib/roomCode'
+import { saveHostKey } from '../lib/storage'
 import { useFormError } from '../lib/useFormError'
 import { useTitle } from '../lib/useTitle'
 import { useAuthStore } from '../store/useAuthStore'
 import { useConfigStore } from '../store/useConfigStore'
+import { RecentRooms } from './RecentRooms'
+
+const CreateRoomDialog = lazy(async () => ({
+  default: (await import('../features/join/CreateRoomDialog')).CreateRoomDialog,
+}))
 
 export function LobbyPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { instanceName, loaded, loginEnabled, registrationMode, roomCreation } = useConfigStore()
   const user = useAuthStore((state) => state.user)
-  /** A room just created without an account: its key is shown once. */
-  const [created, setCreated] = useState<{ code: string; hostKey: string } | null>(null)
+  /** A code that led nowhere comes back here to be corrected. */
+  const unknown = (useLocation().state as { unknownCode?: string } | null)?.unknownCode
+  const [value, setValue] = useState(() => unknown?.toUpperCase() ?? '')
+  const [edited, setEdited] = useState(false)
   const [creating, setCreating] = useState(false)
-  const [code, setCode] = useState('')
   const problem = useFormError()
-  useTitle(created?.code.toUpperCase())
+  useTitle()
+
+  const join = ({ code, hostKey }: ReturnType<typeof parseRoomInput>) => {
+    if (hostKey) saveHostKey(code, hostKey)
+    navigate(`/room/${code}`)
+  }
+
+  const change = (text: string) => {
+    const input = parseRoomInput(text)
+    setValue(input.isLink ? input.code.toUpperCase() : text.toUpperCase())
+    setEdited(true)
+    problem.clear()
+    if (input.complete) join(input)
+  }
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     problem.clear()
-
-    if (!code.trim()) return problem.fail('code', t('lobby.codeRequired'))
-    if (code.trim().length !== 6) return problem.fail('code', t('lobby.codeInvalid'))
-    navigate(`/room/${code.trim().toLowerCase()}`)
-  }
-
-  const createRoom = async () => {
-    problem.clear()
-    setCreating(true)
-    try {
-      const { data } = await api.post<{ code: string; hostKey?: string }>('/rooms', {})
-      if (!data.hostKey) return navigate(`/room/${data.code}`)
-      saveHostKey(data.code, data.hostKey)
-      setCreated({ code: data.code, hostKey: data.hostKey })
-    } catch (err) {
-      problem.failWith(err, 'code')
-    } finally {
-      setCreating(false)
-    }
-  }
-
-  if (created) {
-    return (
-      <CenteredPage>
-        <h1 className="text-center text-2xl font-bold">{t('guest.created')}</h1>
-        <p className="text-center font-mono text-4xl tracking-widest text-primary-text">{created.code.toUpperCase()}</p>
-        <p className="text-center text-sm font-semibold text-warning">{t('guest.warning')}</p>
-        <SecretLink title={t('guest.hostLink')} hint={t('guest.linkHint')} link={hostLink(created.code, created.hostKey)} copyLabel={t('guest.copy')} />
-        <Button variant="primary" className="w-full" onClick={() => navigate(`/room/${created.code}`)}>
-          {t('guest.open')}
-        </Button>
-      </CenteredPage>
-    )
+    const input = parseRoomInput(value)
+    if (!input.code) return problem.fail('code', t('lobby.codeRequired'))
+    if (!input.complete) return problem.fail('code', t('lobby.codeInvalid'))
+    join(input)
   }
 
   return (
@@ -74,11 +64,10 @@ export function LobbyPage() {
         <Input
           id="code"
           label={t('lobby.enterCode')}
-          error={problem.errorOf('code')}
+          error={problem.errorOf('code') ?? (unknown && !edited ? t('lobby.unknownCode') : undefined)}
           type="text"
-          maxLength={6}
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          value={value}
+          onChange={(e) => change(e.target.value)}
           className="text-center [&_input]:text-center [&_input]:text-2xl [&_input]:uppercase [&_input]:tracking-widest"
           placeholder={t('lobby.codeExample')}
           autoComplete="off"
@@ -89,10 +78,15 @@ export function LobbyPage() {
         </Button>
       </form>
 
-      {loaded && roomCreation === 'guests' && (
-        <Button className="w-full" disabled={creating} onClick={() => void createRoom()}>
-          {creating ? t('common.loading') : t('lobby.createRoom')}
+      {loaded && canCreateRooms(user, { roomCreation }) && (
+        <Button className="w-full" onClick={() => setCreating(true)}>
+          {t('lobby.createRoom')}
         </Button>
+      )}
+      {creating && (
+        <Suspense fallback={null}>
+          <CreateRoomDialog onClose={() => setCreating(false)} />
+        </Suspense>
       )}
       {loaded && loginEnabled && (
         <div className="flex flex-wrap justify-center gap-4">
@@ -106,6 +100,7 @@ export function LobbyPage() {
           )}
         </div>
       )}
+      <RecentRooms />
     </CenteredPage>
   )
 }

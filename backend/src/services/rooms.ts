@@ -194,7 +194,7 @@ export async function closeRoom(code: string, reason: "closed" | "expired" = "cl
     }
   }
 
-  const all = [channels.all(code), channels.host(code), channels.participants(code)];
+  const all = [channels.all(code), channels.host(code), channels.participants(code), channels.presenter(code)];
   server?.to(channels.all(code)).emit("room:closed", { reason });
   server?.in(channels.all(code)).socketsLeave(all);
 

@@ -1,0 +1,168 @@
+/** The five things a projector can show. None of them has a control. */
+import { useTranslation } from 'react-i18next'
+import { Check } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
+import type { ChatMessage, Poll } from '@lectureflow/shared/events'
+import { LazyRichText } from '../../components/LazyRichText'
+import { formatPercent } from '../../lib/format'
+import { groupCode, joinLink } from '../../lib/roomCode'
+import { openQuestions } from './openQuestions'
+import type { QuizView } from '../../store/room/quiz'
+
+/** How many of the newest questions there are room for. */
+const QUESTIONS_SHOWN = 5
+
+export function JoinView({ code, participants }: { code: string; participants: number | null }) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-[2em] text-center">
+      {/* Dark on white with a margin, in dark mode too, or some cameras cannot read it. */}
+      <QRCodeSVG
+        value={joinLink(code)}
+        marginSize={4}
+        bgColor="#ffffff"
+        fgColor="#000000"
+        role="img"
+        aria-label={t('share.qr')}
+        className="aspect-square h-auto w-[min(13em,60vh)] max-w-full shrink-0 rounded-[0.3em]"
+      />
+      <div className="min-w-0">
+        <p className="text-[1.2em] text-muted">{t('present.joinAt')}</p>
+        <p className="text-[1.6em] font-semibold">{window.location.host}</p>
+        <p className="mt-[0.5em] whitespace-nowrap font-mono text-[3em] font-bold tracking-wider text-primary-text">
+          {groupCode(code)}
+        </p>
+        {participants !== null && <p className="text-[1.2em] text-muted">{t('room.participants', { count: participants })}</p>}
+      </div>
+    </div>
+  )
+}
+
+/** A bar that fills with the share of the votes. */
+function Share({ percent, correct }: { percent: number; correct?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`absolute inset-y-0 left-0 ${correct ? 'bg-green-600/25' : 'bg-primary/20'}`}
+      style={{ width: `${percent}%` }}
+    />
+  )
+}
+
+function Count({ count, percent }: { count: number; percent: number }) {
+  const { i18n } = useTranslation()
+  return (
+    <span className="relative shrink-0 whitespace-nowrap tabular-nums">
+      {count} ({formatPercent(percent, i18n.language)})
+    </span>
+  )
+}
+
+const rows = (several: boolean) => `mt-[0.8em] grid gap-[0.4em] ${several ? 'grid-cols-2' : 'grid-cols-1'}`
+const row = 'relative flex min-w-0 items-center gap-[0.6em] overflow-hidden rounded-[0.4em] border-2 px-[0.6em] py-[0.35em]'
+
+export function QuizOnScreen({ quiz }: { quiz: QuizView }) {
+  const { t } = useTranslation()
+  const question = quiz.question
+  if (!question) {
+    return (
+      <div className="text-center">
+        <p className="text-[2.5em] font-bold text-success">{t('room.quiz.quizEnded')}</p>
+        <p className="mt-[0.3em] text-[1.5em]">{quiz.title}</p>
+      </div>
+    )
+  }
+  const { solution, counts } = quiz
+  const percent = (count: number) => (quiz.answered ? Math.min(100, Math.round((count / quiz.answered) * 100)) : 0)
+
+  return (
+    <div>
+      <div className="font-semibold">
+        <LazyRichText text={question.content} />
+      </div>
+      {question.media && (
+        <img
+          src={question.media.url}
+          width={question.media.width}
+          height={question.media.height}
+          alt={question.imageAlt || t('room.quiz.imageOf', { number: quiz.index + 1 })}
+          className="mx-auto mt-[0.6em] h-auto max-h-[min(12em,40vh)] w-auto max-w-full rounded-[0.3em]"
+        />
+      )}
+      {question.options.length > 0 && (
+        <ol className={rows(question.options.length > 5)}>
+          {question.options.map((option, i) => {
+            const correct = !!solution?.correctOptionIds.includes(option.id)
+            const count = counts?.[option.id] ?? 0
+            return (
+              <li key={option.id} className={`${row} ${correct ? 'border-green-600' : 'border-line'} bg-surface`}>
+                {counts && <Share percent={percent(count)} correct={correct} />}
+                <span className="relative shrink-0 font-bold text-primary-text">{String.fromCharCode(65 + i)}</span>
+                <span className="relative min-w-0 flex-1">
+                  <LazyRichText text={option.text} inline />
+                </span>
+                {correct && (
+                  <span className="relative shrink-0 text-success">
+                    <Check aria-hidden className="h-[1.3em] w-[1.3em]" strokeWidth={3} />
+                    <span className="sr-only">{t('room.quiz.result.correct')}</span>
+                  </span>
+                )}
+                {counts && <Count count={count} percent={percent(count)} />}
+              </li>
+            )
+          })}
+        </ol>
+      )}
+      {question.type === 'open_text' && (
+        <ul className={rows((quiz.openAnswers?.length ?? 0) > 5)}>
+          {quiz.openAnswers?.map((answer) => (
+            <li key={answer.id} className="min-w-0 whitespace-pre-wrap rounded-[0.4em] border-2 border-line bg-surface px-[0.6em] py-[0.35em]">
+              {answer.text}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+export function PollOnScreen({ poll }: { poll: Poll }) {
+  const { t } = useTranslation()
+  return (
+    <div>
+      <p className="text-[1.4em] font-semibold">{poll.question}</p>
+      <ul className={rows(poll.options.length > 5)}>
+        {poll.options.map(({ id, text }) => {
+          const count = poll.counts?.[id] ?? 0
+          const percent = poll.total ? Math.round((count / poll.total) * 100) : 0
+          return (
+            <li key={id} className={`${row} border-line bg-surface`}>
+              {poll.counts && <Share percent={percent} />}
+              <span className="relative min-w-0 flex-1">{text}</span>
+              {poll.counts && <Count count={count} percent={percent} />}
+            </li>
+          )
+        })}
+      </ul>
+      <p className="mt-[0.6em] text-muted">
+        {poll.total !== null ? t('room.poll.votes', { count: poll.total }) : t('room.poll.resultsLater')}
+      </p>
+    </div>
+  )
+}
+
+export function ChatOnScreen({ messages, picked }: { messages: ChatMessage[]; picked?: ChatMessage }) {
+  const { t } = useTranslation()
+  if (picked) return <p className="whitespace-pre-wrap text-center text-[1.8em] font-medium">{picked.text}</p>
+  const questions = openQuestions(messages).slice(0, QUESTIONS_SHOWN)
+  if (!questions.length) return <p className="text-center text-muted">{t('room.chatwall.noneOpen')}</p>
+  return (
+    <ul className="space-y-[0.5em] text-[1.2em]">
+      {questions.map((question) => (
+        <li key={question.id} className="whitespace-pre-wrap rounded-[0.4em] border-2 border-line bg-surface px-[0.6em] py-[0.35em]">
+          {question.text}
+        </li>
+      ))}
+    </ul>
+  )
+}

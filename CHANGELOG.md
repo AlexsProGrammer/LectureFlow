@@ -3,6 +3,37 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.11.0] - 2026-12-30
+
+Presenter view and joining. The projector shows a QR code, and after that exactly what the host chooses.
+
+### Upgrading from 0.10.0
+
+- Nothing to configure, and no database change.
+- **Create room** on the dashboard now asks in a dialog and then opens the room in the same tab.
+- Reload open pages.
+
+### Added
+
+- A presenter view for the projector with five screens: join, quiz, poll, chat and blank. Text is sized to fit without scrolling; it has a full-screen button and keeps the display on where the browser can.
+- A bar in the room to steer it: what it shows, text size, new questions beside it, and whether starting a quiz or poll switches automatically. It also says whether a projector is connected.
+- "Show on projector" for a chat question, a poll and single open answers.
+- Keys for the host: space or right arrow for the next quiz step, `B` for a blank screen.
+- "Invite": QR code (also as an image for slides), copy link, copy code and the share function of phones.
+- Short links `/j/<code>`.
+- On the start page: "Recently visited" rooms that are still open, and "Create a room" for everyone who may create one.
+- A quiz can be chosen while creating a room, so that starting it is one click.
+
+### Changed
+
+- The code field accepts lower case, spaces, hyphens and pasted links, and joins as soon as the code is complete.
+- A code without a room leads back to the start page with an explanation, keeping what was typed.
+- Creating a room opens it at once with the QR code. For guests the host link is shown there.
+
+### Security
+
+- The presenter view needs the rights of the host and can only watch. The server sends it no solution and no counts before the reveal.
+
 ## [0.10.0] - 2026-12-30
 
 UI, UX and accessibility. Everything works on a phone, with a keyboard and in both languages, and looks like one product.

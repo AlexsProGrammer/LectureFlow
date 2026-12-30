@@ -28,6 +28,8 @@ export interface RoomContext extends VisitorContext {
 interface Options<S> {
   schema: S;
   limit?: Limit;
+  /** A presenter may send it too. Everything else it may only receive. */
+  watching?: boolean;
 }
 
 /** Who may send the event: anyone, somebody who joined a room, or its host. */
@@ -48,11 +50,12 @@ export async function stillHost(socket: AppSocket, room: Room): Promise<boolean>
   return socket.data.role === "host" && (await hostAccess(socket, room)).allowed;
 }
 
-async function joinedRoom(socket: AppSocket, needsHost: boolean) {
+async function joinedRoom(socket: AppSocket, needsHost: boolean, watching = false) {
   const { room: joined, role, participantId } = socket.data;
   if (!joined || !role || !participantId) throw new AppError("NOT_JOINED", 409);
   const room = await getRoom(joined.code);
   if (!room || room.id !== joined.id) throw new AppError("ROOM_NOT_FOUND", 404);
+  if (role === "presenter" && !watching) throw new AppError("FORBIDDEN", 403);
   if (!needsHost) {
     if (role === "participant" && config.ROOM_JOIN === "users" && !(await socketUser(socket))) {
       throw new AppError("LOGIN_REQUIRED", 401);
@@ -102,7 +105,7 @@ export function handle<E extends ClientEvent, S extends z.ZodType>(
     const context =
       options.role === "visitor"
         ? { io, socket }
-        : { io, socket, ...(await joinedRoom(socket, options.role === "host")) };
+        : { io, socket, ...(await joinedRoom(socket, options.role === "host", options.watching)) };
 
     if (options.limit) {
       // Visitors have no identity yet, so their limit counts per connection.

@@ -1,15 +1,18 @@
 {
   "lobby": {
     "subtitle": "Tritt einer Sitzung bei",
-    "enterCode": "6-stelligen Code eingeben",
+    "enterCode": "Raumcode eingeben",
     "join": "Beitreten",
     "codeRequired": "Bitte gib einen Code ein",
-    "codeInvalid": "Der Code muss 6 Zeichen lang sein",
+    "codeInvalid": "Ein Code hat 6 Zeichen, ohne 0, 1, I, L und O",
     "createRoom": "Raum erstellen",
     "login": "Anmelden",
     "register": "Registrieren",
     "dashboard": "Mein Dashboard",
-    "codeExample": "ABC234"
+    "codeExample": "K7M PQ2",
+    "unknownCode": "Zu diesem Code gibt es keinen Raum. Prüfen Sie ihn und versuchen Sie es erneut.",
+    "recent": "Zuletzt besucht",
+    "clearRecent": "Leeren"
   },
   "admin": {
     "login": {
@@ -26,7 +29,6 @@
       "noRooms": "Keine aktiven Räume",
       "totalQuizzes": "Quizze",
       "joinRoom": "Raum beitreten",
-      "roomCreated": "Raum erstellt",
       "roomCode": "Raum-Code",
       "roomName": "Name des Raums (optional)",
       "rename": "Umbenennen",
@@ -346,7 +348,8 @@
       "secondsLeft_one": "Noch {{count}} Sekunde",
       "secondsLeft_other": "Noch {{count}} Sekunden",
       "score_one": "Du hast {{correct}} von {{count}} Frage richtig beantwortet.",
-      "score_other": "Du hast {{correct}} von {{count}} Fragen richtig beantwortet."
+      "score_other": "Du hast {{correct}} von {{count}} Fragen richtig beantwortet.",
+      "startReady": "„{{title}}“ starten"
     },
     "closed": "Dieser Raum wurde beendet",
     "reconnecting": "Verbindung unterbrochen. Neuer Versuch läuft...",
@@ -423,13 +426,11 @@
     "USER_NOT_FOUND": "Diesen Benutzer gibt es nicht mehr"
   },
   "guest": {
-    "created": "Dein Raum ist bereit",
     "warning": "Nur dieser Browser kann den Raum steuern. Speichere den Host-Link.",
     "linkHint": "Wer den Link hat, steuert den Raum. Gib ihn nicht an Teilnehmende weiter; sie brauchen nur den Code.",
     "hostLink": "Host-Link",
     "copy": "Host-Link kopieren",
     "copied": "Link kopiert",
-    "open": "Raum öffnen",
     "needsAccount": "Für Quizze und gespeicherte Ergebnisse braucht man ein Konto. Chat und Umfragen gehen auch ohne."
   },
   "account": {
@@ -461,5 +462,50 @@
     "title": "Neues Passwort setzen",
     "submit": "Passwort speichern",
     "done": "Das Passwort ist gesetzt. Du kannst dich jetzt anmelden."
+  },
+  "create": {
+    "title": "Raum erstellen",
+    "quiz": "Quiz vorbereiten (optional)",
+    "noQuiz": "Kein Quiz",
+    "submit": "Erstellen"
+  },
+  "share": {
+    "button": "Einladen",
+    "title": "In den Raum einladen",
+    "qr": "QR-Code mit der Adresse des Raums",
+    "link": "Link für Teilnehmende",
+    "linkHint": "Wer den Link hat, kann beitreten.",
+    "copyLink": "Link kopieren",
+    "copyCode": "Code kopieren",
+    "codeCopied": "Code kopiert",
+    "download": "QR-Code als Bild",
+    "share": "Teilen"
+  },
+  "present": {
+    "open": "Präsentationsansicht",
+    "connected": "Projektor verbunden",
+    "notConnected": "Kein Projektor",
+    "shows": "Der Projektor zeigt",
+    "views": {
+      "join": "Beitritt",
+      "quiz": "Quiz",
+      "poll": "Umfrage",
+      "chat": "Chat",
+      "blank": "Leer"
+    },
+    "options": "Einstellungen des Projektors",
+    "textSize": "Schriftgröße",
+    "zoomIn": "Größere Schrift",
+    "zoomOut": "Kleinere Schrift",
+    "showChat": "Neue Fragen daneben zeigen",
+    "auto": "Beim Start von Quiz oder Umfrage umschalten",
+    "keys": "Tastatur: Leertaste oder Pfeil rechts für den nächsten Quizschritt, B für einen leeren Bildschirm.",
+    "show": "Am Projektor zeigen",
+    "showAnswer": "Die Antwort „{{answer}}“ am Projektor zeigen",
+    "joinAt": "Mitmachen auf",
+    "answered_one": "{{count}} hat geantwortet",
+    "answered_other": "{{count}} haben geantwortet",
+    "fullscreen": "Vollbild",
+    "denied": "Nur die Leitung dieses Raums kann die Präsentationsansicht öffnen."
   }
 }

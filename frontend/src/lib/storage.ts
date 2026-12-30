@@ -14,3 +14,11 @@ export const saveHostKey = (code: string, key: string) => storage(() => localSto
 
 /** The part behind `#` never reaches a server, so the key stays out of every log. */
 export const hostLink = (code: string, key: string) => `${window.location.origin}/room/${code}#host=${key}`
+
+/** A host link: keep the key and take it out of the address bar. */
+export function takeHostKey(code: string) {
+  const key = new URLSearchParams(window.location.hash.slice(1)).get('host')
+  if (!key) return
+  saveHostKey(code, key)
+  window.history.replaceState(window.history.state, '', window.location.pathname)
+}

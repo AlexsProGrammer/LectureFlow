@@ -9,6 +9,7 @@ import { buttonClass } from '../../../components/ui/styles'
 import { useRoomStore } from '../../../store/room'
 import type { QuizView } from '../../../store/room/quiz'
 import { confirm } from '../../../store/useConfirmStore'
+import { forgetReadyQuiz, readReadyQuiz } from '../../../lib/readyQuiz'
 import { Countdown } from './Countdown'
 import { OpenTextFeed } from './OpenTextFeed'
 import { Explanation, QuestionBody } from './QuestionBody'
@@ -34,7 +35,8 @@ function EndButton() {
 function Question({ quiz }: { quiz: QuizView }) {
   const { t } = useTranslation()
   const participants = useRoomStore((state) => state.participants ?? 0)
-  const { revealSolution, nextQuestion, addTime, stopTimer, hideAnswer } = useRoomStore.getState()
+  const { revealSolution, nextQuestion, addTime, stopTimer, hideAnswer, setPresent } = useRoomStore.getState()
+  const shownIds = useRoomStore((state) => state.present?.answerIds)
   const seconds = useSecondsLeft(quiz)
   const question = quiz.question!
   const open = question.type === 'open_text'
@@ -70,7 +72,15 @@ function Question({ quiz }: { quiz: QuizView }) {
             <Explanation text={quiz.solution?.explanation} />
           </Card>
 
-          {open && <OpenTextFeed answers={quiz.openAnswers ?? []} onHide={(id) => void hideAnswer(id)} />}
+          {open && (
+            <OpenTextFeed
+              answers={quiz.openAnswers ?? []}
+              shownIds={shownIds}
+              // Releasing one also puts the quiz on the projector.
+              onShow={(id, shown) => void setPresent({ answer: { id, shown }, ...(shown ? { view: 'quiz' as const } : {}) })}
+              onHide={(id) => void hideAnswer(id)}
+            />
+          )}
 
           <div className="flex flex-wrap gap-3">
             {quiz.phase === 'question' ? (
@@ -109,6 +119,17 @@ export function AdminQuizControl() {
   const quiz = useRoomStore((state) => state.quiz)
   const saveResults = useRoomStore((state) => state.saveResults)
   const [choosing, setChoosing] = useState(false)
+  const code = useRoomStore((state) => state.room?.code ?? '')
+  const startQuiz = useRoomStore((state) => state.startQuiz)
+  const [ready, setReady] = useState(() => readReadyQuiz(code))
+
+  const startReady = async () => {
+    if (!ready) return
+    // Gone either way: a quiz that was deleted could never start.
+    forgetReadyQuiz(code)
+    setReady(null)
+    await startQuiz(ready.id)
+  }
 
   const dialog = choosing && <StartQuizDialog onClose={() => setChoosing(false)} />
 
@@ -117,9 +138,16 @@ export function AdminQuizControl() {
       <div className="flex h-full items-center justify-center p-4">
         <div className="text-center">
           <p className="mb-4 text-muted">{t('room.quiz.noActiveQuiz')}</p>
-          <Button variant="primary" onClick={() => setChoosing(true)}>
-            {t('room.quiz.start')}
-          </Button>
+          <div className="flex flex-wrap justify-center gap-3">
+            {ready && (
+              <Button variant="primary" className="break-words" onClick={() => void startReady()}>
+                {t('room.quiz.startReady', { title: ready.title })}
+              </Button>
+            )}
+            <Button variant={ready ? 'secondary' : 'primary'} onClick={() => setChoosing(true)}>
+              {t('room.quiz.start')}
+            </Button>
+          </div>
           {dialog}
         </div>
       </div>

@@ -1,6 +1,6 @@
 /** What a client may send. The server rejects everything else. */
 import { z } from 'zod'
-import { LIMITS } from './limits.js'
+import { LIMITS, PRESENT_VIEWS, PRESENT_ZOOM_MAX } from './limits.js'
 
 const text = (max: number) => z.string().trim().min(1).max(max)
 const id = z.string().min(1).max(64)
@@ -11,6 +11,8 @@ export const RoomJoinSchema = z.object({
   participantToken: z.string().max(512).optional(),
   /** Proves that a guest created this room. */
   hostKey: z.string().max(64).optional(),
+  /** For the projector: only watches, and needs the rights of the host. */
+  as: z.literal('presenter').optional(),
 })
 export const RoomLeaveSchema = nothing
 
@@ -45,6 +47,24 @@ export const QuizAnswerSchema = z.union([
 export const QuizStepSchema = z.strictObject({ expectedIndex: z.number().int().min(0) })
 export const QuizHideAnswerSchema = z.strictObject({ answerId: id })
 export const QuizControlSchema = nothing
+
+export const PresentSetSchema = z
+  .strictObject({
+    view: z.enum(PRESENT_VIEWS).optional(),
+    showChat: z.boolean().optional(),
+    zoom: z.number().int().min(-PRESENT_ZOOM_MAX).max(PRESENT_ZOOM_MAX).optional(),
+    /** Whether starting a quiz or a poll switches the view. */
+    auto: z.boolean().optional(),
+    /** The one question of the chat to show, `null` for the newest ones. */
+    messageId: id.nullable().optional(),
+    /** The poll to show, `null` for the newest open one. */
+    pollId: id.nullable().optional(),
+    /** Releases one open answer for the projector, or takes it back. */
+    answer: z.strictObject({ id, shown: z.boolean() }).optional(),
+  })
+  .refine((change) => Object.values(change).some((value) => value !== undefined))
+
+export const RoomLookupSchema = z.object({ codes: z.array(z.string().max(16)).min(1).max(5) })
 
 export const RoomNameSchema = z.string().trim().max(LIMITS.roomName)
 export const RoomCreateSchema = z.object({ name: RoomNameSchema.optional() })

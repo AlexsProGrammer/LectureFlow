@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/States'
 import { Tabs } from '../../components/ui/Tabs'
 import { tabPanelProps } from '../../components/ui/styles'
-import { saveHostKey } from '../../lib/storage'
+import { takeHostKey } from '../../lib/storage'
 import { useMediaQuery } from '../../lib/useMediaQuery'
 import { useTitle } from '../../lib/useTitle'
 import { useRoomStore } from '../../store/room'
@@ -23,6 +23,7 @@ import { StudentQuizView } from './quiz/StudentQuizView'
 // Only hosts need these.
 const AdminQuizControl = lazy(async () => ({ default: (await import('./quiz/AdminQuizControl')).AdminQuizControl }))
 const CreatePoll = lazy(async () => ({ default: (await import('./CreatePoll')).CreatePoll }))
+const PresenterBar = lazy(async () => ({ default: (await import('./PresenterBar')).PresenterBar }))
 
 type Tab = 'chatwall' | 'quiz'
 const GROUP = 'room'
@@ -109,6 +110,12 @@ function Room({ code }: { code: string }) {
         <RoomMenu code={code} />
       </header>
 
+      {isHost && (
+        <Suspense fallback={null}>
+          <PresenterBar code={room?.code ?? code} />
+        </Suspense>
+      )}
+
       {!isHost && roomJoin === 'users' && (
         <p className="bg-primary-soft px-4 py-1 text-xs text-primary-text">{t('room.memberNotice')}</p>
       )}
@@ -192,12 +199,7 @@ export function LiveRoomPage() {
       return
     }
 
-    // A host link: keep the key and take it out of the address bar.
-    const key = new URLSearchParams(window.location.hash.slice(1)).get('host')
-    if (key) {
-      saveHostKey(code, key)
-      window.history.replaceState(window.history.state, '', window.location.pathname)
-    }
+    takeHostKey(code)
     connectToRoom(code)
 
     return () => {
@@ -209,8 +211,11 @@ export function LiveRoomPage() {
     return <Navigate to={`/admin/login?next=${encodeURIComponent(`/room/${code}`)}`} replace />
   }
 
-  if (status === 'full' || status === 'notFound' || status === 'closed') {
-    const text = { full: 'room.full', notFound: 'room.notFound', closed: 'room.closed' }[status]
+  // A mistyped code leads back to where it can be corrected.
+  if (status === 'notFound') return <Navigate to="/" replace state={{ unknownCode: code }} />
+
+  if (status === 'full' || status === 'closed') {
+    const text = { full: 'room.full', closed: 'room.closed' }[status]
     return (
       <CenteredPage>
         <h1 role={status === 'full' ? 'status' : undefined} className="text-center text-xl font-bold">

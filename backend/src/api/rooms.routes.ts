@@ -1,11 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { RoomCreateSchema, RoomExtendSchema, RoomUpdateSchema } from "@lectureflow/shared";
+import { RoomCreateSchema, RoomExtendSchema, RoomLookupSchema, RoomUpdateSchema } from "@lectureflow/shared";
 import { AppError, parse } from "../lib/errors.js";
 import { hashToken, newToken } from "../lib/tokens.js";
 import { currentUser, requireUser } from "../middlewares/auth.js";
 import { can } from "../services/permissions.js";
 import { hasQuiz } from "../services/liveQuiz.js";
-import { addressKey, hit } from "../services/rateLimit.js";
+import { addressKey, exhausted, hit } from "../services/rateLimit.js";
+import { JOIN_LIMITS } from "../sockets/room.events.js";
 import { closeRoom, createRoom, extendRoom, getRoom, listRooms, renameRoom, type Room } from "../services/rooms.js";
 
 const toResponse = async ({ code, name, ownerId, createdAt, expiresAt }: Room) => ({
@@ -49,6 +50,24 @@ export async function roomsRoutes(fastify: FastifyInstance) {
     const hostKey = newToken();
     const { code, expiresAt } = await createRoom({ name, hostKeyHash: hashToken(hostKey) });
     return reply.code(201).send({ code, hostKey, expiresAt });
+  });
+
+  // For "Recently visited" on the start page. Codes that do not exist count
+  // like failed joins, so this is no faster way to guess them.
+  fastify.post("/rooms/lookup", async (request, reply) => {
+    const { codes } = parse(RoomLookupSchema, request.body);
+    const failed = addressKey("join-failed", request.ip);
+    const retryAfter = await exhausted(failed, JOIN_LIMITS.failed);
+    if (retryAfter) {
+      reply.header("retry-after", retryAfter);
+      throw new AppError("TOO_MANY_REQUESTS", 429);
+    }
+    const existing: string[] = [];
+    for (const code of new Set(codes)) {
+      if (await getRoom(code)) existing.push(code);
+      else await hit(failed, JOIN_LIMITS.failed);
+    }
+    return { codes: existing };
   });
 
   fastify.get("/rooms", { preHandler }, async (request) =>

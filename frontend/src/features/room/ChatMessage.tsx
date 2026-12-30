@@ -18,6 +18,7 @@ function HostMenu({ message }: { message: ChatMessage }) {
   const setAnswered = useRoomStore((state) => state.setAnswered)
   const deleteMessage = useRoomStore((state) => state.deleteMessage)
   const blockAuthor = useRoomStore((state) => state.blockAuthor)
+  const setPresent = useRoomStore((state) => state.setPresent)
   const showNotice = useToastStore((state) => state.showNotice)
   const question = message.parentId === null
 
@@ -37,6 +38,9 @@ function HostMenu({ message }: { message: ChatMessage }) {
         <MenuItem onSelect={() => setAnswered(message.id, !message.answered)}>
           {t(message.answered ? 'room.chatwall.markOpen' : 'room.chatwall.markAnswered')}
         </MenuItem>
+      )}
+      {question && !message.removed && (
+        <MenuItem onSelect={() => setPresent({ view: 'chat', messageId: message.id })}>{t('present.show')}</MenuItem>
       )}
       <MenuItem onSelect={remove}>{t('room.chatwall.delete')}</MenuItem>
       {!message.isHost && <MenuItem onSelect={block}>{t('room.chatwall.block')}</MenuItem>}

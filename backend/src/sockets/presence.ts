@@ -15,7 +15,7 @@ export async function countParticipants(io: AppServer, code: string): Promise<nu
   return new Set(await participantIds(io, code)).size;
 }
 
-/** Tells the host how many are there, at most every two seconds. */
+/** Tells the host and the projector how many are there, at most every two seconds. */
 export function announceParticipants(io: AppServer, code: string) {
   if (cooling.has(code)) {
     cooling.set(code, true);
@@ -23,7 +23,7 @@ export function announceParticipants(io: AppServer, code: string) {
   }
   cooling.set(code, false);
   countParticipants(io, code)
-    .then((count) => void io.to(channels.host(code)).emit("room:participants", { count }))
+    .then((count) => void io.to([channels.host(code), channels.presenter(code)]).emit("room:participants", { count }))
     .catch((err: Error) => console.error("participant count failed:", err.message));
   setTimeout(() => {
     const changed = cooling.get(code);

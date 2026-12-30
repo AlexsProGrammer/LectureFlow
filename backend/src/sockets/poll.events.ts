@@ -17,6 +17,7 @@ import {
 import type { Room } from "../services/rooms.js";
 import { throttleRoom } from "../services/throttle.js";
 import { handle } from "./handler.js";
+import { autoShow } from "./present.events.js";
 import type { Viewer } from "./snapshot.js";
 import { channels, type AppServer, type AppSocket } from "./types.js";
 
@@ -72,6 +73,7 @@ export function registerPollEvents(socket: AppSocket) {
       io.to(channels.all(room.code))
         .except(host)
         .emit("poll:created", toPoll(open, false, maySeeResults(open, "participant", false) ? none : null));
+      await autoShow(io, room.code, { view: "poll", pollId: null });
       return { id: poll.id };
     },
   );

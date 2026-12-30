@@ -28,11 +28,13 @@ import {
   type LiveQuestion,
   type LiveQuiz,
 } from "../services/liveQuiz.js";
+import { releasedAnswers } from "../services/present.js";
 import { getQuiz } from "../services/quizzes.js";
 import type { Room } from "../services/rooms.js";
 import { throttleRoom } from "../services/throttle.js";
 import { handle } from "./handler.js";
 import { countParticipants } from "./presence.js";
+import { autoShow } from "./present.events.js";
 import type { Viewer } from "./snapshot.js";
 import { channels, type AppServer, type AppSocket } from "./types.js";
 
@@ -49,7 +51,20 @@ const toParticipantQuestion = ({ id, type, content, options, media, imageAlt }: 
   imageAlt,
 });
 
-/** The quiz as the host or a participant may see it, without what differs per person. */
+/**
+ * What the projector shows of the open answers: only those the host released,
+ * also before the solution is revealed.
+ */
+async function releasedOf(code: string, questionId: string) {
+  const [answers, released] = await Promise.all([getOpenAnswers(code, questionId), releasedAnswers(code)]);
+  const shown = new Set(released);
+  return answers.filter((answer) => shown.has(answer.id));
+}
+
+/**
+ * The quiz as the host or everybody else may see it, without what differs per
+ * person. The projector is treated like a participant: the first row can read it.
+ */
 async function viewOf(code: string, quiz: LiveQuiz, role: Viewer["role"]): Promise<QuizState> {
   const host = role === "host";
   const finished = quiz.phase === "finished";
@@ -70,7 +85,12 @@ async function viewOf(code: string, quiz: LiveQuiz, role: Viewer["role"]): Promi
     answered: question ? await answeredCount(code, question.id) : 0,
     solution: solved ? { correctOptionIds: question.correctOptionIds, explanation: question.explanation } : null,
     counts: solved && !open ? (await getAnswerCounts(code, question.id)).counts : null,
-    openAnswers: solved && open ? await getOpenAnswers(code, question.id) : null,
+    openAnswers:
+      role === "presenter" && question && open
+        ? await releasedOf(code, question.id)
+        : solved && open
+          ? await getOpenAnswers(code, question.id)
+          : null,
     summary: finished
       ? quiz.questions.map(({ id, type, correctOptionIds }) => ({ questionId: id, type, correctOptionIds }))
       : null,
@@ -88,6 +108,12 @@ export async function quizSnapshot(room: Room, viewer: Viewer): Promise<QuizStat
   return view;
 }
 
+/** After an answer was released or taken back. */
+export async function sendPresenterQuiz(io: AppServer, code: string) {
+  const quiz = await getLiveQuiz(code);
+  if (quiz) io.to(channels.presenter(code)).emit("quiz:state", await viewOf(code, quiz, "presenter"));
+}
+
 /** Sends everyone the state they may see. */
 async function sendState(io: AppServer, code: string) {
   const quiz = await getLiveQuiz(code);
@@ -100,6 +126,7 @@ async function sendState(io: AppServer, code: string) {
   // An empty list of channels would address everybody.
   if (theirs.length) io.to(theirs).emit("quiz:state", { ...view, hasAnswered: true });
   io.to(channels.participants(code)).except(theirs).emit("quiz:state", view);
+  await sendPresenterQuiz(io, code);
 }
 
 /** How many have answered, and for the host what. Bundled, as answers come in bursts. */
@@ -145,6 +172,7 @@ export function registerQuizEvents(socket: AppSocket) {
       }));
       await startQuiz(room.code, quiz.id, quiz.title, questions);
       await sendState(io, room.code);
+      await autoShow(io, room.code, { view: "quiz" });
       return {};
     },
   );

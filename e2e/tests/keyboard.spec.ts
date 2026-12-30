@@ -42,8 +42,8 @@ test('join, write, vote and answer with the keyboard only', async ({ browser, pa
   await expect(student.locator('#code')).toBeFocused()
   await expect(student.locator('#code')).toHaveAccessibleDescription(de.lobby.codeInvalid)
   await student.keyboard.press('ControlOrMeta+a')
+  // The sixth character joins by itself.
   await student.keyboard.type(code)
-  await student.keyboard.press('Enter')
 
   const input = student.getByPlaceholder(de.room.chatwall.placeholder)
   await tabTo(student, input)

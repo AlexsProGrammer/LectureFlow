@@ -1,10 +1,12 @@
 /** Types of everything that travels over the socket. Types only, no runtime code. */
 import type { z } from 'zod'
 import type { ErrorCode } from './errors.js'
+import type { PRESENT_VIEWS } from './limits.js'
 import type { Media, QuestionType, QuizOption } from './quiz.js'
 import type * as schemas from './schemas.js'
 
-export type Role = 'host' | 'participant'
+/** A presenter is the projector: it only watches. */
+export type Role = 'host' | 'participant' | 'presenter'
 
 export type Ack<T = Record<string, never>> =
   | { ok: true; data: T }
@@ -106,12 +108,31 @@ export interface QuizState {
   saved?: boolean
 }
 
+export type PresentView = (typeof PRESENT_VIEWS)[number]
+
+/** What the projector shows. Kept with the room. */
+export interface PresentState {
+  view: PresentView
+  /** The newest questions next to the other views. */
+  showChat: boolean
+  zoom: number
+  auto: boolean
+  messageId: string | null
+  pollId: string | null
+  /** Open answers the host released for the projector. */
+  answerIds: string[]
+  /** How many projectors are connected. */
+  screens: number
+}
+
 export interface Snapshot {
   room: RoomInfo & { participants?: number }
   chat: ChatMessage[]
   chatOptions: ChatOptions
   polls: Poll[]
   quiz: QuizState | null
+  /** For the host and the projector only. */
+  present?: PresentState
 }
 
 export interface JoinResult {
@@ -146,6 +167,7 @@ export interface ClientEvents {
   /** Stores a finished quiz again after it failed. */
   'quiz:save': [Record<string, never>, Record<string, never>]
   'quiz:end': [Record<string, never>, Record<string, never>]
+  'present:set': [z.input<typeof schemas.PresentSetSchema>, Record<string, never>]
 }
 
 export type ClientEvent = keyof ClientEvents
@@ -157,7 +179,7 @@ export type ClientToServerEvents = {
 export interface ServerToClientEvents {
   'room:closed': (payload: { reason: 'closed' | 'expired' }) => void
   'room:updated': (payload: { name: string; expiresAt: number }) => void
-  /** Host only. */
+  /** Host and presenter only. */
   'room:participants': (payload: { count: number }) => void
   'chat:added': (payload: { message: ChatMessage }) => void
   /** `gone` also takes the replies of a question with it. */
@@ -177,4 +199,6 @@ export interface ServerToClientEvents {
   /** Host only, one new answer. */
   'quiz:openAnswer': (payload: { questionId: string } & OpenAnswer) => void
   'quiz:ended': (payload: Record<string, never>) => void
+  /** Host and presenter only. */
+  'present:state': (state: PresentState) => void
 }

@@ -26,6 +26,11 @@ export const LIMITS = {
   roomExtendHoursMax: 7 * 24,
 } as const
 
+/** What the projector can show. */
+export const PRESENT_VIEWS = ['join', 'quiz', 'poll', 'chat', 'blank'] as const
+/** Steps of the text size on the projector, to both sides of 0. */
+export const PRESENT_ZOOM_MAX = 3
+
 export const ROOM_CODE_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz'
 export const ROOM_CODE_LENGTH = 6
 export const ROOM_CODE_PATTERN = new RegExp(`^[${ROOM_CODE_ALPHABET}]{${ROOM_CODE_LENGTH}}$`)

@@ -13,6 +13,7 @@ export type Action =
   | "room.join"
   | "room.create"
   | "room.host"
+  | "room.present"
   | "quiz.create"
   | "quiz.edit"
   | "results.view"
@@ -37,6 +38,8 @@ export function can(user: User | null, action: Action, resource?: Resource, acce
       return !!user || access.ROOM_JOIN === "guests";
     case "room.create":
       return user ? creates : access.ROOM_CREATION === "guests";
+    // The projector shows what only a host may steer, and needs the same proof.
+    case "room.present":
     case "room.host":
       // The key of a guest room counts only while the server allows guest hosts.
       if (resource?.hasHostKey && access.ROOM_CREATION === "guests") return true;

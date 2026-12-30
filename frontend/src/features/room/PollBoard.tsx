@@ -30,6 +30,7 @@ function HostActions({ poll }: { poll: Poll }) {
   const closePoll = useRoomStore((state) => state.closePoll)
   const reopenPoll = useRoomStore((state) => state.reopenPoll)
   const deletePoll = useRoomStore((state) => state.deletePoll)
+  const setPresent = useRoomStore((state) => state.setPresent)
 
   const remove = async () => {
     const message = t('room.poll.deleteConfirm')
@@ -37,7 +38,8 @@ function HostActions({ poll }: { poll: Poll }) {
   }
 
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
+      <Button onClick={() => void setPresent({ view: 'poll', pollId: poll.id })}>{t('present.show')}</Button>
       <Button onClick={() => void (poll.closed ? reopenPoll(poll.id) : closePoll(poll.id))}>
         {t(poll.closed ? 'room.poll.reopen' : 'room.poll.close')}
       </Button>

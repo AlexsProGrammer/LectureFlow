@@ -144,3 +144,26 @@
   overflow-x: auto;
   overflow-y: hidden;
 }
+
+/* The projector cannot scroll: long lines wrap, and its text size is found by `Fit`. */
+.presenter {
+  overflow-wrap: anywhere;
+}
+.presenter .rich-text pre {
+  overflow: visible;
+  font-size: 0.85em;
+  white-space: pre-wrap;
+}
+.presenter .rich-text pre code.hljs {
+  width: auto;
+  min-width: 0;
+  padding: 0.5em;
+}
+.presenter .rich-text table {
+  display: table;
+  width: 100%;
+  overflow: visible;
+}
+.presenter .rich-text .katex-display {
+  overflow: visible;
+}

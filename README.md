@@ -19,6 +19,14 @@ Logins end after 14 days, or after 3 days without use. You can change your passw
 
 **Try it on your own machine:** use `PUBLIC_URL=http://localhost` and open exactly that address. Plain HTTP works for `localhost` only.
 
+## Joining and presenting
+
+Open the room on your laptop or phone: that is the **control view**. **Invite** shows the QR code, the link and the code, also as an image for slides. **Presenter view** opens a second window for the projector. It shows what you choose in the control view: how to join, the quiz, a poll, questions from the chat, or nothing. Solutions and counts appear there only after you reveal them, and open answers only one by one when you release them.
+
+In the control view, space or the right arrow take the quiz one step further, and `B` blanks the projector.
+
+Participants scan the code, type it on the start page (`k7m-pq2` works too) or open `your-domain/j/CODE`.
+
 ## Rooms
 
 A room lasts 24 hours (`ROOM_TTL_HOURS`). On the dashboard you can name it, add time (up to 7 days ahead) or close it, which deletes its chat, polls and running quiz. The results of that quiz are saved first.

@@ -18,6 +18,9 @@ const table: Row[] = [
   ["room.host", "own", no, yes, yes, yes],
   ["room.host", "foreign", no, no, no, yes],
   ["room.host", "hostKey", ...(Array(4).fill((c: RoomCreation) => c === "guests") as [Answer, Answer, Answer, Answer])],
+  ["room.present", "own", no, yes, yes, yes],
+  ["room.present", "foreign", no, no, no, yes],
+  ["room.present", "hostKey", ...(Array(4).fill((c: RoomCreation) => c === "guests") as [Answer, Answer, Answer, Answer])],
   ["quiz.create", "none", no, unlessUsersMayNot, yes, yes],
   ["quiz.edit", "own", no, yes, yes, yes],
   ["quiz.edit", "foreign", no, no, no, yes],
@@ -47,7 +50,7 @@ describe("can", () => {
       table.flatMap(([action, resource, ...answers]) =>
         WHO.map((who, i) => {
           // A superadmin hosts every room, key or not.
-          const allowed = (who === "superadmin" && action === "room.host") || answers[i](ROOM_CREATION, ROOM_JOIN);
+          const allowed = (who === "superadmin" && (action === "room.host" || action === "room.present")) || answers[i](ROOM_CREATION, ROOM_JOIN);
           return [ROOM_CREATION, ROOM_JOIN, who, action, resource, allowed] as const;
         }),
       ),

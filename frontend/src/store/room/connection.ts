@@ -1,16 +1,18 @@
 import { io } from 'socket.io-client'
 import type { JoinResult } from '@lectureflow/shared/events'
 import type { RoomInfo } from '../../features/room/types'
+import { forgetRooms, rememberRoom } from '../../lib/recentRooms'
 import { hostKeyName, readHostKey, storage } from '../../lib/storage'
 import { useAuthStore } from '../useAuthStore'
 import { useToastStore } from '../useToastStore'
 import { defaultChatOptions, listenToChat } from './chat'
 import { listenToPolls } from './polls'
+import { listenToPresent } from './present'
 import { listenToQuiz, quizFrom } from './quiz'
 import { connection, EventError, send, type RoomSocket } from './socket'
 import type { Slice } from './store'
 
-export type RoomStatus = 'connecting' | 'joined' | 'reconnecting' | 'notFound' | 'closed' | 'loginRequired' | 'full'
+export type RoomStatus = 'connecting' | 'joined' | 'reconnecting' | 'notFound' | 'closed' | 'loginRequired' | 'full' | 'denied'
 
 export interface ConnectionSlice {
   status: RoomStatus
@@ -18,7 +20,8 @@ export interface ConnectionSlice {
   isHost: boolean
   /** Only known to the host. */
   participants: number | null
-  connectToRoom: (code: string) => void
+  /** As `presenter` this window is the projector, which only watches. */
+  connectToRoom: (code: string, as?: 'presenter') => void
   disconnect: () => void
 }
 
@@ -27,7 +30,7 @@ const FULL_RETRY_SECONDS = 10
 
 // Kept per browser, so that a reload and a second tab are the same participant.
 const tokenKey = (code: string) => `lf-participant:${code}`
-const empty = { room: null, isHost: false, participants: null, messages: [], chatOptions: defaultChatOptions, polls: [], quiz: null }
+const empty = { room: null, isHost: false, participants: null, messages: [], chatOptions: defaultChatOptions, polls: [], quiz: null, present: null }
 
 function close() {
   connection.socket?.disconnect()
@@ -42,7 +45,7 @@ export const createConnectionSlice: Slice<ConnectionSlice> = (set, get) => ({
   isHost: false,
   participants: null,
 
-  connectToRoom: (code) => {
+  connectToRoom: (code, as) => {
     close()
     set({ ...empty, status: 'connecting' })
 
@@ -65,10 +68,12 @@ export const createConnectionSlice: Slice<ConnectionSlice> = (set, get) => ({
     listenToChat(buffered, set)
     listenToPolls(buffered, set)
     listenToQuiz(buffered, set)
+    listenToPresent(buffered, set)
 
     const gone = (status: 'notFound' | 'closed') => {
       storage(() => localStorage.removeItem(tokenKey(code)))
       storage(() => localStorage.removeItem(hostKeyName(code)))
+      forgetRooms([code.toLowerCase()])
       close()
       set({ ...empty, status })
     }
@@ -80,18 +85,22 @@ export const createConnectionSlice: Slice<ConnectionSlice> = (set, get) => ({
       connection.joined = false
       let result: JoinResult
       try {
-        const participantToken = storage(() => localStorage.getItem(tokenKey(code))) ?? undefined
-        result = await send(socket, 'room:join', { code, participantToken, hostKey: readHostKey(code) })
+        const participantToken = as ? undefined : (storage(() => localStorage.getItem(tokenKey(code))) ?? undefined)
+        result = await send(socket, 'room:join', { code, participantToken, hostKey: readHostKey(code), as })
       } catch (err) {
         // Without a connection, the next `connect` tries again.
         if (stale() || !socket.connected) return
         const { code: reason, retryAfter } = err as EventError
         if (reason === 'ROOM_NOT_FOUND') return gone(get().room ? 'closed' : 'notFound')
-        if (reason === 'LOGIN_REQUIRED') {
+        if (reason === 'LOGIN_REQUIRED' || (as && reason === 'UNAUTHORIZED')) {
           // Whatever we thought, this browser has no login: otherwise the login page sends us back.
           useAuthStore.setState({ user: null })
           close()
           return set({ ...empty, status: 'loginRequired' })
+        }
+        if (as && reason === 'FORBIDDEN') {
+          close()
+          return set({ ...empty, status: 'denied' })
         }
         const full = reason === 'ROOM_FULL'
         if (full) set({ ...empty, status: 'full' })
@@ -106,6 +115,7 @@ export const createConnectionSlice: Slice<ConnectionSlice> = (set, get) => ({
       const { role, participantToken, snapshot } = result
       if (participantToken) storage(() => localStorage.setItem(tokenKey(code), participantToken))
       const { participants = null, ...room } = snapshot.room
+      if (!as) rememberRoom(room)
       set({
         status: 'joined',
         room,
@@ -116,6 +126,7 @@ export const createConnectionSlice: Slice<ConnectionSlice> = (set, get) => ({
         polls: snapshot.polls,
         // The previous state is kept over a reconnect.
         quiz: quizFrom(room.code, snapshot.quiz, get().quiz),
+        present: snapshot.present ?? null,
       })
       connection.joined = true
       const missed = early ?? []

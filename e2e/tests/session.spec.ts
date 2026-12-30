@@ -72,8 +72,8 @@ async function joinAsStudent(browser: Browser, code: string, viewport: { width: 
   const page = await (await browser.newContext({ viewport })).newPage()
   watchPolicy(page)
   await page.goto('/')
-  await page.locator('#code').fill(code)
-  await page.getByRole('button', { name: de.lobby.join, exact: true }).click()
+  // Typed as it is shown on a wall; a complete code joins by itself.
+  await page.locator('#code').fill(`${code.slice(0, 3)}-${code.slice(3)}`.toUpperCase())
   await expect(page.getByPlaceholder(de.room.chatwall.placeholder)).toBeVisible()
   return page
 }
@@ -127,18 +127,17 @@ test('a host and two students run a full session', async ({ browser, page: dashb
 
   watchPolicy(dashboard)
 
-  // Log in, create a room and open it from the dashboard.
+  // Log in and create a room: two clicks to the QR code.
   await dashboard.goto('/admin/login')
   await dashboard.locator('#username').fill(USERNAME)
   await dashboard.locator('#password').fill(PASSWORD)
   await dashboard.getByRole('button', { name: de.admin.login.signIn }).click()
   await dashboard.getByRole('button', { name: de.admin.dashboard.createRoom }).click()
-  const code = (await dashboard.locator('strong').innerText()).toLowerCase()
-  // The room opens in a new tab, where the cookie still makes us the host.
-  const newTab = dashboard.waitForEvent('popup')
-  await dashboard.locator(`a[href="/room/${code}"]`).click()
-  const host = await newTab
-  watchPolicy(host)
+  await dashboard.getByRole('dialog').getByRole('button', { name: de.create.submit }).click()
+  await expect(dashboard.getByRole('img', { name: de.share.qr })).toBeVisible()
+  await dashboard.getByRole('button', { name: de.common.close }).click()
+  const code = new URL(dashboard.url()).pathname.split('/').pop()!
+  const host = dashboard
   await expect(host.getByRole('button', { name: de.room.poll.create })).toBeVisible()
 
   const anna = await joinAsStudent(browser, code, { width: 390, height: 844 })
