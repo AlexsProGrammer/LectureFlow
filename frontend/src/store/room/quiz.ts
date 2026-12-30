@@ -1,98 +1,141 @@
-import type { QuizQuestion as PublicQuestion, QuizSnapshot } from '@lectureflow/shared/events'
-import type { QuizState } from '../../features/room/types'
-import { emit, type RoomSocket } from './socket'
+import type { QuizState } from '@lectureflow/shared/events'
+import { useToastStore } from '../useToastStore'
+import { connection, emit, EventError, send, type RoomSocket } from './socket'
 import type { SetRoom, Slice } from './store'
 
+export interface Answer {
+  optionIds?: string[]
+  text?: string
+}
+
+/** The participant's own answers of one run, by question ID. The server does not keep who chose what. */
+export type MyAnswers = Record<string, Answer>
+
+export interface QuizView extends QuizState {
+  /** Server time minus the clock of this device. */
+  clockOffset: number
+  myAnswers: MyAnswers
+}
+
 export interface QuizSlice {
-  quiz: QuizState | null
+  quiz: QuizView | null
   startQuiz: (quizId: string) => Promise<boolean>
-  submitAnswer: (questionId: string, answer: string) => Promise<boolean>
-  nextQuestion: () => Promise<boolean>
+  submitAnswer: (questionId: string, answer: Answer) => Promise<boolean>
   revealSolution: () => Promise<boolean>
+  nextQuestion: () => Promise<boolean>
+  addTime: () => Promise<boolean>
+  stopTimer: () => Promise<boolean>
+  hideAnswer: (answerId: string) => Promise<boolean>
+  saveResults: () => Promise<boolean>
   endQuiz: () => Promise<boolean>
 }
 
-const votes = (results: Record<string, number>) => Object.values(results).reduce((sum, v) => sum + v, 0)
+const prefix = (code: string) => `lf-quiz:${code}:`
 
-export const createQuizSlice: Slice<QuizSlice> = (set, get) => ({
-  quiz: null,
-  startQuiz: (quizId) => emit('quiz:start', { quizId }),
-  submitAnswer: async (questionId, answer) => {
-    const mark = (myAnswer: string | null) =>
-      set(({ quiz }) => (quiz?.currentQuestion?.id === questionId ? { quiz: { ...quiz, myAnswer } } : {}))
-    // Marked at once so that a second click cannot send again.
-    const before = get().quiz?.myAnswer ?? null
-    mark(answer)
-    const sent = await emit('quiz:answer', { questionId, answer })
-    if (!sent) mark(before)
-    return sent
-  },
-  nextQuestion: () => emit('quiz:next', {}),
-  revealSolution: () => emit('quiz:reveal', {}),
-  endQuiz: () => emit('quiz:end', {}),
-})
+function loadAnswers(code: string, runId: string): MyAnswers {
+  try {
+    return JSON.parse(localStorage.getItem(prefix(code) + runId) ?? '{}')
+  } catch {
+    return {} // storage is blocked: no verdict after a reload
+  }
+}
 
-const unanswered = (question: PublicQuestion) => ({
-  currentQuestion: question,
-  myAnswer: null,
-  solution: null,
-  quizEnded: false,
-  mcResults: null,
-  openTextAnswers: [],
-})
+function storeAnswers(code: string, runId: string, answers: MyAnswers) {
+  try {
+    // Earlier runs of this room are not needed any more.
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(prefix(code))) localStorage.removeItem(key)
+    }
+    localStorage.setItem(prefix(code) + runId, JSON.stringify(answers))
+  } catch {
+    // Kept in memory only.
+  }
+}
 
-export function quizFromSnapshot(snapshot: QuizSnapshot | null): QuizState | null {
-  if (!snapshot) return null
-  const { question, finished, ...rest } = snapshot
+/** The new state of the quiz, keeping what only this device knows. */
+export function quizFrom(code: string, state: QuizState | null, previous: QuizView | null): QuizView | null {
+  if (!state) return null
+  const same = previous?.runId === state.runId
+  if (same && state.version < previous.version) return previous
+  const sameQuestion = same && previous.question?.id === state.question?.id
   return {
-    ...rest,
-    currentQuestion: finished ? null : question,
-    quizEnded: finished,
+    ...state,
+    // Neither can be taken back, so a message that overtook another does not.
+    hasAnswered: state.hasAnswered || (sameQuestion && previous.hasAnswered),
+    answered: sameQuestion ? Math.max(state.answered, previous.answered) : state.answered,
+    clockOffset: state.serverNow - Date.now(),
+    myAnswers: { ...(same ? previous.myAnswers : {}), ...loadAnswers(code, state.runId) },
+  }
+}
+
+export const createQuizSlice: Slice<QuizSlice> = (set, get) => {
+  /** A step of the host, for the question they are looking at. */
+  const step = (event: 'quiz:reveal' | 'quiz:next' | 'quiz:addTime' | 'quiz:stopTimer') =>
+    emit(event, { expectedIndex: get().quiz?.index ?? 0 })
+
+  const patch = (questionId: string, change: (quiz: QuizView) => Partial<QuizView>) =>
+    set(({ quiz }) => (quiz?.question?.id === questionId ? { quiz: { ...quiz, ...change(quiz) } } : {}))
+
+  return {
+    quiz: null,
+    startQuiz: (quizId) => emit('quiz:start', { quizId }),
+    submitAnswer: async (questionId, answer) => {
+      const code = get().room?.code
+      const payload =
+        answer.text === undefined ? { questionId, optionIds: answer.optionIds! } : { questionId, text: answer.text }
+      if (!code || !connection.socket || !connection.joined) return emit('quiz:answer', payload)
+      try {
+        await send(connection.socket, 'quiz:answer', payload)
+      } catch (err) {
+        const reason = err instanceof EventError ? err.code : 'INTERNAL'
+        useToastStore.getState().showError(reason)
+        // Answered in another tab, which has stored what was chosen there.
+        if (reason === 'ALREADY_ANSWERED') {
+          patch(questionId, (quiz) => ({
+            hasAnswered: true,
+            myAnswers: { ...quiz.myAnswers, ...loadAnswers(code, quiz.runId) },
+          }))
+        }
+        return false
+      }
+      patch(questionId, (quiz) => {
+        const myAnswers = { ...quiz.myAnswers, [questionId]: answer }
+        storeAnswers(code, quiz.runId, myAnswers)
+        return { hasAnswered: true, myAnswers }
+      })
+      return true
+    },
+    revealSolution: () => step('quiz:reveal'),
+    nextQuestion: () => step('quiz:next'),
+    addTime: () => step('quiz:addTime'),
+    stopTimer: () => step('quiz:stopTimer'),
+    hideAnswer: (answerId) => emit('quiz:hideAnswer', { answerId }),
+    saveResults: () => emit('quiz:save', {}),
+    endQuiz: () => emit('quiz:end', {}),
   }
 }
 
 export function listenToQuiz(socket: RoomSocket, set: SetRoom) {
-  socket.on('quiz:started', ({ question, ...started }) => {
+  socket.on('quiz:state', (state) => {
+    set(({ quiz, room }) => ({ quiz: quizFrom(room?.code ?? '', state, quiz) }))
+  })
+  socket.on('quiz:progress', ({ runId, index, answered }) => {
+    set(({ quiz }) =>
+      quiz?.runId === runId && quiz.index === index ? { quiz: { ...quiz, answered: Math.max(answered, quiz.answered) } } : {},
+    )
+  })
+  socket.on('quiz:results', ({ questionId, counts }) => {
+    const votes = (c: Record<string, number>) => Object.values(c).reduce((sum, n) => sum + n, 0)
     set(({ quiz }) => {
-      // Already part of the snapshot: keep the answer.
-      if (quiz?.quizId === started.quizId && quiz.currentQuestion?.id === question.id && !quiz.solution) {
-        return {}
-      }
-      return { quiz: { ...started, ...unanswered(question) } }
+      // Votes are only added, so fewer of them means an older event.
+      if (quiz?.question?.id !== questionId || votes(counts) < votes(quiz.counts ?? {})) return {}
+      return { quiz: { ...quiz, counts } }
     })
   })
-  socket.on('quiz:question', (change) => {
+  socket.on('quiz:openAnswer', ({ questionId, id, text }) => {
     set(({ quiz }) => {
-      if (!quiz) return {}
-      if (change.finished) return { quiz: { ...quiz, currentQuestion: null, quizEnded: true } }
-      const { question, currentQuestionIndex, totalQuestions } = change
-      if (quiz.currentQuestion?.id === question.id) return {}
-      return { quiz: { ...quiz, ...unanswered(question), currentQuestionIndex, totalQuestions } }
-    })
-  })
-  socket.on('quiz:answers', (update) => {
-    set(({ quiz }) => {
-      if (quiz?.currentQuestion?.id !== update.questionId) return {}
-      // Answers are only added, so fewer of them means an older event.
-      if (update.type === 'choice') {
-        return votes(update.results) >= votes(quiz.mcResults ?? {}) ? { quiz: { ...quiz, mcResults: update.results } } : {}
-      }
-      return update.answers.length >= quiz.openTextAnswers.length
-        ? { quiz: { ...quiz, openTextAnswers: update.answers } }
-        : {}
-    })
-  })
-  socket.on('quiz:revealed', (revealed) => {
-    set(({ quiz }) => {
-      if (quiz?.currentQuestion?.id !== revealed.questionId) return {}
-      return {
-        quiz: {
-          ...quiz,
-          solution: { correctOptionIds: revealed.correctOptionIds, explanation: revealed.explanation },
-          mcResults: revealed.type === 'choice' ? revealed.results : null,
-          openTextAnswers: revealed.type === 'open_text' ? revealed.results : [],
-        },
-      }
+      if (quiz?.question?.id !== questionId || quiz.openAnswers?.some((a) => a.id === id)) return {}
+      return { quiz: { ...quiz, openAnswers: [...(quiz.openAnswers ?? []), { id, text }] } }
     })
   })
   socket.on('quiz:ended', () => set({ quiz: null }))

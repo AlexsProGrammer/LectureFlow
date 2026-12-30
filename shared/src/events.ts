@@ -69,20 +69,40 @@ export interface QuizSolution {
   explanation: string | null
 }
 
-export interface QuizSnapshot {
-  quizId: string
+export type QuizPhase = 'question' | 'revealed' | 'finished'
+
+export interface OpenAnswer {
+  id: string
+  text: string
+}
+
+/** The quiz of a room as one viewer may see it. */
+export interface QuizState {
+  /** New for every start, also of the same quiz. */
+  runId: string
+  /** Grows with every change, so that a late message cannot undo a newer one. */
+  version: number
   title: string
-  question: QuizQuestion
-  currentQuestionIndex: number
-  totalQuestions: number
-  finished: boolean
-  /** Present once the host has revealed the solution. */
+  phase: QuizPhase
+  index: number
+  total: number
+  /** `null` once the quiz is finished. */
+  question: QuizQuestion | null
+  /** When answers close, by the server's clock. `null` without a time limit. */
+  deadline: number | null
+  serverNow: number
+  /** Whether the receiver has answered the current question. */
+  hasAnswered: boolean
+  /** How many have answered the current question. */
+  answered: number
+  /** The host always sees these, participants only once revealed. */
   solution: QuizSolution | null
-  /** The receiver's own answer to the current question: an option ID or the text. */
-  myAnswer: string | null
-  /** Hosts always see these, participants only after the solution was revealed. */
-  mcResults: Record<string, number> | null
-  openTextAnswers: string[]
+  counts: Record<string, number> | null
+  openAnswers: OpenAnswer[] | null
+  /** Once finished: the solution of every question that was asked. */
+  summary: { questionId: string; type: QuestionType; correctOptionIds: string[] }[] | null
+  /** Host only: whether the results of a finished quiz are stored. */
+  saved?: boolean
 }
 
 export interface Snapshot {
@@ -90,7 +110,7 @@ export interface Snapshot {
   chat: ChatMessage[]
   chatOptions: ChatOptions
   polls: Poll[]
-  quiz: QuizSnapshot | null
+  quiz: QuizState | null
 }
 
 export interface JoinResult {
@@ -99,21 +119,6 @@ export interface JoinResult {
   participantToken?: string
   snapshot: Snapshot
 }
-
-export type QuizStarted = Pick<QuizSnapshot, 'quizId' | 'title' | 'question' | 'totalQuestions' | 'currentQuestionIndex'>
-
-export type QuizQuestionChanged =
-  | { finished: true; totalQuestions: number }
-  | { finished?: false; question: QuizQuestion; currentQuestionIndex: number; totalQuestions: number }
-
-export type QuizAnswers =
-  | { questionId: string; type: 'choice'; results: Record<string, number> }
-  | { questionId: string; type: 'open_text'; answers: string[] }
-
-export type QuizRevealed = { questionId: string } & QuizSolution & (
-  | { type: 'choice'; results: Record<string, number> }
-  | { type: 'open_text'; results: string[] }
-)
 
 /** Payload and answer of each event a client may send. */
 export interface ClientEvents {
@@ -132,8 +137,13 @@ export interface ClientEvents {
   'poll:delete': [z.input<typeof schemas.PollIdSchema>, Record<string, never>]
   'quiz:start': [z.input<typeof schemas.QuizStartSchema>, Record<string, never>]
   'quiz:answer': [z.input<typeof schemas.QuizAnswerSchema>, Record<string, never>]
-  'quiz:next': [Record<string, never>, Record<string, never>]
-  'quiz:reveal': [Record<string, never>, Record<string, never>]
+  'quiz:reveal': [z.input<typeof schemas.QuizStepSchema>, Record<string, never>]
+  'quiz:next': [z.input<typeof schemas.QuizStepSchema>, Record<string, never>]
+  'quiz:addTime': [z.input<typeof schemas.QuizStepSchema>, Record<string, never>]
+  'quiz:stopTimer': [z.input<typeof schemas.QuizStepSchema>, Record<string, never>]
+  'quiz:hideAnswer': [z.input<typeof schemas.QuizHideAnswerSchema>, Record<string, never>]
+  /** Stores a finished quiz again after it failed. */
+  'quiz:save': [Record<string, never>, Record<string, never>]
   'quiz:end': [Record<string, never>, Record<string, never>]
 }
 
@@ -159,10 +169,11 @@ export interface ServerToClientEvents {
   'poll:deleted': (payload: { pollId: string }) => void
   /** Only sent to those who may see the numbers. */
   'poll:results': (payload: { pollId: string; counts: Record<string, number>; total: number }) => void
-  'quiz:started': (payload: QuizStarted) => void
-  'quiz:question': (payload: QuizQuestionChanged) => void
+  'quiz:state': (state: QuizState) => void
+  'quiz:progress': (payload: { runId: string; index: number; answered: number; participants: number }) => void
   /** Host only. */
-  'quiz:answers': (payload: QuizAnswers) => void
-  'quiz:revealed': (payload: QuizRevealed) => void
-  'quiz:ended': (payload: { quizId: string }) => void
+  'quiz:results': (payload: { questionId: string; counts: Record<string, number> }) => void
+  /** Host only, one new answer. */
+  'quiz:openAnswer': (payload: { questionId: string } & OpenAnswer) => void
+  'quiz:ended': (payload: Record<string, never>) => void
 }

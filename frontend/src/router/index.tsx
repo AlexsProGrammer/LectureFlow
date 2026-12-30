@@ -9,6 +9,8 @@ import { AdminDashboardPage } from '../pages/AdminDashboardPage'
 import { AdminAccountPage } from '../pages/AdminAccountPage'
 import { AdminSetupPage } from '../pages/AdminSetupPage'
 import { QuizList } from '../features/admin/QuizList'
+import { RunList } from '../features/admin/results/RunList'
+import { RunPage } from '../features/admin/results/RunPage'
 
 // Only hosts need the editor and its validation rules.
 const quizEditor = async () => ({
@@ -56,6 +58,14 @@ export const router = createBrowserRouter([
           {
             path: 'quizzes',
             element: <QuizList />,
+          },
+          {
+            path: 'results',
+            element: <RunList />,
+          },
+          {
+            path: 'results/:runId',
+            element: <RunPage />,
           },
           {
             path: 'quizzes/new',

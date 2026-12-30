@@ -165,7 +165,7 @@ describe("ending access", () => {
     await db.update(users).set({ isActive: false }).where(eq(users.id, user.id));
 
     // Even before the sockets are closed, host actions are refused.
-    expect(await errorCode(socket, "quiz:next", {})).toBe("UNAUTHORIZED");
+    expect(await errorCode(socket, "quiz:next", { expectedIndex: 0 })).toBe("UNAUTHORIZED");
     expect(await me(user.headers)).toBeNull();
     expect((await post("/api/rooms", user.headers)).statusCode).toBe(401);
 

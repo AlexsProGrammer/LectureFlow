@@ -70,6 +70,12 @@ const schema = z
     INSTANCE_NAME: optional(z.string().max(60, "must have at most 60 characters")),
     IMPRINT_URL: link,
     PRIVACY_URL: link,
+    RESULT_RETENTION_DAYS: optional(
+      z.coerce
+        .number({ error: "must be a number of days" })
+        .int("must be a number of days")
+        .min(1, "must be at least 1"),
+    ),
     UPLOAD_DIR: optional(z.string()),
     MIGRATIONS_DIR: optional(z.string()),
   })
@@ -97,6 +103,7 @@ export function parseConfig(env: Record<string, string | undefined>) {
     config: Object.freeze({
       ...data,
       INSTANCE_NAME: data.INSTANCE_NAME ?? "LectureFlow",
+      RESULT_RETENTION_DAYS: data.RESULT_RETENTION_DAYS ?? 365,
       // Both defaults work from `src/` and from the compiled `dist/`.
       UPLOAD_DIR: path.resolve(data.UPLOAD_DIR ?? path.join(here, "../uploads")),
       MIGRATIONS_DIR: path.resolve(data.MIGRATIONS_DIR ?? path.join(here, "../drizzle")),

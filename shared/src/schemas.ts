@@ -34,8 +34,14 @@ export const PollVoteSchema = z.object({ pollId: id, optionId: id })
 export const PollIdSchema = z.object({ pollId: id })
 
 export const QuizStartSchema = z.object({ quizId: id })
-/** `answer` is the ID of an option, or the text of an open answer. */
-export const QuizAnswerSchema = z.object({ questionId: id, answer: text(LIMITS.openAnswer) })
+/** Chosen options, or the text of an open answer. */
+export const QuizAnswerSchema = z.union([
+  z.strictObject({ questionId: id, optionIds: z.array(id).min(1).max(LIMITS.quizOptionsMax) }),
+  z.strictObject({ questionId: id, text: text(LIMITS.openAnswer) }),
+])
+/** Names the question the host saw, so that a double click does nothing twice. */
+export const QuizStepSchema = z.strictObject({ expectedIndex: z.number().int().min(0) })
+export const QuizHideAnswerSchema = z.strictObject({ answerId: id })
 export const QuizControlSchema = nothing
 
 export const RoomNameSchema = z.string().trim().max(LIMITS.roomName)

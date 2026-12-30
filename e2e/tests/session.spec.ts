@@ -1,10 +1,7 @@
-import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
-import pg from 'pg'
 import { io, type Socket } from 'socket.io-client'
-import { testEnv } from '../../backend/test/testEnv.js'
-import { API_URL, EXTERNAL_URL, PASSWORD, USERNAME, WEB_URL } from '../urls.js'
+import { API_URL, PASSWORD, USERNAME, WEB_URL } from '../urls.js'
 
 // The app starts in German, so labels are read from the translation file.
 const de = JSON.parse(
@@ -17,26 +14,6 @@ const IMAGE = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
   'base64',
 )
-
-/** Postgres is not reachable from outside a deployment, so it is asked through Compose. */
-async function savedResults(code: string): Promise<unknown[]> {
-  if (!/^[a-z0-9_-]{6}$/.test(code)) throw new Error('unexpected room code')
-  const sql = `SELECT aggregated_results FROM quiz_results WHERE room_code = '${code}'`
-  if (EXTERNAL_URL) {
-    const psql = 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tA'
-    const output = execFileSync('docker', ['compose', 'exec', '-T', 'postgres', 'sh', '-c', psql], {
-      input: sql,
-      encoding: 'utf8',
-      cwd: new URL('../..', import.meta.url),
-    })
-    return output.trim().split('\n').map((line) => JSON.parse(line))
-  }
-  const client = new pg.Client({ connectionString: testEnv.DATABASE_URL })
-  await client.connect()
-  const { rows } = await client.query(sql)
-  await client.end()
-  return rows.map((row) => row.aggregated_results)
-}
 
 async function createQuiz(request: APIRequestContext) {
   // The API requests act like our own page: the cookie is kept, the Origin is added.
@@ -53,23 +30,35 @@ async function createQuiz(request: APIRequestContext) {
   })
   expect(upload.status()).toBe(201)
   const { id: mediaId } = await upload.json()
-  const options = [
-    { id: 'paris', text: 'Paris' },
-    { id: 'rome', text: 'Rome' },
-  ]
+  const options = (...texts: string[]) => texts.map((text) => ({ id: text.toLowerCase().replaceAll(' ', '-'), text }))
+  const title = `E2E quiz ${Date.now()}`
   const quiz = await request.post(`${API_URL}/api/quizzes`, {
     headers,
     data: {
-      title: 'E2E quiz',
+      title,
       questions: [
-        { type: 'single_choice', content: 'Capital of France?', options, correctOptionIds: ['paris'], mediaId },
+        {
+          type: 'single_choice',
+          content: 'Capital of France?',
+          options: options('Paris', 'Rome'),
+          correctOptionIds: ['paris'],
+          mediaId,
+          timeLimitSeconds: 600,
+        },
+        {
+          type: 'multiple_choice',
+          content: 'Which are planets?',
+          options: options('Mars', 'Moon', 'Venus'),
+          correctOptionIds: ['mars', 'venus'],
+        },
         { type: 'open_text', content: 'Why?', options: [], correctOptionIds: [] },
+        { type: 'single_choice', content: 'Liked it?', options: options('Very', 'Not really'), correctOptionIds: [] },
       ],
     },
   })
   expect(quiz.status()).toBe(201)
   const { questions } = await quiz.json()
-  return { choiceId: questions[0].id as string }
+  return { title, choiceId: questions[0].id as string }
 }
 
 const violations: string[] = []
@@ -90,11 +79,11 @@ async function joinAsStudent(browser: Browser, code: string, viewport: { width: 
 }
 
 /** Extra voters without a browser. */
-async function voteWithoutBrowser(code: string, questionId: string, answer: string): Promise<Socket> {
+async function voteWithoutBrowser(code: string, questionId: string, option: string): Promise<Socket> {
   const socket = io(API_URL, { transports: ['websocket'], extraHeaders: { origin: WEB_URL } })
   for (const [event, payload] of [
     ['room:join', { code }],
-    ['quiz:answer', { questionId, answer }],
+    ['quiz:answer', { questionId, optionIds: [option] }],
   ] as const) {
     const result = await socket.timeout(5000).emitWithAck(event, payload)
     expect(result.ok, event).toBe(true)
@@ -133,7 +122,7 @@ async function cuttableNetwork(page: Page) {
 const openTab = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
 
 test('a host and two students run a full session', async ({ browser, page: dashboard, request }) => {
-  const { choiceId } = await createQuiz(request)
+  const { title, choiceId } = await createQuiz(request)
 
   watchPolicy(dashboard)
 
@@ -205,33 +194,63 @@ test('a host and two students run a full session', async ({ browser, page: dashb
   await expect(host.getByText('1 (50%)')).toHaveCount(2)
   await expect(host.getByText(de.room.poll.votes_other.replace('{{count}}', '2'))).toBeVisible()
 
-  // Multiple-choice question
-  for (const page of [host, anna, ben]) await openTab(page, de.room.tabs.quiz)
+  // The quiz. A reload brings back the current question for everyone.
+  const quizTab = async (page: Page) => openTab(page, de.room.tabs.quiz)
+  const reload = async (page: Page) => {
+    await page.reload()
+    await quizTab(page)
+  }
+  for (const page of [host, anna, ben]) await quizTab(page)
   await host.getByRole('button', { name: quizText.start }).click()
-  await host.getByRole('button', { name: /E2E quiz/ }).click()
-  // The uploaded image loads through the proxy.
+  await host.getByRole('button', { name: title }).click()
+  // The verdict below the options, not the tag on a single option.
+  const verdict = (page: Page, name: string) => page.getByRole('paragraph').filter({ hasText: new RegExp(`^${name}$`) })
+  const next = () => host.getByRole('button', { name: quizText.nextQuestion }).click()
+  const reveal = () => host.getByRole('button', { name: quizText.revealSolution }).click()
+  const answeredOf = (answered: number, participants: number) =>
+    quizText.answeredOf.replace('{{answered}}', `${answered}`).replace('{{participants}}', `${participants}`)
+
+  // One correct answer, with image and timer. The uploaded image loads through the proxy.
   await expect
     .poll(() => anna.locator('img[src^="/uploads/"]').evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBe(1)
-  await anna.getByRole('button', { name: 'Paris' }).click()
-  await ben.getByRole('button', { name: 'Rome' }).click()
+  await expect(anna.getByRole('timer')).toContainText(/(10:00|9:\d\d)/)
+  await anna.getByRole('radio', { name: 'Paris' }).check()
+  // Choosing alone does not count.
+  await expect(anna.getByText(quizText.answerSent)).toHaveCount(0)
+  await anna.getByRole('button', { name: quizText.confirm }).click()
+  await ben.getByRole('radio', { name: 'Rome' }).check()
+  await ben.getByRole('button', { name: quizText.confirm }).click()
   await expect(anna.getByText(quizText.answerSent)).toBeVisible()
-
-  const voters = await Promise.all(
-    Array.from({ length: 4 }, () => voteWithoutBrowser(code, choiceId, 'paris')),
-  )
+  const voters = await Promise.all(Array.from({ length: 4 }, () => voteWithoutBrowser(code, choiceId, 'paris')))
   await expect(host.getByText('5 (83%)')).toBeVisible()
   await expect(host.getByText('1 (17%)')).toBeVisible()
-  await expect(host.getByText(`${quizText.totalVotes}: 6`)).toBeVisible()
+  await expect(host.getByText(answeredOf(6, 6))).toBeVisible()
   voters.forEach((socket) => socket.disconnect())
+  await reveal()
+  await expect(verdict(anna, quizText.result.correct)).toBeVisible()
+  await expect(verdict(ben, quizText.result.incorrect)).toBeVisible()
 
-  await host.getByRole('button', { name: quizText.revealSolution }).click()
-  await expect(anna.getByText(quizText.result.correct, { exact: true })).toBeVisible()
-  await expect(ben.getByText(quizText.result.incorrect, { exact: true })).toBeVisible()
-  await expect(host.getByText(quizText.result.correct, { exact: true })).toBeVisible()
+  // Several correct answers: only the exact selection counts.
+  await next()
+  await expect(anna.getByText(quizText.several)).toBeVisible()
+  await anna.getByRole('checkbox', { name: 'Mars' }).check()
+  await anna.getByRole('checkbox', { name: 'Venus' }).check()
+  await anna.getByRole('button', { name: quizText.submitAnswer }).click()
+  await ben.getByRole('checkbox', { name: 'Mars' }).check()
+  await ben.getByRole('button', { name: quizText.submitAnswer }).click()
+  await expect(ben.getByText(quizText.answerSent)).toBeVisible()
+  for (const page of [host, anna, ben]) await reload(page)
+  await expect(anna.getByRole('checkbox', { name: 'Venus' })).toBeChecked()
+  await expect(anna.getByRole('checkbox', { name: 'Venus' })).toBeDisabled()
+  await expect(host.getByText('2 (100%)')).toBeVisible()
+  await reveal()
+  await expect(verdict(anna, quizText.result.incorrect)).toHaveCount(0)
+  await expect(verdict(ben, quizText.result.incorrect)).toBeVisible()
+  await expect(ben.getByText(quizText.missed)).toBeVisible()
 
-  // Open-text question
-  await host.getByRole('button', { name: quizText.nextQuestion }).click()
+  // Open text
+  await next()
   const submit = anna.getByRole('button', { name: quizText.submitAnswer })
   await expect(submit).toBeDisabled()
   await anna.getByPlaceholder(quizText.openTextPlaceholder).pressSequentially('Because')
@@ -241,23 +260,53 @@ test('a host and two students run a full session', async ({ browser, page: dashb
   await ben.getByPlaceholder(quizText.openTextPlaceholder).fill('No idea')
   await ben.getByRole('button', { name: quizText.submitAnswer }).click()
   await expect(host.getByText('No idea', { exact: true })).toBeVisible()
+  await reveal()
+  await expect(verdict(anna, quizText.result.correct)).toHaveCount(0)
 
-  await host.getByRole('button', { name: quizText.revealSolution }).click()
-  await expect(anna.getByText(quizText.result.correct, { exact: true })).toHaveCount(0)
-  await expect(anna.getByText(quizText.result.incorrect, { exact: true })).toHaveCount(0)
+  // Survey
+  await next()
+  await anna.getByRole('radio', { name: 'Very' }).check()
+  await anna.getByRole('button', { name: quizText.confirm }).click()
+  await expect(anna.getByText(quizText.answerSent)).toBeVisible()
+  await reveal()
+  await expect(verdict(ben, quizText.result.noAnswer)).toBeVisible()
+  await expect(verdict(anna, quizText.result.correct)).toHaveCount(0)
 
-  // End the quiz and check the saved results.
+  // Finish: everyone gets a summary, and the results are stored.
+  await host.getByRole('button', { name: quizText.finish }).click()
+  const score = (correct: number) => quizText.score.replace('{{correct}}', `${correct}`).replace('{{total}}', '2')
+  await expect(anna.getByText(score(2))).toBeVisible()
+  await expect(ben.getByText(score(0))).toBeVisible()
+  await expect(host.getByText(quizText.saved)).toBeVisible()
+
+  const opened = host.waitForEvent('popup')
+  await host.getByRole('link', { name: quizText.viewResults }).click()
+  const results = await opened
+  watchPolicy(results)
+  const question = (number: number) => results.getByRole('region', { name: `${quizText.question} ${number}` })
+  await expect(question(1).getByText('5 (83%)')).toBeVisible()
+  await expect(question(2).getByText(de.admin.results.correctShare.replace('{{percent}}', '50'))).toBeVisible()
+  await expect(question(3).getByText('No idea', { exact: true })).toBeVisible()
+  await expect(question(4).getByText('1 (100%)')).toBeVisible()
+
+  const download = results.waitForEvent('download')
+  await results.getByRole('link', { name: de.admin.results.export }).click()
+  const csv = readFileSync(await (await download).path(), 'utf8')
+  expect(csv.trim().split('\r\n').slice(1)).toEqual([
+    '1;Capital of France?;single_choice;Paris;1;5;6;83',
+    '1;Capital of France?;single_choice;Rome;0;1;6;17',
+    '2;Which are planets?;multiple_choice;Mars;1;2;2;100',
+    '2;Which are planets?;multiple_choice;Moon;0;0;2;0',
+    '2;Which are planets?;multiple_choice;Venus;1;1;2;50',
+    '3;Why?;open_text;Because;;1;2;50',
+    '3;Why?;open_text;No idea;;1;2;50',
+    '4;Liked it?;single_choice;Very;;1;1;100',
+    '4;Liked it?;single_choice;Not really;;0;1;0',
+  ])
+
+  host.once('dialog', (dialog) => void dialog.accept())
   await host.getByRole('button', { name: quizText.endQuiz }).click()
   await expect(anna.getByText(quizText.waiting)).toBeVisible()
-
-  const results = await savedResults(code)
-  expect(results).toEqual(
-    expect.arrayContaining([
-      { votes: { paris: 5, rome: 1 } },
-      { openTextAnswers: ['Because', 'No idea'] },
-    ]),
-  )
-  expect(results).toHaveLength(2)
 
   expect(violations).toEqual([])
 

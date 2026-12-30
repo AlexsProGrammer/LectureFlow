@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { isAxiosError } from 'axios'
-import { Copy, Download, Loader2, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react'
+import { ChartColumn, Copy, Download, Loader2, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react'
 import type { QuizSummary } from '@lectureflow/shared/quiz'
 import api from '../../lib/api'
 import { errorText } from '../../lib/errorText'
@@ -146,6 +146,10 @@ export function QuizList() {
                 <button onClick={() => navigate(`/admin/quizzes/${quiz.id}/edit`)} className={action}>
                   <Pencil className="h-3.5 w-3.5" />
                   {t('admin.quizzes.edit')}
+                </button>
+                <button onClick={() => navigate(`/admin/results?quiz=${quiz.id}`)} className={action}>
+                  <ChartColumn className="h-3.5 w-3.5" />
+                  {t('admin.results.title')}
                 </button>
                 <button onClick={() => duplicate(quiz)} className={action}>
                   <Copy className="h-3.5 w-3.5" />

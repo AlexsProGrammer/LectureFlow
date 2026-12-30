@@ -95,7 +95,10 @@ export function setRoomServer(io: AppServer | null) {
 type CloseHook = (room: Room) => Promise<void>;
 const closeHooks: CloseHook[] = [];
 
-/** Runs before the data of a room is deleted, for example to save it. */
+/**
+ * Runs before the data of a room is deleted, for example to save it. A hook
+ * that fails keeps the room.
+ */
 export function onRoomClose(hook: CloseHook) {
   closeHooks.push(hook);
 }
@@ -158,8 +161,11 @@ export async function closeRoom(code: string, reason: "closed" | "expired" = "cl
 
   if (raw.id) {
     const room = toRoom(code, raw);
-    for (const hook of closeHooks) {
-      await hook(room).catch((err) => console.error("room close hook failed", err));
+    try {
+      for (const hook of closeHooks) await hook(room);
+    } catch (err) {
+      await redis.hdel(roomKey(code), "closing");
+      throw err;
     }
   }
 
@@ -216,8 +222,19 @@ export async function listRooms(user: User): Promise<Room[]> {
 
 export async function closeExpiredRooms(): Promise<void> {
   for (const code of await redis.zrangebyscore(ACTIVE, "-inf", Date.now())) {
-    await closeRoom(code, "expired");
+    // One room that cannot be closed must not hold up the others; it is tried again.
+    await closeRoom(code, "expired").catch((err: Error) => console.error("closing a room failed:", err.message));
   }
+}
+
+/** Rooms that are still open but end within `ms`. */
+export async function roomsEndingWithin(ms: number): Promise<Room[]> {
+  const rooms: Room[] = [];
+  for (const code of await redis.zrangebyscore(ACTIVE, Date.now(), Date.now() + ms)) {
+    const room = await getRoom(code);
+    if (room) rooms.push(room);
+  }
+  return rooms;
 }
 
 /** For the job that runs on every instance: only one of them does the work. */

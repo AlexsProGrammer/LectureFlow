@@ -42,6 +42,7 @@ services:
       INSTANCE_NAME: ${INSTANCE_NAME:-LectureFlow}
       IMPRINT_URL: ${IMPRINT_URL:-}
       PRIVACY_URL: ${PRIVACY_URL:-}
+      RESULT_RETENTION_DAYS: ${RESULT_RETENTION_DAYS:-365}
     volumes:
       - uploads:/app/backend/uploads
     depends_on:

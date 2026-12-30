@@ -1,64 +1,131 @@
 import {
   QuizAnswerSchema,
   QuizControlSchema,
+  QuizHideAnswerSchema,
   QuizStartSchema,
-  type QuizRevealed,
-  type QuizSnapshot,
+  QuizStepSchema,
+  type QuizQuestion,
+  type QuizState,
 } from "@lectureflow/shared";
 import { AppError } from "../lib/errors.js";
-import { getQuiz } from "../services/quizzes.js";
 import {
-  addChoiceAnswer,
-  addTextAnswer,
-  deleteQuizState,
-  getOpenTextAnswers,
-  getOwnAnswer,
-  getQuestionAnswers,
-  getQuizState,
-  initQuiz,
-  publicQuestion,
-  setCurrentQuestion,
-  setFinished,
-  setRevealed,
-  type QuizQuestionData,
-  type QuizStateData,
-} from "../services/redisQuizState.js";
+  addTime,
+  answer,
+  answeredBy,
+  answeredCount,
+  finish,
+  getAnswerCounts,
+  getLiveQuiz,
+  getOpenAnswers,
+  hasAnswered,
+  hideAnswer,
+  next,
+  removeQuiz,
+  reveal,
+  saveRun,
+  startQuiz,
+  stopTimer,
+  type LiveQuestion,
+  type LiveQuiz,
+} from "../services/liveQuiz.js";
+import { getQuiz } from "../services/quizzes.js";
 import type { Room } from "../services/rooms.js";
-import { flushQuizResults } from "../services/syncService.js";
+import { throttleRoom } from "../services/throttle.js";
 import { handle } from "./handler.js";
+import { countParticipants } from "./presence.js";
 import type { Viewer } from "./snapshot.js";
-import { channels, type AppSocket } from "./types.js";
+import { channels, type AppServer, type AppSocket } from "./types.js";
 
+const UPDATE_INTERVAL_MS = 250;
 const CONTROL_LIMIT = { max: 30, seconds: 10 };
 
-const solutionOf = ({ correctOptionIds, explanation }: QuizQuestionData) => ({ correctOptionIds, explanation });
+/** What participants may know about a question. Fields are listed, never removed. */
+const toParticipantQuestion = ({ id, type, content, options, media }: LiveQuestion): QuizQuestion => ({
+  id,
+  type,
+  content,
+  options,
+  media,
+});
 
-export async function quizSnapshot(room: Room, viewer: Viewer): Promise<QuizSnapshot | null> {
-  const state = await getQuizState(room.code);
-  const question = state?.questions[state.currentQuestionIndex];
-  if (!state || !question) return null;
-  const sees = viewer.role === "host" || state.revealed;
-  const choice = question.type !== "open_text";
+/** The quiz as the host or a participant may see it, without what differs per person. */
+async function viewOf(code: string, quiz: LiveQuiz, role: Viewer["role"]): Promise<QuizState> {
+  const host = role === "host";
+  const finished = quiz.phase === "finished";
+  const question = finished ? null : quiz.questions[quiz.index];
+  const solved = !!question && (host || quiz.phase === "revealed");
+  const open = question?.type === "open_text";
   return {
-    quizId: state.quizId,
-    title: state.title,
-    question: publicQuestion(question),
-    currentQuestionIndex: state.currentQuestionIndex,
-    totalQuestions: state.questions.length,
-    finished: state.finished,
-    solution: state.revealed ? solutionOf(question) : null,
-    myAnswer: await getOwnAnswer(room.code, question.id, viewer.participantId),
-    mcResults: sees && choice ? await getQuestionAnswers(room.code, question.id) : null,
-    openTextAnswers: sees && !choice ? await getOpenTextAnswers(room.code, question.id) : [],
+    runId: quiz.runId,
+    version: quiz.version,
+    title: quiz.title,
+    phase: quiz.phase,
+    index: quiz.index,
+    total: quiz.questions.length,
+    question: question && toParticipantQuestion(question),
+    deadline: quiz.deadline,
+    serverNow: Date.now(),
+    hasAnswered: false,
+    answered: question ? await answeredCount(code, question.id) : 0,
+    solution: solved ? { correctOptionIds: question.correctOptionIds, explanation: question.explanation } : null,
+    counts: solved && !open ? (await getAnswerCounts(code, question.id)).counts : null,
+    openAnswers: solved && open ? await getOpenAnswers(code, question.id) : null,
+    summary: finished
+      ? quiz.questions.map(({ id, type, correctOptionIds }) => ({ questionId: id, type, correctOptionIds }))
+      : null,
+    ...(host ? { saved: finished && quiz.savedAt !== null } : {}),
   };
 }
 
-/** The state of a quiz that is running and has a question on screen or behind it. */
-async function requireState(code: string): Promise<{ state: QuizStateData; current: QuizQuestionData }> {
-  const state = await getQuizState(code);
-  const current = state?.questions[state.currentQuestionIndex];
-  if (!state || !current) throw new AppError("QUIZ_NOT_ACTIVE", 409);
-  return { state, current };
+export async function quizSnapshot(room: Room, viewer: Viewer): Promise<QuizState | null> {
+  const quiz = await getLiveQuiz(room.code);
+  if (!quiz) return null;
+  const view = await viewOf(room.code, quiz, viewer.role);
+  if (viewer.role === "participant" && view.question) {
+    view.hasAnswered = await hasAnswered(room.code, view.question.id, viewer.participantId);
+  }
+  return view;
+}
+
+/** Sends everyone the state they may see. */
+async function sendState(io: AppServer, code: string) {
+  const quiz = await getLiveQuiz(code);
+  if (!quiz) return;
+  io.to(channels.host(code)).emit("quiz:state", await viewOf(code, quiz, "host"));
+
+  const view = await viewOf(code, quiz, "participant");
+  const answered = view.question ? await answeredBy(code, view.question.id) : [];
+  const theirs = answered.map((participantId) => channels.participant(code, participantId));
+  // An empty list of channels would address everybody.
+  if (theirs.length) io.to(theirs).emit("quiz:state", { ...view, hasAnswered: true });
+  io.to(channels.participants(code)).except(theirs).emit("quiz:state", view);
+}
+
+/** How many have answered, and for the host what. Bundled, as answers come in bursts. */
+function announceAnswers(io: AppServer, code: string) {
+  throttleRoom(code, "quiz:answers", UPDATE_INTERVAL_MS, async () => {
+    const quiz = await getLiveQuiz(code);
+    if (!quiz || quiz.phase === "finished") return;
+    const question = quiz.questions[quiz.index];
+    const [answered, participants] = await Promise.all([
+      answeredCount(code, question.id),
+      countParticipants(io, code),
+    ]);
+    io.to(channels.all(code)).emit("quiz:progress", { runId: quiz.runId, index: quiz.index, answered, participants });
+    if (question.type !== "open_text") {
+      const { counts } = await getAnswerCounts(code, question.id);
+      io.to(channels.host(code)).emit("quiz:results", { questionId: question.id, counts });
+    }
+  });
+}
+
+/** Stores the results and tells everyone the state, also if that failed. */
+async function saveAndSend(io: AppServer, room: Room) {
+  try {
+    await saveRun(room);
+  } finally {
+    await sendState(io, room.code);
+  }
 }
 
 export function registerQuizEvents(socket: AppSocket) {
@@ -69,19 +136,12 @@ export function registerQuizEvents(socket: AppSocket) {
     async ({ io, room, user }, { quizId }) => {
       const quiz = await getQuiz(quizId, user!);
       if (quiz.questions.length === 0) throw new AppError("QUIZ_EMPTY", 409);
-      const quizQuestions: QuizQuestionData[] = quiz.questions.map(({ media, timeLimitSeconds: _, ...question }) => ({
+      const questions: LiveQuestion[] = quiz.questions.map(({ media, ...question }) => ({
         ...question,
         media: media && { url: media.url, width: media.width, height: media.height },
       }));
-
-      await initQuiz(room.code, quiz.id, quiz.title, quizQuestions);
-      io.to(channels.all(room.code)).emit("quiz:started", {
-        quizId: quiz.id,
-        title: quiz.title,
-        question: publicQuestion(quizQuestions[0]),
-        totalQuestions: quizQuestions.length,
-        currentQuestionIndex: 0,
-      });
+      await startQuiz(room.code, quiz.id, quiz.title, questions);
+      await sendState(io, room.code);
       return {};
     },
   );
@@ -90,62 +150,60 @@ export function registerQuizEvents(socket: AppSocket) {
     socket,
     "quiz:answer",
     { schema: QuizAnswerSchema, role: "participant", limit: { max: 10, seconds: 10 } },
-    async ({ io, room, participantId }, { questionId, answer }) => {
-      const { state, current } = await requireState(room.code);
-      if (state.finished || current.id !== questionId) throw new AppError("QUESTION_NOT_ACTIVE", 409);
-      const host = io.to(channels.host(room.code));
-
-      if (current.type !== "open_text") {
-        if (!current.options.some((option) => option.id === answer)) throw new AppError("INVALID_OPTION", 400);
-        await addChoiceAnswer(room.code, questionId, participantId, answer);
-        const results = await getQuestionAnswers(room.code, questionId);
-        host.emit("quiz:answers", { questionId, type: "choice", results });
-      } else {
-        await addTextAnswer(room.code, questionId, participantId, answer);
-        const answers = await getOpenTextAnswers(room.code, questionId);
-        host.emit("quiz:answers", { questionId, type: "open_text", answers });
+    async ({ io, room, role, participantId }, data) => {
+      if (role === "host") throw new AppError("FORBIDDEN", 403);
+      const { openAnswer } = await answer(room.code, participantId, data);
+      if (openAnswer) {
+        io.to(channels.host(room.code)).emit("quiz:openAnswer", { questionId: data.questionId, ...openAnswer });
       }
+      announceAnswers(io, room.code);
       return {};
     },
   );
+
+  for (const [event, step] of [
+    ["quiz:reveal", reveal],
+    ["quiz:addTime", addTime],
+    ["quiz:stopTimer", stopTimer],
+  ] as const) {
+    handle(socket, event, { schema: QuizStepSchema, role: "host", limit: CONTROL_LIMIT }, async ({ io, room }, data) => {
+      await step(room.code, data.expectedIndex);
+      await sendState(io, room.code);
+      return {};
+    });
+  }
 
   handle(
     socket,
     "quiz:next",
-    { schema: QuizControlSchema, role: "host", limit: CONTROL_LIMIT },
-    async ({ io, room }) => {
-      const { state } = await requireState(room.code);
-      const nextIndex = state.currentQuestionIndex + 1;
-      const totalQuestions = state.questions.length;
-
-      if (nextIndex >= totalQuestions) {
-        await setFinished(room.code);
-        io.to(channels.all(room.code)).emit("quiz:question", { finished: true, totalQuestions });
-        return {};
-      }
-      await setCurrentQuestion(room.code, nextIndex);
-      io.to(channels.all(room.code)).emit("quiz:question", {
-        question: publicQuestion(state.questions[nextIndex]),
-        currentQuestionIndex: nextIndex,
-        totalQuestions,
-      });
+    { schema: QuizStepSchema, role: "host", limit: CONTROL_LIMIT },
+    async ({ io, room }, { expectedIndex }) => {
+      if ((await next(room.code, expectedIndex)) === "finished") await saveAndSend(io, room);
+      else await sendState(io, room.code);
       return {};
     },
   );
 
   handle(
     socket,
-    "quiz:reveal",
+    "quiz:hideAnswer",
+    { schema: QuizHideAnswerSchema, role: "host", limit: CONTROL_LIMIT },
+    async ({ io, room }, { answerId }) => {
+      await hideAnswer(room.code, answerId);
+      await sendState(io, room.code);
+      return {};
+    },
+  );
+
+  handle(
+    socket,
+    "quiz:save",
     { schema: QuizControlSchema, role: "host", limit: CONTROL_LIMIT },
     async ({ io, room }) => {
-      const { current } = await requireState(room.code);
-      await setRevealed(room.code);
-      const shared = { questionId: current.id, ...solutionOf(current) };
-      const revealed: QuizRevealed =
-        current.type !== "open_text"
-          ? { ...shared, type: "choice", results: await getQuestionAnswers(room.code, current.id) }
-          : { ...shared, type: "open_text", results: await getOpenTextAnswers(room.code, current.id) };
-      io.to(channels.all(room.code)).emit("quiz:revealed", revealed);
+      const quiz = await getLiveQuiz(room.code);
+      if (!quiz) throw new AppError("QUIZ_NOT_ACTIVE", 409);
+      if (quiz.phase !== "finished") throw new AppError("STALE_ACTION", 409);
+      await saveAndSend(io, room);
       return {};
     },
   );
@@ -155,10 +213,17 @@ export function registerQuizEvents(socket: AppSocket) {
     "quiz:end",
     { schema: QuizControlSchema, role: "host", limit: CONTROL_LIMIT },
     async ({ io, room }) => {
-      const { state } = await requireState(room.code);
-      await flushQuizResults(room.code, state);
-      await deleteQuizState(room.code);
-      io.to(channels.all(room.code)).emit("quiz:ended", { quizId: state.quizId });
+      // Close answering first, so that the stored numbers are final.
+      await finish(room.code);
+      try {
+        await saveRun(room);
+      } catch (error) {
+        await sendState(io, room.code);
+        throw error;
+      }
+      const quiz = await getLiveQuiz(room.code);
+      if (quiz) await removeQuiz(room.code, quiz);
+      io.to(channels.all(room.code)).emit("quiz:ended", {});
       return {};
     },
   );

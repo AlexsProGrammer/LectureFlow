@@ -118,7 +118,7 @@ async function writeQuestions(tx: Tx, quizId: string, list: NewQuestion[]) {
   await tx
     .delete(questions)
     .where(and(eq(questions.quizId, quizId), kept.length ? notInArray(questions.id, kept) : undefined));
-  // Updated in place: saved results refer to these rows.
+  // Updated in place, so that a question keeps its ID.
   for (const { values } of rows.filter((row) => row.known)) {
     await tx.update(questions).set(values).where(eq(questions.id, values.id));
   }

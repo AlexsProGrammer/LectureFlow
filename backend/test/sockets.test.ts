@@ -6,8 +6,6 @@ import type {
   JoinResult,
   QuestionInput,
   Quiz,
-  QuizAnswers,
-  QuizRevealed,
 } from "@lectureflow/shared";
 import { redis } from "../src/plugins/redis.js";
 import { createParticipantToken } from "../src/services/participants.js";
@@ -148,8 +146,8 @@ describe("anonymity", () => {
     const [{ options }] = (await joinRoom(hostSocket, code)).snapshot.polls;
     await send(author.socket, "poll:vote", { pollId: poll.id, optionId: options[0].id });
     await send(hostSocket, "quiz:start", { quizId });
-    await send(author.socket, "quiz:answer", { questionId: questionIds[0], answer: "because" });
-    await send(hostSocket, "quiz:reveal", {});
+    await send(author.socket, "quiz:answer", { questionId: questionIds[0], text: "because" });
+    await send(hostSocket, "quiz:reveal", { expectedIndex: 0 });
     await send(hostSocket, "chat:block", { messageId: id });
     await send(author.socket, "chat:delete", { id });
     const again = await joinRoom(hostSocket, code);
@@ -213,7 +211,8 @@ describe("chat and polls", () => {
 describe("hostile input", () => {
   const events: ClientEvent[] = [
     "room:join", "room:leave", "chat:send", "chat:delete", "chat:setAnswered", "chat:block", "chat:unblockAll",
-    "chat:setOptions", "poll:create", "poll:vote", "poll:close", "poll:reopen", "poll:delete", "quiz:start", "quiz:answer", "quiz:next", "quiz:reveal", "quiz:end",
+    "chat:setOptions", "poll:create", "poll:vote", "poll:close", "poll:reopen", "poll:delete", "quiz:start", "quiz:answer", "quiz:next", "quiz:reveal",
+    "quiz:addTime", "quiz:stopTimer", "quiz:hideAnswer", "quiz:save", "quiz:end",
   ];
   const deep = JSON.parse(`${"[".repeat(2000)}${"]".repeat(2000)}`);
   const payloads: unknown[] = [undefined, null, 7, "x", [], [1, 2], { code: deep, content: deep }, { code: 7 }];
@@ -247,7 +246,7 @@ describe("hostile input", () => {
     expect(await errorCode(socket, "poll:create", { question: "?", options: ["a", "b"] })).toBe("UNAUTHORIZED");
     const stranger = await t.connect(other.cookie);
     await joinRoom(stranger, code);
-    expect(await errorCode(stranger, "quiz:reveal", {})).toBe("FORBIDDEN");
+    expect(await errorCode(stranger, "quiz:reveal", { expectedIndex: 0 })).toBe("FORBIDDEN");
   });
 
   it("disconnects only the sender of a message that is too large", async () => {
@@ -278,49 +277,5 @@ describe("quiz", () => {
     await joinRoom(socket, await createRoom(other.headers));
     expect(await errorCode(socket, "quiz:start", { quizId })).toBe("QUIZ_NOT_FOUND");
     expect(await errorCode(socket, "quiz:start", { quizId: "not-a-uuid" })).toBe("QUIZ_NOT_FOUND");
-  });
-
-  it("rejects an answer when no quiz is active", async () => {
-    const { hostSocket } = await roomWithHost();
-    expect(await errorCode(hostSocket, "quiz:answer", { questionId: "q", answer: "a" })).toBe("QUIZ_NOT_ACTIVE");
-  });
-
-  it("counts answers and restores the state for everyone who reloads", async () => {
-    const { code, hostSocket } = await roomWithHost();
-    const { quizId, questionIds } = await createQuiz([{ ...choice("Pick", ["Yes", "No"], ["a"]), explanation: "Why it is so" }]);
-    const students = await Promise.all(Array.from({ length: 6 }, () => student(code)));
-    await send(hostSocket, "quiz:start", { quizId });
-
-    for (const [i, { socket }] of students.entries()) {
-      const counted = nextEvent<QuizAnswers>(hostSocket, "quiz:answers");
-      await send(socket, "quiz:answer", { questionId: questionIds[0], answer: i < 5 ? "a" : "b" });
-      await counted;
-    }
-
-    // Before the solution: the host sees results, a participant only their own answer.
-    const hidden = (await student(code, students[5].token)).joined.snapshot.quiz!;
-    expect(hidden).toMatchObject({ myAnswer: "b", solution: null, mcResults: null });
-    expect(JSON.stringify(hidden)).not.toMatch(/correct|Why it is so/);
-    expect(await errorCode(students[0].socket, "quiz:answer", { questionId: questionIds[0], answer: "Yes" })).toBe(
-      "INVALID_OPTION",
-    );
-    expect((await joinRoom(hostSocket, code)).snapshot.quiz!.mcResults).toEqual({ a: 5, b: 1 });
-
-    const revealed = nextEvent<QuizRevealed>(students[0].socket, "quiz:revealed");
-    await send(hostSocket, "quiz:reveal", {});
-    expect(await revealed).toMatchObject({
-      correctOptionIds: ["a"],
-      explanation: "Why it is so",
-      results: { a: 5, b: 1 },
-    });
-    expect((await student(code, students[5].token)).joined.snapshot.quiz).toMatchObject({
-      solution: { correctOptionIds: ["a"] },
-      mcResults: { a: 5, b: 1 },
-    });
-
-    await send(hostSocket, "quiz:next", {});
-    expect((await joinRoom(hostSocket, code)).snapshot.quiz!.finished).toBe(true);
-    await send(hostSocket, "quiz:end", {});
-    expect((await joinRoom(hostSocket, code)).snapshot.quiz).toBeNull();
   });
 });

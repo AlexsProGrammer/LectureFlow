@@ -3,12 +3,12 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { and, eq, exists, lt, not } from "drizzle-orm";
+import { and, eq, exists, lt, not, sql } from "drizzle-orm";
 import sharp, { type Sharp } from "sharp";
 import type { Media } from "@lectureflow/shared";
 import { config } from "../config.js";
 import { db } from "../db/index.js";
-import { media, questions } from "../db/schema.js";
+import { media, questions, quizRunQuestions } from "../db/schema.js";
 import { AppError } from "../lib/errors.js";
 
 mkdirSync(config.UPLOAD_DIR, { recursive: true });
@@ -83,7 +83,7 @@ export async function storeImage(ownerId: string, input: Buffer): Promise<Media>
   }
 }
 
-/** Removes images that no question uses, once they are old enough to not be part of an unsaved quiz. */
+/** Removes images that no question and no stored result uses, once they are old enough to not be part of an unsaved quiz. */
 export async function deleteUnusedMedia(now = Date.now()): Promise<number> {
   const unused = await db
     .delete(media)
@@ -91,6 +91,14 @@ export async function deleteUnusedMedia(now = Date.now()): Promise<number> {
       and(
         lt(media.createdAt, new Date(now - UNUSED_AFTER_MS)),
         not(exists(db.select().from(questions).where(eq(questions.mediaId, media.id)))),
+        not(
+          exists(
+            db
+              .select()
+              .from(quizRunQuestions)
+              .where(sql`${quizRunQuestions.question} -> 'media' ->> 'url' = '/uploads/' || ${media.filename}`),
+          ),
+        ),
       ),
     )
     .returning({ filename: media.filename });

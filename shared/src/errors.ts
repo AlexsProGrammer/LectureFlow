@@ -3,7 +3,9 @@
  * both translation files; a test checks that.
  */
 export const ERROR_CODES = [
+  'ALREADY_ANSWERED',
   'ALREADY_VOTED',
+  'ANSWER_LIMIT',
   'BAD_ORIGIN',
   'BAD_REQUEST',
   'CHAT_BLOCKED',
@@ -27,8 +29,12 @@ export const ERROR_CODES = [
   'QUIZ_EMPTY',
   'QUIZ_NOT_ACTIVE',
   'QUIZ_NOT_FOUND',
+  'QUIZ_RUNNING',
   'ROOM_CODE_UNAVAILABLE',
   'ROOM_NOT_FOUND',
+  'RUN_NOT_FOUND',
+  'SAVE_FAILED',
+  'STALE_ACTION',
   'SUPER_ADMIN_EXISTS',
   'TOO_MANY_ATTEMPTS',
   'TOO_MANY_REQUESTS',

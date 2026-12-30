@@ -141,6 +141,24 @@
       "changed": "Password changed. All other devices were logged out.",
       "logoutAll": "Log out everywhere",
       "logoutAllHint": "Ends your login on every device, including this one."
+    },
+    "results": {
+      "title": "Results",
+      "empty": "No saved results yet",
+      "all": "Show all results",
+      "filtered": "Results of one quiz",
+      "participants_one": "{{count}} participant",
+      "participants_other": "{{count}} participants",
+      "answered_one": "{{count}} answer",
+      "answered_other": "{{count}} answers",
+      "correctShare": "{{percent}} % answered correctly",
+      "export": "Export CSV",
+      "delete": "Delete",
+      "deleteConfirm": "Delete these results for good?",
+      "noAnswers": "No answers",
+      "room": "Room: {{name}}",
+      "view": "View",
+      "quizDeleted": "The quiz has been deleted."
     }
   },
   "common": {
@@ -254,7 +272,29 @@
       "selectQuizToStart": "Select a quiz from the list",
       "searchQuiz": "Search quizzes...",
       "totalVotes": "Responses",
-      "image": "Image of the question"
+      "image": "Image of the question",
+      "finish": "Finish quiz",
+      "confirm": "Confirm answer",
+      "several": "Several answers possible",
+      "endConfirm": "End the quiz for everyone? The results are saved.",
+      "answeredOf": "{{answered}} of {{participants}} answered",
+      "timeLeft": "Time left",
+      "timeUp": "Time is up",
+      "addTime": "+{{seconds}} seconds",
+      "stopTimer": "Stop timer",
+      "yourAnswer": "Your answer",
+      "missed": "Missed",
+      "wrong": "Wrong",
+      "hide": "Hide",
+      "hideAnswer": "Hide the answer “{{answer}}”",
+      "times": "{{count}}×",
+      "score": "You answered {{correct}} of {{total}} questions correctly.",
+      "saved": "The results are saved.",
+      "saving": "Saving the results…",
+      "viewResults": "View results",
+      "startAnother": "Start another quiz",
+      "questions_one": "{{count}} question asked",
+      "questions_other": "{{count}} questions asked"
     },
     "closed": "This room has ended",
     "reconnecting": "Connection lost. Trying again...",
@@ -302,6 +342,12 @@
     "POLL_LIMIT": "A room cannot hold more polls. Delete an old one first.",
     "INVALID_IMAGE": "Only PNG, JPEG, WebP and GIF images up to 40 megapixels are allowed.",
     "MEDIA_NOT_FOUND": "An image no longer exists. Please upload it again.",
-    "QUIZ_CHANGED": "The quiz has been saved somewhere else in the meantime."
+    "QUIZ_CHANGED": "The quiz has been saved somewhere else in the meantime.",
+    "ALREADY_ANSWERED": "You have already answered this question",
+    "ANSWER_LIMIT": "This question has reached its limit of answers",
+    "QUIZ_RUNNING": "A quiz is already running in this room",
+    "RUN_NOT_FOUND": "These results do not exist",
+    "SAVE_FAILED": "The results could not be saved. Nothing is lost, please try again.",
+    "STALE_ACTION": "The quiz has moved on in the meantime"
   }
 }

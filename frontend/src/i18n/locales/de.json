@@ -141,6 +141,24 @@
       "changed": "Passwort geändert. Alle anderen Geräte wurden abgemeldet.",
       "logoutAll": "Überall abmelden",
       "logoutAllHint": "Beendet deine Anmeldung auf allen Geräten, auch auf diesem."
+    },
+    "results": {
+      "title": "Ergebnisse",
+      "empty": "Noch keine gespeicherten Ergebnisse",
+      "all": "Alle Ergebnisse anzeigen",
+      "filtered": "Ergebnisse eines Quiz",
+      "participants_one": "{{count}} Teilnehmer",
+      "participants_other": "{{count}} Teilnehmer",
+      "answered_one": "{{count}} Antwort",
+      "answered_other": "{{count}} Antworten",
+      "correctShare": "{{percent}} % richtig beantwortet",
+      "export": "CSV exportieren",
+      "delete": "Löschen",
+      "deleteConfirm": "Diese Ergebnisse endgültig löschen?",
+      "noAnswers": "Keine Antworten",
+      "room": "Raum: {{name}}",
+      "view": "Ansehen",
+      "quizDeleted": "Das Quiz wurde gelöscht."
     }
   },
   "common": {
@@ -254,7 +272,29 @@
       "selectQuizToStart": "Wähle ein Quiz aus der Liste",
       "searchQuiz": "Quiz suchen...",
       "totalVotes": "Antworten",
-      "image": "Bild zur Frage"
+      "image": "Bild zur Frage",
+      "finish": "Quiz abschließen",
+      "confirm": "Antwort bestätigen",
+      "several": "Mehrere Antworten möglich",
+      "endConfirm": "Quiz für alle beenden? Die Ergebnisse werden gespeichert.",
+      "answeredOf": "{{answered}} von {{participants}} haben geantwortet",
+      "timeLeft": "Verbleibende Zeit",
+      "timeUp": "Die Zeit ist abgelaufen",
+      "addTime": "+{{seconds}} Sekunden",
+      "stopTimer": "Timer anhalten",
+      "yourAnswer": "Deine Antwort",
+      "missed": "Verpasst",
+      "wrong": "Falsch",
+      "hide": "Ausblenden",
+      "hideAnswer": "Antwort „{{answer}}“ ausblenden",
+      "times": "{{count}}×",
+      "score": "Du hast {{correct}} von {{total}} Fragen richtig beantwortet.",
+      "saved": "Die Ergebnisse sind gespeichert.",
+      "saving": "Ergebnisse werden gespeichert…",
+      "viewResults": "Ergebnisse ansehen",
+      "startAnother": "Weiteres Quiz starten",
+      "questions_one": "{{count}} Frage gestellt",
+      "questions_other": "{{count}} Fragen gestellt"
     },
     "closed": "Dieser Raum wurde beendet",
     "reconnecting": "Verbindung unterbrochen. Neuer Versuch läuft...",
@@ -302,6 +342,12 @@
     "POLL_LIMIT": "Mehr Umfragen sind in einem Raum nicht möglich. Lösche zuerst eine alte.",
     "INVALID_IMAGE": "Nur PNG-, JPEG-, WebP- und GIF-Bilder bis 40 Megapixel sind erlaubt.",
     "MEDIA_NOT_FOUND": "Ein Bild gibt es nicht mehr. Bitte lade es neu hoch.",
-    "QUIZ_CHANGED": "Das Quiz wurde inzwischen an anderer Stelle gespeichert."
+    "QUIZ_CHANGED": "Das Quiz wurde inzwischen an anderer Stelle gespeichert.",
+    "ALREADY_ANSWERED": "Du hast diese Frage bereits beantwortet",
+    "ANSWER_LIMIT": "Für diese Frage sind keine weiteren Antworten möglich",
+    "QUIZ_RUNNING": "In diesem Raum läuft bereits ein Quiz",
+    "RUN_NOT_FOUND": "Diese Ergebnisse gibt es nicht",
+    "SAVE_FAILED": "Die Ergebnisse konnten nicht gespeichert werden. Es ist nichts verloren, bitte erneut versuchen.",
+    "STALE_ACTION": "Das Quiz ist inzwischen weitergegangen"
   }
 }

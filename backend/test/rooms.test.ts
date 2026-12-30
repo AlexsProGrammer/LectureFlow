@@ -60,7 +60,7 @@ async function busyRoom(lifetimeMs?: number) {
   });
   const { id, questions } = quiz.json<Quiz>();
   await send(hostSocket, "quiz:start", { quizId: id });
-  await send(student, "quiz:answer", { questionId: questions[0].id, answer: "a" });
+  await send(student, "quiz:answer", { questionId: questions[0].id, optionIds: ["a"] });
   return { code, hostSocket, student };
 }
 

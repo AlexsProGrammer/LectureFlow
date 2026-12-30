@@ -21,7 +21,7 @@ Logins end after 14 days, or after 3 days without use. You can change your passw
 
 ## Rooms
 
-A room lasts 24 hours. On the dashboard you can name it, add time (up to 7 days ahead) or close it, which deletes its chat, polls and running quiz. End a quiz before closing to keep its results.
+A room lasts 24 hours. On the dashboard you can name it, add time (up to 7 days ahead) or close it, which deletes its chat, polls and running quiz. The results of that quiz are saved first.
 
 In the room, students ask questions in the chat, reply to each other and vote in polls. The host marks questions as answered, deletes messages, blocks authors or pauses the chat, and decides when poll results are visible.
 
@@ -35,7 +35,17 @@ Questions, options and explanations are Markdown: `` `inline code` ``, fenced co
 
 A quiz can be exported as a JSON file and imported again. Images are not part of that file.
 
-In the live quiz a participant currently chooses **one** option, also where several are correct.
+### Running a quiz
+
+For each question the host reveals the solution and then moves on. With a time limit, answers close when the countdown ends; the host can add time or stop it. Where several answers are correct, only the exact selection counts as correct. Open answers can be hidden before others see them.
+
+## Results
+
+Results are saved after the last question, when the quiz is ended and when the room closes. They are listed under **Results** with a CSV export. Only distributions and open answer texts are stored, never who gave which answer.
+
+Open answers can contain personal data. Saved results are therefore deleted after `RESULT_RETENTION_DAYS` (default 365). State this period in your privacy policy.
+
+If the database is unreachable, the room keeps the data and offers to try again. That works only until the room expires.
 
 ## Settings
 
@@ -49,6 +59,7 @@ In the live quiz a participant currently chooses **one** option, also where seve
 | `SETUP_TOKEN` | no | Token for the first account |
 | `INSTANCE_NAME` | no | Name shown in the UI |
 | `IMPRINT_URL`, `PRIVACY_URL` | no | Links to your legal pages. You provide the texts |
+| `RESULT_RETENTION_DAYS` | no | Saved results are deleted after this many days, default 365 |
 | `DOCKER_SUBNET` | no | Internal network, default `172.30.0.0/24` |
 
 Wrong or unsafe values stop the start with a message naming the setting.

@@ -1,5 +1,5 @@
-import { pgTable, uuid, varchar, boolean, char, text, jsonb, timestamp, integer, index } from "drizzle-orm/pg-core";
-import type { QuestionType, QuizOption } from "@lectureflow/shared";
+import { pgTable, uuid, varchar, boolean, char, text, jsonb, timestamp, integer, index, primaryKey } from "drizzle-orm/pg-core";
+import type { QuestionResults, QuestionType, QuizOption, RunQuestion } from "@lectureflow/shared";
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -72,15 +72,34 @@ export const questions = pgTable(
   (table) => [index("questions_quiz_position_idx").on(table.quizId, table.position)],
 );
 
-export const quizResults = pgTable("quiz_results", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  quiz_id: uuid("quiz_id")
-    .notNull()
-    .references(() => quizzes.id, { onDelete: "cascade" }),
-  room_code: varchar("room_code", { length: 10 }).notNull(),
-  question_id: uuid("question_id")
-    .notNull()
-    .references(() => questions.id, { onDelete: "cascade" }),
-  aggregated_results: jsonb("aggregated_results").notNull(),
-  completed_at: timestamp("completed_at").notNull().defaultNow(),
-});
+/** One finished (or saved) run of a quiz. Its ID is the `runId` of the live quiz. */
+export const quizRuns = pgTable(
+  "quiz_runs",
+  {
+    id: uuid("id").primaryKey(),
+    quizId: uuid("quiz_id").references(() => quizzes.id, { onDelete: "set null" }),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    roomName: varchar("room_name", { length: 80 }).notNull(),
+    title: varchar("title", { length: 200 }).notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }).notNull(),
+    participantCount: integer("participant_count").notNull(),
+  },
+  (table) => [index("quiz_runs_owner_idx").on(table.ownerId), index("quiz_runs_ended_idx").on(table.endedAt)],
+);
+
+/** A copy of each asked question, so that later edits do not change old results. */
+export const quizRunQuestions = pgTable(
+  "quiz_run_questions",
+  {
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => quizRuns.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    question: jsonb("question").$type<RunQuestion>().notNull(),
+    results: jsonb("results").$type<QuestionResults>().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.runId, table.position] })],
+);

@@ -10,6 +10,8 @@ export const LIMITS = {
   pollOption: 150,
   pollOptionsMax: 10,
   openAnswer: 2000,
+  openAnswersPerQuestion: 1000,
+  quizAddSeconds: 30,
   quizTitle: 200,
   quizQuestions: 100,
   questionContent: 5000,

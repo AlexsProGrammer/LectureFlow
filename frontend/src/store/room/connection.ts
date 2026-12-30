@@ -4,7 +4,7 @@ import type { RoomInfo } from '../../features/room/types'
 import { useToastStore } from '../useToastStore'
 import { defaultChatOptions, listenToChat } from './chat'
 import { listenToPolls } from './polls'
-import { listenToQuiz, quizFromSnapshot } from './quiz'
+import { listenToQuiz, quizFrom } from './quiz'
 import { connection, EventError, send, type RoomSocket } from './socket'
 import type { Slice } from './store'
 
@@ -110,7 +110,8 @@ export const createConnectionSlice: Slice<ConnectionSlice> = (set, get) => ({
         messages: snapshot.chat,
         chatOptions: snapshot.chatOptions,
         polls: snapshot.polls,
-        quiz: quizFromSnapshot(snapshot.quiz),
+        // The previous state is kept over a reconnect.
+        quiz: quizFrom(room.code, snapshot.quiz, get().quiz),
       })
       connection.joined = true
       const missed = early ?? []

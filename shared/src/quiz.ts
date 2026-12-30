@@ -144,3 +144,47 @@ export interface Quiz {
 }
 
 export type QuizSummary = Omit<Quiz, 'questions'> & { questionCount: number }
+
+/** A question as a finished run keeps it. */
+export interface RunQuestion extends Omit<Question, 'media' | 'timeLimitSeconds'> {
+  media: Pick<Media, 'url' | 'width' | 'height'> | null
+}
+
+export interface QuestionResults {
+  answered: number
+  /** Votes per option ID. */
+  counts: Record<string, number>
+  /** How many chose exactly the correct options. */
+  correct: number
+  /** The texts of an open question. */
+  answers: string[]
+}
+
+export interface RunSummary {
+  id: string
+  quizId: string | null
+  title: string
+  roomName: string
+  startedAt: string
+  endedAt: string
+  participantCount: number
+}
+
+export interface Run extends RunSummary {
+  questions: { question: RunQuestion; results: QuestionResults }[]
+}
+
+/** Identical open answers as one, ignoring case and spaces. */
+export function groupAnswers<T>(answers: T[], textOf: (answer: T) => string) {
+  const groups = new Map<string, { first: T; text: string; count: number }>()
+  for (const answer of answers) {
+    const text = textOf(answer)
+    const key = answerKey(text)
+    const group = groups.get(key)
+    if (group) group.count++
+    else groups.set(key, { first: answer, text, count: 1 })
+  }
+  return [...groups.values()]
+}
+
+export const answerKey = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase()

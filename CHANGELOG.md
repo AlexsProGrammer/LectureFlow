@@ -3,6 +3,48 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-30
+
+Live quiz and results. Everyone sees the right state at any time, every answer counts once, and results are saved and can be viewed later.
+
+### Upgrading from 0.7.0
+
+- End running quizzes before the update; they are not carried over.
+- Reload every open page: the quiz events have changed.
+- **The old table of quiz results is dropped.** Nothing in the app could show it. Export it first if you read it yourself:
+  `docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "COPY quiz_results TO STDOUT CSV HEADER"' > quiz_results.csv`
+- Saved results are deleted after 365 days. Set `RESULT_RETENTION_DAYS` to change that.
+
+### Added
+
+- A results page for each run, with distribution, share of correct answers and open answers, also reachable from the quiz.
+- CSV export of results for Excel.
+- A countdown for questions with a time limit. The host can add 30 seconds or stop the timer.
+- Students can choose several options where several are correct, and see which they missed. At the end they see their number of correct answers.
+- The host sees how many have answered, and can hide inappropriate open answers. Identical ones are grouped.
+
+### Changed
+
+- A question runs in two steps: answers are accepted until the solution is revealed or the time is over.
+- A single choice is chosen and then confirmed, so that a slip of the finger does not count.
+- One answer per participant and question. It can no longer be changed.
+- Results are saved as soon as the last question is done, when the quiz is ended, when the room is closed and shortly before it expires. A saved run keeps a copy of its questions, so editing or deleting the quiz does not change it.
+- A running quiz has to be ended before another one can start.
+- A running quiz now lasts as long as its room, not one hour.
+
+### Fixed
+
+- Results could be lost or saved twice.
+- A double click on "Next question" skipped a question.
+- Percentages of questions with several answers are now based on the people who answered.
+- A room whose results cannot be saved is not closed, and the host can try again.
+
+### Security
+
+- Students receive neither the solution nor the distribution nor the answers of others before the solution is revealed.
+- Cells of the CSV export that a spreadsheet would run as a formula are disarmed.
+- Results can only be opened by the owner of the room in which the quiz ran, and by a super admin.
+
 ## [0.7.0] - 2026-12-30
 
 Quiz editor and media. Saved quiz results are still unfinished.

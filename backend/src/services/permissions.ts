@@ -9,7 +9,7 @@ export interface User {
 }
 
 export type Action =
-  | "room.create" | "room.host" | "quiz.create" | "quiz.edit" | "user.manage";
+  | "room.create" | "room.host" | "quiz.create" | "quiz.edit" | "results.view" | "user.manage";
 
 /** `user` is null for visitors. Inactive accounts never become a `User`. */
 export function can(user: User | null, action: Action, resource?: { ownerId: string }): boolean {
@@ -21,6 +21,7 @@ export function can(user: User | null, action: Action, resource?: { ownerId: str
       return true;
     case "room.host":
     case "quiz.edit":
+    case "results.view":
       return resource?.ownerId === user.id;
     case "user.manage":
       return false;

@@ -3,7 +3,7 @@ import { RoomCreateSchema, RoomExtendSchema, RoomUpdateSchema } from "@lecturefl
 import { AppError, parse } from "../lib/errors.js";
 import { currentUser, requireUser } from "../middlewares/auth.js";
 import { can } from "../services/permissions.js";
-import { getQuizState } from "../services/redisQuizState.js";
+import { hasQuiz } from "../services/liveQuiz.js";
 import { closeRoom, createRoom, extendRoom, getRoom, listRooms, renameRoom, type Room } from "../services/rooms.js";
 
 const toResponse = async ({ code, name, ownerId, createdAt, expiresAt }: Room) => ({
@@ -12,7 +12,7 @@ const toResponse = async ({ code, name, ownerId, createdAt, expiresAt }: Room) =
   ownerId,
   createdAt,
   expiresAt,
-  hasActiveQuiz: (await getQuizState(code)) !== null,
+  hasActiveQuiz: await hasQuiz(code),
 });
 
 /** The room of the URL, if the user may host it. */

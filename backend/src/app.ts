@@ -10,6 +10,7 @@ import { authRoutes } from "./api/auth.routes.js";
 import { quizzesRoutes } from "./api/quizzes.routes.js";
 import { mediaRoutes } from "./api/media.routes.js";
 import { roomsRoutes } from "./api/rooms.routes.js";
+import { runsRoutes } from "./api/runs.routes.js";
 import { setupRoutes } from "./api/setup.routes.js";
 import { configRoutes } from "./api/config.routes.js";
 import { healthRoutes } from "./api/health.routes.js";
@@ -19,6 +20,8 @@ import { checkOrigin, loadUser } from "./middlewares/auth.js";
 import { deleteExpiredSessions } from "./services/sessions.js";
 import { runRoomCleanup } from "./services/rooms.js";
 import { deleteUnusedMedia } from "./services/media.js";
+import { deleteOldRuns } from "./services/quizRuns.js";
+import { saveEndingRuns } from "./services/liveQuiz.js";
 import { LIMITS } from "@lectureflow/shared/limits";
 
 const SESSION_CLEANUP_MS = 60 * 60 * 1000;
@@ -102,6 +105,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   await app.register(quizzesRoutes, { prefix: "/api" });
   await app.register(mediaRoutes, { prefix: "/api" });
   await app.register(roomsRoutes, { prefix: "/api" });
+  await app.register(runsRoutes, { prefix: "/api" });
   await app.register(configRoutes, { prefix: "/api" });
   await app.register(healthRoutes);
 
@@ -114,12 +118,16 @@ export async function buildApp(options: BuildAppOptions = {}) {
   app.addHook("onClose", async () => clearInterval(cleanup));
 
   const roomCleanup = setInterval(() => {
+    saveEndingRuns().catch((err) => app.log.error(err, "saving ending quizzes failed"));
     runRoomCleanup().catch((err) => app.log.error(err, "room cleanup failed"));
   }, ROOM_CLEANUP_MS).unref();
   app.addHook("onClose", async () => clearInterval(roomCleanup));
 
   const cleanMedia = () => {
-    deleteUnusedMedia().catch((err) => app.log.error(err, "media cleanup failed"));
+    // Runs first, so that images of deleted results become unused.
+    deleteOldRuns()
+      .then(() => deleteUnusedMedia())
+      .catch((err) => app.log.error(err, "cleanup of results and media failed"));
   };
   const firstMediaCleanup = setTimeout(cleanMedia, FIRST_MEDIA_CLEANUP_MS).unref();
   const mediaCleanup = setInterval(cleanMedia, MEDIA_CLEANUP_MS).unref();

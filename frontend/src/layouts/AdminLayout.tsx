@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../store/useAuthStore'
 import { errorText } from '../lib/errorText'
 import { useConfigStore } from '../store/useConfigStore'
-import { LayoutDashboard, BookOpen, UserCog } from 'lucide-react'
+import { LayoutDashboard, BookOpen, ChartColumn, UserCog } from 'lucide-react'
 
 export function AdminLayout() {
   const { t } = useTranslation()
@@ -32,6 +32,7 @@ export function AdminLayout() {
   const navItems = [
     { path: '/admin', label: t('admin.dashboard.title'), icon: LayoutDashboard },
     { path: '/admin/quizzes', label: t('admin.layout.quizzes'), icon: BookOpen },
+    { path: '/admin/results', label: t('admin.results.title'), icon: ChartColumn },
     { path: '/admin/account', label: t('admin.layout.account'), icon: UserCog },
   ]
 
