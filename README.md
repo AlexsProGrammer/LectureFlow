@@ -3,6 +3,19 @@ Audience Response System for University - Chat, Quizzes, Polls all anonymous, sa
 
 ---
 
+## Development
+
+```bash
+pnpm install
+pnpm --filter @lectureflow/e2e exec playwright install chromium   # once
+pnpm check       # types, lint and backend tests
+pnpm test:e2e    # a full session in a real browser
+```
+
+The tests need Docker. They start their own Postgres and Redis on ports 55432 and 56379 and never touch development data. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+---
+
 # AI Context Manifest: Audience Response System (ARS)
 
 ## 1. System Overview
