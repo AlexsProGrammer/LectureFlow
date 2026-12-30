@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/useAuthStore'
 import api from '../lib/api'
+import { LegalFooter } from '../components/LegalFooter'
 
 export function AdminLoginPage() {
   const { t } = useTranslation()
@@ -79,6 +80,7 @@ export function AdminLoginPage() {
           </button>
         </form>
       </div>
+      <LegalFooter />
     </div>
   )
 }

@@ -1,22 +1,25 @@
 import { defineConfig, devices } from '@playwright/test'
 import { applyTestEnv, testEnv } from '../backend/test/testEnv.js'
-import { API_PORT, API_URL, WEB_PORT, WEB_URL } from './urls.js'
+import { API_PORT, API_URL, EXTERNAL_URL, WEB_PORT, WEB_URL } from './urls.js'
 
-// Throws unless the services from docker-compose.test.yml are the target.
-applyTestEnv()
+// Local runs throw unless the services from docker-compose.test.yml are the target.
+if (!EXTERNAL_URL) applyTestEnv()
 
 export default defineConfig({
   testDir: './tests',
+  globalSetup: './setup.ts',
+  // Both files share one server.
+  workers: 1,
   timeout: 90_000,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: WEB_URL, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: [
+  webServer: EXTERNAL_URL ? [] : [
     {
       command: 'pnpm --filter @lectureflow/backend test:prepare && pnpm --filter @lectureflow/backend start',
       url: `${API_URL}/health`,
-      env: { ...testEnv, APP_PORT: String(API_PORT), FRONTEND_URL: WEB_URL },
+      env: { ...testEnv, APP_PORT: String(API_PORT) },
       reuseExistingServer: false,
     },
     {
@@ -26,7 +29,9 @@ export default defineConfig({
         `pnpm --filter @lectureflow/frontend exec vite preview --outDir ../e2e/.dist --port ${WEB_PORT} --strictPort`,
       ].join(' && '),
       url: WEB_URL,
-      env: { VITE_API_URL: `${API_URL}/api` },
+      // The preview server proxies to the backend like Caddy does.
+      // `applyTestEnv` set NODE_ENV=test, which would build React in development mode.
+      env: { APP_PORT: String(API_PORT), NODE_ENV: 'production' },
       reuseExistingServer: false,
       timeout: 120_000,
     },

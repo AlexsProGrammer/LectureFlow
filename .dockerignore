@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/.dist
+**/.env*
+**/*.tsbuildinfo
+.git
+data
+.kilo
+backend/uploads
+e2e/test-results
+e2e/playwright-report

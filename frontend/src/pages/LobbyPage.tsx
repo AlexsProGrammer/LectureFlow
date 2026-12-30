@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
+import { useConfigStore } from '../store/useConfigStore'
 
 export function LobbyPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const instanceName = useConfigStore((state) => state.instanceName)
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
 
@@ -28,7 +30,7 @@ export function LobbyPage() {
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 px-4">
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
         <h1 className="mb-2 text-center text-3xl font-bold text-gray-900">
-          {t('lobby.title')}
+          {instanceName}
         </h1>
         <p className="mb-8 text-center text-gray-500">{t('lobby.subtitle')}</p>
 

@@ -1,6 +1,6 @@
 {
   "name": "lectureflow-monorepo",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,8 +10,6 @@
     "start:backend": "pnpm --filter @lectureflow/backend start",
     "dev:frontend": "pnpm --filter @lectureflow/frontend dev",
     "db:generate": "pnpm --filter @lectureflow/backend db:generate",
-    "db:push": "pnpm --filter @lectureflow/backend db:push",
-    "db:migrate": "pnpm --filter @lectureflow/backend db:migrate",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "test:services": "node scripts/test-services.mjs",

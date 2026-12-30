@@ -1,38 +1,99 @@
-services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: lf-postgres
-    restart: unless-stopped
-    env_file: ./backend/.env
-    ports:
-      - "5435:5432"
-    volumes:
-      - ./data/postgres:/var/lib/postgresql/data
+# Production: one domain, only Caddy is reachable from outside.
+# Settings come from `.env` (see .env.example).
+name: lectureflow
 
-  redis:
-    image: redis:7-alpine
-    container_name: lf-redis
+services:
+  caddy:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}
     volumes:
-      - redisdata:/data
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 5s
+      retries: 20
 
   app:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    container_name: lf-app
     restart: unless-stopped
-    ports:
-      - "3000:3000"
-    env_file: ./backend/.env
     environment:
-      - REDIS_URL=redis://lf-redis:6379
-      - DATABASE_URL=postgresql://lectureflow:lectureflow_dev@lf-postgres:5432/lectureflow
+      NODE_ENV: production
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}
+      APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env}
+      APP_PORT: "3000"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lectureflow}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-lectureflow}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379
+      TRUSTED_PROXY: ${DOCKER_SUBNET:-172.30.0.0/24}
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
+      INSTANCE_NAME: ${INSTANCE_NAME:-LectureFlow}
+      IMPRINT_URL: ${IMPRINT_URL:-}
+      PRIVACY_URL: ${PRIVACY_URL:-}
+    volumes:
+      - uploads:/app/backend/uploads
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/ready').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lectureflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-lectureflow}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: the temporary server used during initialisation only has a socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    # `noeviction`: when memory is full, writes fail loudly instead of dropping votes.
+    command: ["sh", "-c", 'exec docker-entrypoint.sh redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory-policy noeviction']
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 3s
+      retries: 30
+
+networks:
+  default:
+    ipam:
+      config:
+        # Must match TRUSTED_PROXY of the app.
+        - subnet: ${DOCKER_SUBNET:-172.30.0.0/24}
 
 volumes:
+  pgdata:
   redisdata:
+  uploads:
+  caddydata:
+  caddyconfig:

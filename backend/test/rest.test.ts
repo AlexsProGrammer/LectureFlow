@@ -71,10 +71,10 @@ describe("quiz ownership", () => {
 describe("request log", () => {
   it("contains no IP address", async () => {
     t.logs.length = 0;
-    await t.app.inject({ method: "GET", url: "/health", remoteAddress: "203.0.113.7" });
-    await fetch(`${t.url}/health`);
+    await t.app.inject({ method: "GET", url: "/api/config", remoteAddress: "203.0.113.7" });
+    await fetch(`${t.url}/api/config`);
     const output = t.logs.join("");
-    expect(output).toContain("/health");
+    expect(output).toContain("/api/config");
     expect(output).not.toContain("203.0.113.7");
     expect(output).not.toMatch(/remoteAddress|remotePort|"ip"|"host"/);
   });

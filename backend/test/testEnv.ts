@@ -1,3 +1,6 @@
+import os from "node:os";
+import path from "node:path";
+
 /**
  * Points the app at the throwaway services from docker-compose.test.yml and
  * refuses anything else, so tests can never touch real data.
@@ -10,7 +13,12 @@ export const testEnv = {
   DATABASE_URL:
     process.env.TEST_DATABASE_URL ?? `postgresql://test:test@127.0.0.1:${POSTGRES_PORT}/lectureflow_test`,
   REDIS_URL: process.env.TEST_REDIS_URL ?? `redis://127.0.0.1:${REDIS_PORT}`,
-  JWT_SECRET: "test-only-secret-test-only-secret",
+  NODE_ENV: "test",
+  UPLOAD_DIR: path.join(os.tmpdir(), "lectureflow-test-uploads"),
+  PUBLIC_URL: "http://localhost:54173",
+  APP_SECRET: "test-only-secret-test-only-secret",
+  SETUP_TOKEN: "test-setup-token",
+  TRUSTED_PROXY: "172.30.0.0/24",
 };
 
 function assertTestService(value: string, port: string) {

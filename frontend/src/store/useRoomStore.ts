@@ -74,11 +74,10 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
     if (existing) existing.disconnect()
     set({ lastError: null, isHost: false })
 
-    const baseUrl = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:3000'
     const token = useAuthStore.getState().token
     const sessionId = getSessionId()
 
-    const socket = io(baseUrl, {
+    const socket = io({
       autoConnect: false,
       auth: {
         sessionId,

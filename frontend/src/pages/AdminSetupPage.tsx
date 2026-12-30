@@ -3,11 +3,13 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useSetupStore } from '../store/useSetupStore'
 import api from '../lib/api'
+import { LegalFooter } from '../components/LegalFooter'
 
 export function AdminSetupPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { checkStatus } = useSetupStore()
+  const [token, setToken] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -30,7 +32,7 @@ export function AdminSetupPage() {
 
     setLoading(true)
     try {
-      await api.post('/setup/init', { username, password })
+      await api.post('/setup/init', { username, password, token: token.trim() })
       await checkStatus()
       navigate('/admin/login', { replace: true })
     } catch (err: unknown) {
@@ -51,6 +53,24 @@ export function AdminSetupPage() {
           {t('admin.setup.subtitle')}
         </p>
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="token" className="mb-1 block text-sm font-medium text-gray-700">
+              {t('admin.setup.token')}
+            </label>
+            <input
+              id="token"
+              type="password"
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              required
+              autoComplete="off"
+              aria-describedby="token-hint"
+              className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+            <p id="token-hint" className="mt-1 text-xs text-gray-500">
+              {t('admin.setup.tokenHint')}
+            </p>
+          </div>
           <div>
             <label htmlFor="username" className="mb-1 block text-sm font-medium text-gray-700">
               {t('admin.setup.username')}
@@ -102,6 +122,7 @@ export function AdminSetupPage() {
           </button>
         </form>
       </div>
+      <LegalFooter />
     </div>
   )
 }

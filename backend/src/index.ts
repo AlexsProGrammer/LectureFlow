@@ -1,12 +1,40 @@
-import "dotenv/config";
+import { config } from "./config.js";
 import { buildApp } from "./app.js";
+import { pool } from "./db/index.js";
+import { runMigrations } from "./db/migrate.js";
+import { redis } from "./plugins/redis.js";
 
-const port = parseInt(process.env.APP_PORT || "3000", 10);
+const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 try {
+  await runMigrations(pool, config.MIGRATIONS_DIR);
   const app = await buildApp();
-  await app.listen({ port, host: "0.0.0.0" });
-  console.log(`Server running on http://0.0.0.0:${port}`);
+
+  let stopping = false;
+  const shutdown = async (signal: string) => {
+    if (stopping) return;
+    stopping = true;
+    app.log.info(`${signal} received, shutting down`);
+    setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS).unref();
+    try {
+      await app.close(); // stops accepting requests and closes the sockets
+      await Promise.all([pool.end(), redis.quit()]);
+      process.exit(0);
+    } catch (err) {
+      app.log.error(err, "shutdown failed");
+      process.exit(1);
+    }
+  };
+  for (const signal of ["SIGTERM", "SIGINT"] as const) {
+    process.on(signal, () => void shutdown(signal));
+  }
+
+  await app.listen({ port: config.APP_PORT, host: "0.0.0.0" });
+  if (config.NODE_ENV === "production") {
+    for (const name of ["IMPRINT_URL", "PRIVACY_URL"] as const) {
+      if (!config[name]) app.log.warn(`${name} is empty: a public server usually needs this legal page`);
+    }
+  }
 } catch (err) {
   console.error(err);
   process.exit(1);

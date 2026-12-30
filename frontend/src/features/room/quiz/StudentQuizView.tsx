@@ -93,7 +93,7 @@ export function StudentQuizView() {
             {question.media?.file_path && (
               <div className="mt-4">
                 <img
-                  src={`${import.meta.env.VITE_API_URL?.replace('/api', '')}${question.media.file_path}`}
+                  src={question.media.file_path}
                   alt="Question media"
                   className="max-h-64 rounded-lg border border-gray-200 object-contain"
                 />

@@ -3,6 +3,46 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-30
+
+Configuration and deployment. Login, anonymity and live-room safety are still unfinished, so this is not ready for a public server yet.
+
+### Upgrading from 0.2.0
+
+- Move your settings to `.env` in the repository root (see `.env.example`) and rename `JWT_SECRET` to `APP_SECRET`. `FRONTEND_URL` and `VITE_API_URL` are no longer used.
+- Reset databases created with `db:push` once: they have no migration history.
+- The production Compose file keeps data in named volumes, no longer in `./data`.
+- For development, start `docker-compose.dev.yml`; `docker-compose.yml` is now the production setup.
+
+### Added
+
+- Validated configuration: unsafe or missing settings stop the start and name the setting.
+- Database migrations, applied automatically at startup.
+- Production setup with Caddy (automatic HTTPS) on one domain, health checks and persistent uploads.
+- `/ready` endpoint and clean shutdown on `SIGTERM` and `SIGINT`.
+- Instance name and optional legal notice and privacy links.
+- CI job that builds the images and runs the end-to-end test against them, and a check for missing migrations.
+
+### Changed
+
+- The frontend uses relative URLs; Vite proxies the backend during development.
+- `scripts/reset-dev.sh` asks before deleting and refuses to run in production.
+- The backend image contains compiled code and production dependencies only and runs as an unprivileged user.
+- Production logs are plain JSON.
+- The README is now for users; the technical background moved to `docs/architecture.md`.
+
+### Removed
+
+- `db:push` and `db:migrate` scripts, and CORS support.
+
+### Security
+
+- No more default secrets.
+- Only the web server publishes ports; Redis requires a password and never evicts data.
+- First-time setup needs a token, is rate limited and cannot create two super admins.
+- Content Security Policy and further security headers; uploaded files are sandboxed.
+- Forwarded client addresses are trusted from the configured proxy only.
+
 ## [0.2.0] - 2026-12-30
 
 This release is for local use and demos only. Do not put it on the internet yet: anonymity, vote limits, reconnect state and image upload are still incomplete.

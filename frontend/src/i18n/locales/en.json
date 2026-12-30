@@ -44,7 +44,9 @@
       "passwordMismatch": "Passwords do not match",
       "passwordTooShort": "Password must be at least 8 characters",
       "alreadyExists": "Super Admin already exists",
-      "setupFailed": "Setup failed. Please try again."
+      "setupFailed": "Setup failed. Please try again.",
+      "token": "Setup token",
+      "tokenHint": "Printed in the server log at startup, or SETUP_TOKEN from your .env file."
     },
     "quizzes": {
       "title": "Quizzes",
@@ -140,5 +142,9 @@
       "searchQuiz": "Search quizzes...",
       "totalVotes": "Responses"
     }
+  },
+  "legal": {
+    "imprint": "Legal notice",
+    "privacy": "Privacy policy"
   }
 }

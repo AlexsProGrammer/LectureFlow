@@ -1,9 +1,10 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import pg from 'pg'
 import { io, type Socket } from 'socket.io-client'
 import { testEnv } from '../../backend/test/testEnv.js'
-import { API_URL } from '../urls.js'
+import { API_URL, EXTERNAL_URL, PASSWORD, USERNAME } from '../urls.js'
 
 // The app starts in German, so labels are read from the translation file.
 const de = JSON.parse(
@@ -11,8 +12,31 @@ const de = JSON.parse(
 )
 const quizText = de.room.quiz
 
-const USERNAME = 'e2e-host'
-const PASSWORD = 'e2e-password'
+// A 1x1 PNG.
+const IMAGE = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+/** Postgres is not reachable from outside a deployment, so it is asked through Compose. */
+async function savedResults(code: string): Promise<unknown[]> {
+  if (!/^[a-z0-9_-]{6}$/.test(code)) throw new Error('unexpected room code')
+  const sql = `SELECT aggregated_results FROM quiz_results WHERE room_code = '${code}'`
+  if (EXTERNAL_URL) {
+    const psql = 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tA'
+    const output = execFileSync('docker', ['compose', 'exec', '-T', 'postgres', 'sh', '-c', psql], {
+      input: sql,
+      encoding: 'utf8',
+      cwd: new URL('../..', import.meta.url),
+    })
+    return output.trim().split('\n').map((line) => JSON.parse(line))
+  }
+  const client = new pg.Client({ connectionString: testEnv.DATABASE_URL })
+  await client.connect()
+  const { rows } = await client.query(sql)
+  await client.end()
+  return rows.map((row) => row.aggregated_results)
+}
 
 async function createQuiz(request: APIRequestContext) {
   const login = await request.post(`${API_URL}/api/auth/login`, {
@@ -31,11 +55,25 @@ async function createQuiz(request: APIRequestContext) {
     correct_answer: 'Paris',
   })
   await add({ type: 'open_text', content: 'Why?' })
+  const upload = await request.post(`${API_URL}/api/upload`, {
+    headers,
+    // The server reads `question_id` only if it comes before the file.
+    multipart: { question_id: choiceId, file: { name: 'pixel.png', mimeType: 'image/png', buffer: IMAGE } },
+  })
+  expect(upload.status()).toBe(201)
   return { choiceId }
+}
+
+const violations: string[] = []
+function watchPolicy(page: Page) {
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) violations.push(message.text())
+  })
 }
 
 async function joinAsStudent(browser: Browser, code: string, viewport: { width: number; height: number }) {
   const page = await (await browser.newContext({ viewport })).newPage()
+  watchPolicy(page)
   await page.goto('/')
   await page.locator('#code').fill(code)
   await page.getByRole('button', { name: de.lobby.join, exact: true }).click()
@@ -58,6 +96,8 @@ const openTab = (page: Page, name: string) => page.getByRole('button', { name, e
 
 test('a host and two students run a full session', async ({ browser, page: host, request }) => {
   const { choiceId } = await createQuiz(request)
+
+  watchPolicy(host)
 
   // Log in, create a room and open it from the dashboard.
   await host.goto('/admin/login')
@@ -94,6 +134,10 @@ test('a host and two students run a full session', async ({ browser, page: host,
   for (const page of [host, anna, ben]) await openTab(page, de.room.tabs.quiz)
   await host.getByRole('button', { name: quizText.start }).click()
   await host.getByRole('button', { name: /E2E quiz/ }).click()
+  // The uploaded image loads through the proxy.
+  await expect
+    .poll(() => anna.locator('img[src^="/uploads/"]').evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(1)
   await anna.getByRole('button', { name: 'Paris' }).click()
   await ben.getByRole('button', { name: 'Rome' }).click()
   await expect(anna.getByText(quizText.answerSent)).toBeVisible()
@@ -131,20 +175,16 @@ test('a host and two students run a full session', async ({ browser, page: host,
   await host.getByRole('button', { name: quizText.endQuiz }).click()
   await expect(anna.getByText(quizText.waiting)).toBeVisible()
 
-  const client = new pg.Client({ connectionString: testEnv.DATABASE_URL })
-  await client.connect()
-  const { rows } = await client.query(
-    'SELECT aggregated_results FROM quiz_results WHERE room_code = $1',
-    [code],
-  )
-  await client.end()
-  expect(rows.map((row) => row.aggregated_results)).toEqual(
+  const results = await savedResults(code)
+  expect(results).toEqual(
     expect.arrayContaining([
       { votes: { Paris: 5, Rome: 1 } },
       { openTextAnswers: ['Because', 'No idea'] },
     ]),
   )
-  expect(rows).toHaveLength(2)
+  expect(results).toHaveLength(2)
+
+  expect(violations).toEqual([])
 
   await anna.context().close()
   await ben.context().close()

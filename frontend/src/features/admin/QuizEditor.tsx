@@ -339,7 +339,7 @@ export function QuizEditor() {
             {question.media?.file_path && (
               <div className="mb-2">
                 <img
-                  src={`${import.meta.env.VITE_API_URL?.replace('/api', '')}${question.media.file_path}`}
+                  src={question.media.file_path}
                   alt="Question media"
                   className="max-h-32 rounded-lg border border-gray-200"
                 />

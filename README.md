@@ -1,117 +1,74 @@
 # LectureFlow
-Audience Response System for University - Chat, Quizzes, Polls all anonymous, safe and DSGVO compliant
+Audience Response System for university lectures: chat, quizzes and polls. Students take part anonymously, everything runs on your own server.
 
----
+## Quick start
+
+You need Docker with Compose, a server with ports 80 and 443 open, and a domain pointing to it.
+
+```bash
+cp .env.example .env
+openssl rand -hex 32                        # run once per secret, paste into .env
+docker compose up -d --build --wait
+```
+
+In `.env`, set `PUBLIC_URL` to `https://your-domain`, and fill `APP_SECRET`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`. Caddy gets the HTTPS certificate by itself.
+
+Then create the first account at `https://your-domain/admin/setup`. It asks for a setup token: either `SETUP_TOKEN` from your `.env`, or, if that is empty, the one printed by `docker compose logs app`.
+
+**Try it on your own machine:** use `PUBLIC_URL=http://localhost` and open exactly that address. Plain HTTP works for `localhost` only.
+
+## Settings
+
+| Name | Required | Meaning |
+|---|---|---|
+| `PUBLIC_URL` | yes | Address users open, without path or trailing slash |
+| `APP_SECRET` | yes | At least 32 characters |
+| `POSTGRES_PASSWORD` | yes | Use hex, it ends up inside a URL |
+| `REDIS_PASSWORD` | yes | Use hex |
+| `POSTGRES_USER`, `POSTGRES_DB` | no | Default `lectureflow` |
+| `SETUP_TOKEN` | no | Token for the first account |
+| `INSTANCE_NAME` | no | Name shown in the UI |
+| `IMPRINT_URL`, `PRIVACY_URL` | no | Links to your legal pages. You provide the texts |
+| `DOCKER_SUBNET` | no | Internal network, default `172.30.0.0/24` |
+
+Wrong or unsafe values stop the start with a message naming the setting.
+
+Changing `POSTGRES_PASSWORD` later does **not** change the password of an existing database. Change it inside Postgres too (`ALTER USER`).
+
+## Update
+
+```bash
+git pull
+docker compose up -d --build --wait
+```
+
+Database migrations run automatically. Make a backup first.
+
+## Backup
+
+Back up `.env`, the database and the uploaded files:
+
+```bash
+docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > backup.sql
+docker compose cp app:/app/backend/uploads ./backup-uploads
+```
+
+Live rooms are kept in Redis and are not part of a backup.
 
 ## Development
+
+Needs Node 22 or newer, pnpm and Docker. In `.env`, use the "Local development" block at the end of `.env.example`.
 
 ```bash
 pnpm install
 pnpm --filter @lectureflow/e2e exec playwright install chromium   # once
-pnpm check       # types, lint and backend tests
-pnpm test:e2e    # a full session in a real browser
+docker compose -f docker-compose.dev.yml up -d                    # Postgres and Redis
+pnpm dev              # backend
+pnpm dev:frontend     # http://localhost:5173
+pnpm check            # types, lint and backend tests
+pnpm test:e2e         # a full session in a real browser
 ```
 
-The tests need Docker. They start their own Postgres and Redis on ports 55432 and 56379 and never touch development data. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+`scripts/reset-dev.sh` empties the development data. After changing `backend/src/db/schema.ts`, run `pnpm db:generate` and commit the migration.
 
----
-
-# AI Context Manifest: Audience Response System (ARS)
-
-## 1. System Overview
-**Project Goal:** Build a highly performant, secure, and privacy-compliant (German DSGVO) Audience Response System (ARS) for educational environments (universities, lectures). 
-**Context for AI Agents:** This document serves as the architectural master plan. You are to act as the executing Engineer. When implementing features, strictly adhere to the stack, the architectural constraints, and the sequential roadmap outlined below. 
-
-The system handles both spontaneous interactions (like Tweedback) and prepared, structured examinations (like OnlineTED), with a heavy emphasis on real-time performance to handle "thundering herd" traffic spikes (200+ simultaneous users clicking at the exact same millisecond).
-
----
-
-## 2. Core Architecture & Tech Stack
-Do not deviate from these technologies unless explicitly instructed by the user.
-
-- **Infrastructure:** Docker Compose (Self-hosted on Hetzner VM, Germany).
-- **Backend (API & WebSockets):** Node.js, Fastify, Socket.io.
-- **Database (Persistent):** PostgreSQL 16 + Drizzle ORM.
-- **State/Cache (Volatile/Real-time):** Redis 7 (Crucial for buffering high-traffic Socket.io events).
-- **Frontend (SPA):** React (Vite), TypeScript, TailwindCSS, Zustand (State), React-i18next.
-
-### 🛑 Architectural Constraints & Security
-1. **DSGVO (Privacy by Design):** STRICT anonymity for students. Zero IP address logging in the database. No external CDNs (e.g., Google Fonts must be bundled locally via `@fontsource`).
-2. **The Redis Buffer:** Postgres is for persistent data only (Admins, Quiz Catalogs, Final Results). ALL live interactions (clicks, live chat, active rooms) MUST be buffered in Redis via WebSockets to prevent Postgres connection pool exhaustion during traffic spikes.
-3. **Anti-Brute-Force:** Rooms are protected by a 6-digit alphanumeric code (`[a-z0-9]`). Global and endpoint-specific rate-limiting (backed by Redis) is mandatory.
-
----
-
-## 3. Feature Matrix
-
-### Admin & Core Functionality
-- **Role-Based Access:** Super-Admin (can manage other admins) and normal Admins.
-- **Room Management:** Rooms auto-delete after 24 hours via Cron/Redis TTL (can be manually extended).
-
-### Live Room Features (Spontaneous)
-- **Robust WebSockets:** Auto-reconnection logic for mobile devices switching from Wi-Fi to LTE.
-- **Chatwall:** Anonymous Q&A. Students can ask and delete their own questions. Admins can check off/gray out answered questions.
-- **Ad-Hoc Polls:** Quick, on-the-fly polling generated by the Admin and pinned to the top of the chatroom.
-
-### Advanced Quiz Engine (Prepared)
-- **Quiz Catalogs:** Created offline, saved in DB, and activated within a live room.
-- **Media Support:** Upload images/attachments. Displayed inline or available for download.
-- **Live Controls:** Timer, skip question functionality, and live results reveal.
-- **Personalized Feedback:** Students see their specific answer vs. the correct answer (Right, Wrong, NaN/Unanswered).
-- **Open Text Questions:** Students submit text. Admin sees a live feed of incoming answers.
-
-### AI & Automation
-- **Quiz Generation:** LLM integration to generate quiz questions via prompt.
-- **Semantic Analysis:** AI embeddings / Regex to cluster and group identical or semantically similar open-text answers for the Admin.
-
----
-
-## 4. Target Directory Structure
-This represents the intended monorepo structure. AI agents should build towards this layout.
-
-```text
-/ars-monorepo
-├── docker-compose.yml          # Global infrastructure (DB, Redis, API, UI)
-├── .env.example                # Template for environment variables
-├── README.md                   # This file
-│
-├── backend/                    # Node.js API & WebSocket Server
-│   ├── package.json
-│   ├── tsconfig.json
-│   ├── drizzle.config.ts       # ORM Config
-│   ├── src/
-│   │   ├── db/                 # Drizzle schema, instance, and migrations
-│   │   ├── api/                # Fastify REST routes (Auth, Uploads, CRUD)
-│   │   ├── sockets/            # Socket.io event handlers and Redis logic
-│   │   ├── services/           # AI integration, clustering logic
-│   │   └── utils/              # Rate limiters, DSGVO middlewares
-│   └── uploads/                # Local storage for media attachments
-│
-└── frontend/                   # React SPA
-    ├── package.json
-    ├── vite.config.ts
-    ├── src/
-    │   ├── assets/             # Local fonts, images
-    │   ├── components/         # Reusable UI (Buttons, Inputs, Modals)
-    │   ├── features/           # Domain logic (Chatwall, QuizBoard, AdminDash)
-    │   ├── store/              # Zustand state slices
-    │   ├── i18n/               # react-i18next translation files
-    │   └── App.tsx
-
-```
-
----
-
-## 5. Development Roadmap (The "General Parts")
-
-The project is divided into 7 strict, sequential phases to avoid merge conflicts and ensure a stable architectural foundation.
-
-* **Part 1: Infrastructure & DB Setup** (Docker, Postgres, Redis, Drizzle Schema).
-* **Part 2: Backend Core & REST API** (Fastify, Auth, Admin CRUD, Rate Limiting).
-* **Part 3: The Real-time Engine** (Socket.io, Redis state management, Room codes).
-* **Part 4: Frontend Base** (React, Vite, Zustand, i18n, Local Assets/Fonts).
-* **Part 5: Live Rooms & Chatwall** (WS integration, Anonymous Chat, Ad-hoc Polls).
-* **Part 6: Advanced Quiz Engine** (Media uploads, Timers, Result statistics).
-* **Part 7: AI Integration** (LLM Quiz generation, Open-text semantic clustering).
-
-> **AI Agent Directive:** Before writing code, verify which "Part" you are currently implementing and ensure all dependencies from previous parts are met.
+The tests start their own Postgres and Redis on ports 55432 and 56379 and never touch development data. Changes are listed in [CHANGELOG.md](CHANGELOG.md), the technical background is in [docs/architecture.md](docs/architecture.md).

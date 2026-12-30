@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { LegalFooter } from '../components/LegalFooter'
 
 export function PublicLayout() {
   const { i18n, t } = useTranslation()
@@ -38,6 +39,7 @@ export function PublicLayout() {
       </header>
 
       <Outlet />
+      <LegalFooter />
     </div>
   )
 }

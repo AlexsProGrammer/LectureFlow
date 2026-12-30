@@ -1,13 +1,10 @@
-import "dotenv/config";
-import path from "path";
-import { fileURLToPath } from "url";
 import Fastify, { type FastifyRequest } from "fastify";
-import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import jwt from "@fastify/jwt";
 import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
+import { config } from "./config.js";
 import { redis } from "./plugins/redis.js";
 import { authRoutes } from "./api/auth.routes.js";
 import { quizzesRoutes } from "./api/quizzes.routes.js";
@@ -15,10 +12,9 @@ import { uploadsRoutes } from "./api/uploads.routes.js";
 import { exportRoutes } from "./api/export.routes.js";
 import { roomsRoutes } from "./api/rooms.routes.js";
 import { setupRoutes } from "./api/setup.routes.js";
+import { configRoutes } from "./api/config.routes.js";
+import { healthRoutes } from "./api/health.routes.js";
 import { initWebSockets } from "./sockets/index.js";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const uploadsDir = path.resolve(__dirname, "../uploads");
 
 export interface BuildAppOptions {
   /** Receives the raw JSON log lines instead of pretty output (used by tests). */
@@ -27,15 +23,20 @@ export interface BuildAppOptions {
 
 export async function buildApp(options: BuildAppOptions = {}) {
   const app = Fastify({
+    // Without a trusted proxy, `X-Forwarded-For` is ignored.
+    trustProxy: config.TRUSTED_PROXY ?? false,
     logger: {
       ...(options.logStream
         ? { stream: options.logStream }
-        : {
-            transport: {
-              target: "pino-pretty",
-              options: { translateTime: "HH:MM:ss Z", ignore: "pid,hostname" },
-            },
-          }),
+        : // pino-pretty is a development dependency; everywhere else logs are plain JSON.
+          config.NODE_ENV === "development"
+          ? {
+              transport: {
+                target: "pino-pretty",
+                options: { translateTime: "HH:MM:ss Z", ignore: "pid,hostname" },
+              },
+            }
+          : {}),
       serializers: {
         // Privacy: request logs must never contain an IP address or port.
         req: (request: FastifyRequest) => ({ method: request.method, url: request.url, id: request.id }),
@@ -43,14 +44,15 @@ export async function buildApp(options: BuildAppOptions = {}) {
     },
   });
 
-  await app.register(cors, {
-    origin: process.env.FRONTEND_URL || "http://localhost:5173",
-    methods: ["GET", "POST", "PUT", "DELETE"],
-    credentials: true,
-  });
-
+  // The API only returns data, so nothing in a response may load or run anything.
   await app.register(helmet, {
-    contentSecurityPolicy: false,
+    contentSecurityPolicy: { useDefaults: false, directives: { defaultSrc: ["'none'"] } },
+  });
+  // Uploaded files come from users: opened directly, they run in a sandbox.
+  app.addHook("onRequest", async (request, reply) => {
+    if (request.url.startsWith("/uploads/")) {
+      reply.header("content-security-policy", "default-src 'none'; sandbox");
+    }
   });
 
   await app.register(rateLimit, {
@@ -60,7 +62,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   });
 
   await app.register(jwt, {
-    secret: process.env.JWT_SECRET || "dev-secret-change-me",
+    secret: config.APP_SECRET,
   });
 
   await app.register(multipart, {
@@ -70,7 +72,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   });
 
   await app.register(fastifyStatic, {
-    root: uploadsDir,
+    root: config.UPLOAD_DIR,
     prefix: "/uploads/",
   });
 
@@ -80,10 +82,8 @@ export async function buildApp(options: BuildAppOptions = {}) {
   await app.register(uploadsRoutes, { prefix: "/api" });
   await app.register(exportRoutes, { prefix: "/api" });
   await app.register(roomsRoutes, { prefix: "/api" });
-
-  app.get("/health", async () => {
-    return { status: "ok", timestamp: new Date().toISOString() };
-  });
+  await app.register(configRoutes, { prefix: "/api" });
+  await app.register(healthRoutes);
 
   const webSockets: { close?: () => void } = {};
   app.addHook("preClose", async () => webSockets.close?.());

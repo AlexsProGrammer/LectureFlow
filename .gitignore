@@ -3,9 +3,10 @@ node_modules/
 dist/
 .env
 *.tsbuildinfo
-drizzle/meta/
 uploads/*
 !uploads/.gitkeep
+backend/uploads/*
+!backend/uploads/.gitkeep
 data/
 test-results/
 playwright-report/

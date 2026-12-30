@@ -3,15 +3,12 @@ import { randomUUID } from "crypto";
 import { pipeline } from "stream/promises";
 import { createWriteStream, mkdirSync } from "fs";
 import path from "path";
-import { fileURLToPath } from "url";
+import { config } from "../config.js";
 import { db } from "../db/index.js";
 import { media } from "../db/schema.js";
 import { verifyJwt } from "../middlewares/auth.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const uploadsDir = path.resolve(__dirname, "../../uploads");
-
-mkdirSync(uploadsDir, { recursive: true });
+mkdirSync(config.UPLOAD_DIR, { recursive: true });
 
 export async function uploadsRoutes(fastify: FastifyInstance) {
   fastify.post("/upload", { preHandler: [verifyJwt] }, async (request, reply) => {
@@ -28,7 +25,7 @@ export async function uploadsRoutes(fastify: FastifyInstance) {
 
     const ext = path.extname(data.filename);
     const filename = `${randomUUID()}${ext}`;
-    const filePath = path.join(uploadsDir, filename);
+    const filePath = path.join(config.UPLOAD_DIR, filename);
 
     const writeStream = createWriteStream(filePath);
     await pipeline(data.file, writeStream);
