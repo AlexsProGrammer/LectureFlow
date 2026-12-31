@@ -151,7 +151,8 @@ docker compose exec redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli confi
 
 ```bash
 git checkout <previous version>
-docker compose down -v          # deletes all data of this installation
+docker compose down
+docker volume rm lectureflow_pgdata lectureflow_redisdata lectureflow_uploads   # deletes all data
 docker compose up -d --build --wait
 scripts/restore.sh backups/daily/lectureflow-<date>.tar.gpg
 ```

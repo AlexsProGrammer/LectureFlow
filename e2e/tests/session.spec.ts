@@ -97,17 +97,12 @@ async function cuttableNetwork(page: Page) {
   const open = new Set<{ close: () => Promise<void> }>()
   await page.routeWebSocket(/socket\.io/, (socket) => {
     if (offline) return void socket.close()
-    const server = socket.connectToServer()
-    socket.onMessage((message) => {
-      server.send(message)
-      // "5" is the last step of switching from polling to this connection.
-      if (message === '5') open.add(socket)
-    })
+    socket.connectToServer()
+    open.add(socket)
   })
-  await page.route('**/socket.io/**', (route) => (offline ? route.abort() : route.continue()))
   return {
     async cut() {
-      // Before the switch there would be nothing to close.
+      // Before it has connected there would be nothing to close.
       await expect.poll(() => open.size).toBeGreaterThan(0)
       offline = true
       await Promise.all([...open].map((socket) => socket.close()))
