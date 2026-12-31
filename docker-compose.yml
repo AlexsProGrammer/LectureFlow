@@ -2,12 +2,27 @@
 # Settings come from `.env` (see .env.example).
 name: lectureflow
 
+# Docker would otherwise keep every log line for ever.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+# One connection needs one open file, and a lecture hall needs many at once.
+x-nofile: &nofile
+  nofile:
+    soft: 65536
+    hard: 65536
+
 services:
   caddy:
     build:
       context: .
       dockerfile: frontend/Dockerfile
     restart: unless-stopped
+    logging: *logging
+    ulimits: *nofile
     ports:
       - "80:80"
       - "443:443"
@@ -30,6 +45,8 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     restart: unless-stopped
+    logging: *logging
+    ulimits: *nofile
     environment:
       NODE_ENV: production
       PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}
@@ -70,8 +87,9 @@ services:
       retries: 20
 
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-lectureflow}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -85,12 +103,15 @@ services:
       retries: 30
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     restart: unless-stopped
+    logging: *logging
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      REDIS_MAXMEMORY: ${REDIS_MAXMEMORY:-512mb}
     # `noeviction`: when memory is full, writes fail loudly instead of dropping votes.
-    command: ["sh", "-c", 'exec docker-entrypoint.sh redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory-policy noeviction']
+    # `appendonly`: a restart does not end the running rooms.
+    command: ["sh", "-c", 'exec docker-entrypoint.sh redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory-policy noeviction --maxmemory "$$REDIS_MAXMEMORY" --appendonly yes']
     volumes:
       - redisdata:/data
     healthcheck:

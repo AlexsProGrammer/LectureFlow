@@ -51,7 +51,13 @@ export const createConnectionSlice: Slice<ConnectionSlice> = (set, get) => ({
     set({ ...empty, status: 'connecting' })
 
     // A logged-in host is recognised by the cookie sent with the handshake.
-    const socket: RoomSocket = io({ autoConnect: false })
+    // After a restart everybody comes back: spread out, but within a few seconds.
+    const socket: RoomSocket = io({
+      autoConnect: false,
+      transports: ['websocket'],
+      reconnectionDelayMax: 4000,
+      randomizationFactor: 0.5,
+    })
     /** Events that arrive before the answer to joining, `null` afterwards. */
     let early: (() => void)[] | null = []
     let attempt = 0
@@ -145,7 +151,9 @@ export const createConnectionSlice: Slice<ConnectionSlice> = (set, get) => ({
       if (get().status === 'joined') set({ status: 'reconnecting' })
       // The login ended. Socket.io does not come back by itself after the
       // server closed the connection, so rejoin as whoever we are now.
-      if (reason === 'io server disconnect') socket.connect()
+      if (reason === 'io server disconnect') {
+        setTimeout(() => connection.socket === socket && socket.connect(), Math.random() * 2000)
+      }
     })
     socket.on('room:closed', () => gone('closed'))
     socket.on('room:updated', (update) => set(({ room }) => (room ? { room: { ...room, ...update } } : {})))

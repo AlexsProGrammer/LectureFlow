@@ -3,6 +3,7 @@
  * otherwise once at the end of the pause. The last state is always delivered,
  * so `send` has to read what it sends when it runs.
  */
+import { logFailure } from "../lib/log.js";
 import { onRoomClose } from "./rooms.js";
 
 interface Pause {
@@ -33,7 +34,7 @@ export function throttleRoom(roomCode: string, topic: string, ms: number, send: 
 }
 
 function run(send: () => Promise<void>) {
-  send().catch((err: Error) => console.error("throttled update failed:", err.stack));
+  send().catch((err) => logFailure("throttled update failed", err));
 }
 
 /** Without a room code, for every room. */

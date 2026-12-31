@@ -3,6 +3,41 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.13.0] - 2026-12-31
+
+Scaling and operations: encrypted backups with restore, a load test, monitoring and safer updates.
+
+### Upgrading from 0.12.0
+
+- **Before** `git pull`, run `docker compose exec redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli config set appendonly yes'`. Without it Redis starts empty and the running rooms are lost.
+- Set up the backup: `openssl rand -hex 32 > backup.key` and a daily job (see README).
+- The database is updated automatically. Reload open pages: older ones cannot connect any more.
+- A proxy of your own in front of Caddy has to forward WebSockets.
+
+### Added
+
+- `scripts/backup.sh` and `scripts/restore.sh`, with a test of the whole cycle in CI.
+- Load test with scenarios for joining, polls, quiz, chat, a whole lecture, reconnecting and a restart (`pnpm test:load`), and a quick run in CI. Numbers in `docs/performance.md`.
+- `/metrics` for Prometheus, alert rules and an optional `docker-compose.monitoring.yml`.
+- `REDIS_MAXMEMORY` (default `512mb`). A full server says so (`SERVER_BUSY`) and creates no new rooms from 85% on.
+- Weekly grouped dependency updates with Dependabot, and `SECURITY.md`.
+
+### Changed
+
+- Sockets use WebSocket only, no long polling, so several app instances need no sticky sessions.
+- A restart of the server keeps running rooms (Redis writes to disk), and clients reconnect spread out over a few seconds.
+- Base images are fixed to a digest. Container logs are rotated and the open-file limit is raised.
+- Database connections have a limited number and time limits.
+
+### Fixed
+
+- A lost database connection could end the app.
+- Periodic cleanup ran on every instance at once.
+
+### Security
+
+- Logs no longer contain room codes from request addresses or the values of failed database and Redis commands. Caddy's error log leaves the request out.
+
 ## [0.12.0] - 2026-12-30
 
 Teaching extras: panic buttons, upvotes and approval for the chat, more question types, and less preparation.

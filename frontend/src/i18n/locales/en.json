@@ -497,6 +497,7 @@
     "QUIZ_RUNNING": "A quiz is already running in this room",
     "RUN_NOT_FOUND": "These results do not exist",
     "SAVE_FAILED": "The results could not be saved. Nothing is lost, please try again.",
+    "SERVER_BUSY": "The server is busy. Please try again in a few minutes.",
     "STALE_ACTION": "The quiz has moved on in the meantime",
     "EMAIL_NOT_ALLOWED": "This email address cannot be used here",
     "EMAIL_TAKEN": "This email address already has an account",

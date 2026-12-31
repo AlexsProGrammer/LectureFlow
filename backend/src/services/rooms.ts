@@ -14,6 +14,8 @@ import { config } from "../config.js";
 import type { RoomDefaults } from "./features.js";
 import { AppError } from "../lib/errors.js";
 import { redis } from "../plugins/redis.js";
+import { logFailure } from "../lib/log.js";
+import { requireCapacity } from "./capacity.js";
 import { channels, type AppServer } from "../sockets/types.js";
 import { can, type User } from "./permissions.js";
 
@@ -157,6 +159,8 @@ function toRoom(code: string, raw: Record<string, string>): Room {
   };
 }
 
+export const countActiveRooms = () => redis.zcard(ACTIVE);
+
 /** The room, unless it does not exist, has ended or is being closed. */
 export async function getRoom(code: string): Promise<Room | null> {
   // Also keeps input like `abc:keys` away from the key names.
@@ -180,6 +184,7 @@ export async function createRoom({
   settings?: RoomDefaults;
   lifetimeMs?: number;
 }): Promise<Room> {
+  await requireCapacity();
   const id = randomUUID();
   const createdAt = Date.now();
   const expiresAt = createdAt + lifetimeMs;
@@ -278,7 +283,7 @@ export async function listRooms(user: User): Promise<Room[]> {
 export async function closeExpiredRooms(): Promise<void> {
   for (const code of await redis.zrangebyscore(ACTIVE, "-inf", Date.now())) {
     // One room that cannot be closed must not hold up the others; it is tried again.
-    await closeRoom(code, "expired").catch((err: Error) => console.error("closing a room failed:", err.message));
+    await closeRoom(code, "expired").catch((err) => logFailure("closing a room failed", err));
   }
 }
 

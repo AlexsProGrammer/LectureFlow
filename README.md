@@ -101,6 +101,7 @@ If the database is unreachable, the room keeps the data and offers to try again.
 | `INSTANCE_NAME` | no | Name shown in the UI |
 | `IMPRINT_URL`, `PRIVACY_URL` | no | Links to your legal pages. You provide the texts |
 | `RESULT_RETENTION_DAYS` | no | Saved results are deleted after this many days, default 365 |
+| `REDIS_MAXMEMORY` | no | Memory for live rooms, default `512mb`. From 85% on no new rooms are created |
 | `DOCKER_SUBNET` | no | Internal network, default `172.30.0.0/24` |
 
 ### Access
@@ -132,22 +133,79 @@ Changing `POSTGRES_PASSWORD` later does **not** change the password of an existi
 ## Update
 
 ```bash
+scripts/backup.sh
 git pull
 docker compose up -d --build --wait
+docker compose exec app node -e "fetch('http://127.0.0.1:3000/ready').then(r => r.text()).then(console.log)"
 ```
 
-Database migrations run automatically. Make a backup first.
+The last line prints `{"status":"ready"}`. Database migrations run automatically. A restart does not end running rooms, and clients come back by themselves.
 
-## Backup
-
-Back up `.env`, the database and the uploaded files:
+**Coming from 0.12.0 or earlier**, run this once **before** `git pull`, or the running rooms are lost:
 
 ```bash
-docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > backup.sql
-docker compose cp app:/app/backend/uploads ./backup-uploads
+docker compose exec redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli config set appendonly yes'
 ```
 
-Live rooms are kept in Redis and are not part of a backup.
+**The way back.** Migrations only go forward, so an older version needs the database from before the update. This deletes everything entered since that backup:
+
+```bash
+git checkout <previous version>
+docker compose down -v          # deletes all data of this installation
+docker compose up -d --build --wait
+scripts/restore.sh backups/daily/lectureflow-<date>.tar.gpg
+```
+
+Scripts of this version are needed for the restore: copy `scripts/restore.sh` aside first if the older version has none.
+
+## Backup and restore
+
+A backup holds the database and the uploaded images, encrypted with a passphrase. It never contains `.env`, and no live rooms: they are short-lived.
+
+```bash
+openssl rand -hex 32 > backup.key    # once
+scripts/backup.sh
+```
+
+Archives go to `backups/` (`BACKUP_DIR`): 7 daily and 4 weekly copies. None is kept longer than `RESULT_RETENTION_DAYS`. A result deleted from the server can live on in an archive for up to 4 weeks; say so in your privacy policy.
+
+**Every day**, with `crontab -e` as a user who may run Docker:
+
+```cron
+30 3 * * * cd /path/to/LectureFlow && scripts/backup.sh >> backups.log 2>&1
+```
+
+**Copy the archives off the server**, for example with `rsync -a backups/ user@other-host:lectureflow-backups/`. Keep `.env` and `backup.key` separately and safely, such as in a password manager. Without the key the archives are worthless.
+
+**Restore** into a new, empty installation:
+
+1. Clone the repository and check out the version the backup was made with, or a newer one.
+2. Put back `.env` and `backup.key`.
+3. `docker compose up -d --build --wait`
+4. `scripts/restore.sh /path/to/lectureflow-<date>.tar.gpg`
+
+It refuses an installation that already has accounts or images. Afterwards everybody logs in again. `scripts/test-restore.sh` checks the whole cycle in a throwaway installation (needs ports 80 and 443).
+
+## Monitoring
+
+`/metrics` offers numbers for Prometheus inside the Docker network only: connections, rooms, events, errors, processing times, failed saves, memory and disk. No metric and no log line contains an address, a participant, a text or a room code.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d --wait
+```
+
+This starts Prometheus on `127.0.0.1:9090` with the alerts of [monitoring/alerts.yml](monitoring/alerts.yml): app not ready, a failed save, disk or Redis above 80%. It shows them on its **Alerts** page only. To be notified, add an Alertmanager.
+
+## Load test
+
+```bash
+LOADTEST_USER=name LOADTEST_PASSWORD=secret pnpm test:load \
+  --url https://your-domain --allow your-domain --scenario quiz --participants 600
+```
+
+Scenarios: `join`, `poll`, `quiz`, `chat`, `lecture`, `reconnect` and `restart`. `pnpm test:load --help` lists the options. It refuses to run unless `--allow` names the host again. Run it from another machine than the server, and on the server `scripts/sample-stats.sh > stats.csv`.
+
+The server needs `MAX_PARTICIPANTS_PER_ROOM` at least as high, and allows 1000 new participants per address in 10 minutes. It really creates a room, and quiz scenarios leave saved results behind. Measured numbers are in [docs/performance.md](docs/performance.md).
 
 ## Development
 
@@ -161,6 +219,7 @@ pnpm dev              # backend
 pnpm dev:frontend     # http://localhost:5173
 pnpm check            # types, lint and backend tests
 pnpm test:e2e         # a full session in a real browser
+pnpm test:load:quick  # a quiz with 100 simulated participants
 ```
 
 `scripts/reset-dev.sh` empties the development data. After changing `backend/src/db/schema.ts`, run `pnpm db:generate` and commit the migration.

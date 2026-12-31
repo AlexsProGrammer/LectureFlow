@@ -5,7 +5,11 @@
 import type { z } from "zod";
 import type { Ack, ClientEvent, ClientEvents, ErrorCode, Role } from "@lectureflow/shared";
 import type { Feature } from "@lectureflow/shared/limits";
+import { randomUUID } from "node:crypto";
 import { config } from "../config.js";
+import { logFailure } from "../lib/log.js";
+import { isOutOfMemory } from "../services/capacity.js";
+import { recordEvent } from "../services/metrics.js";
 import { AppError } from "../lib/errors.js";
 import { featuresOf } from "../services/features.js";
 import { can, type User } from "../services/permissions.js";
@@ -80,9 +84,9 @@ function toFailure(event: string, err: unknown): Ack<never> {
     const retryAfter = (err.details as { retryAfter?: number } | undefined)?.retryAfter;
     return { ok: false, error: { code: err.code, ...(retryAfter ? { retryAfter } : {}) } };
   }
-  // The stack only: error objects of the Redis client also carry the arguments.
-  console.error(`socket event ${event} failed:`, err instanceof Error ? err.stack : err);
-  return { ok: false, error: { code: "INTERNAL" satisfies ErrorCode } };
+  logFailure("socket event failed", err, { event, reqId: randomUUID() });
+  const code: ErrorCode = isOutOfMemory(err) ? "SERVER_BUSY" : "INTERNAL";
+  return { ok: false, error: { code } };
 }
 
 export function handle<E extends ClientEvent, S extends z.ZodType>(
@@ -132,11 +136,13 @@ export function handle<E extends ClientEvent, S extends z.ZodType>(
     const last = args.at(-1);
     const ack = typeof last === "function" ? (args.pop() as (answer: Ack<unknown>) => void) : undefined;
     let answer: Ack<unknown>;
+    const started = performance.now();
     try {
       answer = { ok: true, data: await run(args[0]) };
     } catch (err) {
       answer = toFailure(event, err);
     }
+    recordEvent(event, (performance.now() - started) / 1000, answer.ok ? undefined : answer.error.code);
     ack?.(answer);
   };
   (socket as { on(event: string, listener: (...args: unknown[]) => void): void }).on(event, (...args) => {

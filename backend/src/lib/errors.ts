@@ -1,6 +1,7 @@
 import type { FastifyError, FastifyInstance } from "fastify";
 import type { z } from "zod";
 import type { ErrorCode } from "@lectureflow/shared/errors";
+import { safeError } from "./log.js";
 
 /** An expected failure. Only the code reaches the client; texts live in the translation files. */
 export class AppError extends Error {
@@ -38,7 +39,10 @@ export function registerErrorHandler(app: FastifyInstance) {
     if (status >= 400 && status < 500) {
       return reply.code(status).send({ error: { code: CLIENT_CODES[status] ?? "BAD_REQUEST" } });
     }
-    request.log.error(error);
+    request.log.error({ err: safeError(error) }, "request failed");
+    if (/\bOOM command not allowed/.test(error.message)) {
+      return reply.code(503).send({ error: { code: "SERVER_BUSY" } });
+    }
     return reply.code(500).send({ error: { code: "INTERNAL" } });
   });
 }

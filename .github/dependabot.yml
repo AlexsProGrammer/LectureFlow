@@ -1,0 +1,35 @@
+# Weekly, grouped, and only versions that are a few days old.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 5 }
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  # Base images, which are fixed to a digest.
+  - package-ecosystem: docker
+    directories: [/backend, /frontend]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 5 }
+    groups:
+      images: { patterns: ["*"] }
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 5 }
+    groups:
+      images: { patterns: ["*"] }
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 5 }
+    groups:
+      actions: { patterns: ["*"] }

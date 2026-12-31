@@ -74,7 +74,7 @@ export const quizzes = pgTable("quizzes", {
   tags: jsonb("tags").$type<string[]>().notNull().default([]),
   createdAt: moment("created_at"),
   updatedAt: moment("updated_at"),
-});
+}, (table) => [index("quizzes_owner_idx").on(table.ownerId)]);
 
 /** An uploaded image. It belongs to a user, so it can exist before its question is saved. */
 export const media = pgTable("media", {

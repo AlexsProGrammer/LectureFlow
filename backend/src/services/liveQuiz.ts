@@ -16,6 +16,8 @@ import { LIMITS } from "@lectureflow/shared/limits";
 import { answerKey } from "@lectureflow/shared/answers";
 import { AppError } from "../lib/errors.js";
 import { redis } from "../plugins/redis.js";
+import { logFailure } from "../lib/log.js";
+import { recordFailedSave } from "./metrics.js";
 import { toCounts } from "../utils/redisCounts.js";
 import { storeRun } from "./quizRuns.js";
 import { onRoomClose, registerKey, roomsEndingWithin, type Room } from "./rooms.js";
@@ -363,8 +365,8 @@ export async function saveRun(room: Room): Promise<void> {
       questions,
     });
   } catch (error) {
-    // The message only: a database error also carries the values.
-    console.error("saving quiz results failed:", error instanceof Error ? error.message.split("\n")[0] : error);
+    logFailure("saving quiz results failed", error);
+    recordFailedSave();
     throw new AppError("SAVE_FAILED", 503);
   }
   await redis.eval(MARK_SAVED, 1, quizKey(room.code), quiz.runId, Date.now());

@@ -1,0 +1,23 @@
+groups:
+  - name: lectureflow
+    rules:
+      - alert: NotReady
+        expr: up{job="lectureflow"} == 0 or lectureflow_ready == 0
+        for: 1m
+        annotations:
+          summary: The app does not answer, or cannot reach Postgres or Redis.
+      - alert: SaveFailed
+        # The second part catches the first failure after a start.
+        expr: increase(lectureflow_failed_saves_total[15m]) > 0 or (lectureflow_failed_saves_total > 0 unless lectureflow_failed_saves_total offset 15m)
+        annotations:
+          summary: Quiz results could not be saved.
+      - alert: DiskAlmostFull
+        expr: lectureflow_disk_used_ratio > 0.8
+        for: 5m
+        annotations:
+          summary: The disk of the uploads is more than 80% full.
+      - alert: RedisAlmostFull
+        expr: lectureflow_redis_memory_used_bytes / (lectureflow_redis_memory_max_bytes > 0) > 0.8
+        for: 1m
+        annotations:
+          summary: Redis uses more than 80% of its memory. From 85% on no rooms are created.

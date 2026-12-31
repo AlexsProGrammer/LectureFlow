@@ -1,6 +1,6 @@
 {
   "name": "lectureflow-monorepo",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,7 +16,9 @@
     "test": "pnpm build:shared && pnpm test:services && pnpm --filter @lectureflow/backend test",
     "test:e2e": "pnpm build:shared && pnpm test:services && pnpm --filter @lectureflow/e2e test",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
-    "build:shared": "pnpm --filter @lectureflow/shared build"
+    "build:shared": "pnpm --filter @lectureflow/shared build",
+    "test:load": "pnpm build:shared && pnpm --filter @lectureflow/loadtest start",
+    "test:load:quick": "pnpm build:shared && pnpm test:services && pnpm --filter @lectureflow/loadtest quick"
   },
   "packageManager": "pnpm@12.14.0",
   "devDependencies": {

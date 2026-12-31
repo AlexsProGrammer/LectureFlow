@@ -25,6 +25,8 @@ import { runRoomCleanup } from "./services/rooms.js";
 import { deleteUnusedMedia } from "./services/media.js";
 import { deleteOldRuns } from "./services/quizRuns.js";
 import { saveEndingRuns } from "./services/liveQuiz.js";
+import { withLock } from "./services/locks.js";
+import { logFailure, setLogger } from "./lib/log.js";
 
 const SESSION_CLEANUP_MS = 60 * 60 * 1000;
 const ROOM_CLEANUP_MS = 60 * 1000;
@@ -55,10 +57,19 @@ export async function buildApp(options: BuildAppOptions = {}) {
           : {}),
       serializers: {
         // Privacy: request logs must never contain an IP address or port.
-        req: (request: FastifyRequest) => ({ method: request.method, url: request.url, id: request.id }),
+        // The route, not the URL: that one can contain a room code.
+        req: (request: FastifyRequest) => ({
+          method: request.method,
+          route: request.routeOptions?.url ?? "unmatched",
+          id: request.id,
+        }),
       },
     },
   });
+
+  setLogger(app.log);
+  // The default handler writes the requested address into the log.
+  app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: { code: "BAD_REQUEST" } }));
 
   // The API only returns data, so nothing in a response may load or run anything.
   await app.register(helmet, {
@@ -114,29 +125,31 @@ export async function buildApp(options: BuildAppOptions = {}) {
   await app.register(roomsRoutes, { prefix: "/api" });
   await app.register(runsRoutes, { prefix: "/api" });
   await app.register(configRoutes, { prefix: "/api" });
-  await app.register(healthRoutes);
+  let connections = () => 0;
+  await app.register(healthRoutes, { connections: () => connections() });
 
   const webSockets: { close?: () => void } = {};
   app.addHook("preClose", async () => webSockets.close?.());
 
-  const cleanup = setInterval(() => {
-    deleteExpiredSessions().catch((err) => app.log.error(err, "session cleanup failed"));
-    deleteExpiredLinks().catch((err) => app.log.error(err, "link cleanup failed"));
-  }, SESSION_CLEANUP_MS).unref();
+  // Every instance runs the jobs, a lock in Redis lets one of them work.
+  const job = (name: string, lockMs: number, work: () => Promise<unknown>) => () =>
+    void withLock(name, lockMs, work).catch((err) => logFailure(`${name} failed`, err));
+
+  const cleanup = setInterval(
+    job("login-cleanup", SESSION_CLEANUP_MS / 2, () => Promise.all([deleteExpiredSessions(), deleteExpiredLinks()])),
+    SESSION_CLEANUP_MS,
+  ).unref();
   app.addHook("onClose", async () => clearInterval(cleanup));
 
+  const saveEnding = job("save-ending-quizzes", ROOM_CLEANUP_MS / 2, saveEndingRuns);
   const roomCleanup = setInterval(() => {
-    saveEndingRuns().catch((err) => app.log.error(err, "saving ending quizzes failed"));
-    runRoomCleanup().catch((err) => app.log.error(err, "room cleanup failed"));
+    saveEnding();
+    runRoomCleanup().catch((err) => logFailure("room cleanup failed", err));
   }, ROOM_CLEANUP_MS).unref();
   app.addHook("onClose", async () => clearInterval(roomCleanup));
 
-  const cleanMedia = () => {
-    // Runs first, so that images of deleted results become unused.
-    deleteOldRuns()
-      .then(() => deleteUnusedMedia())
-      .catch((err) => app.log.error(err, "cleanup of results and media failed"));
-  };
+  // Results first, so that images of deleted results become unused.
+  const cleanMedia = job("media-cleanup", FIRST_MEDIA_CLEANUP_MS, () => deleteOldRuns().then(() => deleteUnusedMedia()));
   const firstMediaCleanup = setTimeout(cleanMedia, FIRST_MEDIA_CLEANUP_MS).unref();
   const mediaCleanup = setInterval(cleanMedia, MEDIA_CLEANUP_MS).unref();
   app.addHook("onClose", async () => {
@@ -145,7 +158,9 @@ export async function buildApp(options: BuildAppOptions = {}) {
   });
 
   await app.ready();
-  webSockets.close = initWebSockets(app.server, redis, app).close;
+  const { io, close } = initWebSockets(app.server, redis, app);
+  webSockets.close = close;
+  connections = () => io.engine.clientsCount;
 
   return app;
 }

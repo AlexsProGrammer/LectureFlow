@@ -16,27 +16,21 @@ import { ignoreClientErrors, onDisconnect } from "./handler.js";
 import { announceParticipants } from "./presence.js";
 import type { AppServer, AppSocket } from "./types.js";
 import { config } from "../config.js";
+import { logFailure } from "../lib/log.js";
 import { SESSION_COOKIE } from "../services/sessionCookie.js";
 import { setSocketServer } from "../services/sessions.js";
 import { setRoomServer } from "../services/rooms.js";
 import { clearThrottles } from "../services/throttle.js";
 
-/**
- * Browsers send `Origin` with every WebSocket and cross-origin request, but not
- * with the same-origin GET that starts long polling.
- */
-function isAllowedOrigin(req: IncomingMessage) {
-  const { origin, upgrade } = req.headers;
-  if (origin !== undefined) return origin === config.PUBLIC_URL;
-  return req.method === "GET" && !upgrade && req.headers["sec-fetch-site"] !== "cross-site";
-}
+/** Browsers send `Origin` with every WebSocket and apply no CORS to it. */
+const isAllowedOrigin = (req: IncomingMessage) => req.headers.origin === config.PUBLIC_URL;
 
 export function initWebSockets(server: HttpServer, redisClient: Redis, app: FastifyInstance) {
   const pubClient = redisClient.duplicate();
   const subClient = redisClient.duplicate();
 
-  pubClient.on("error", (err) => console.error("Redis pubClient error:", err.message));
-  subClient.on("error", (err) => console.error("Redis subClient error:", err.message));
+  pubClient.on("error", (err) => logFailure("Redis pubClient error", err));
+  subClient.on("error", (err) => logFailure("Redis subClient error", err));
 
   // No CORS option: the frontend is served from the same origin.
   const io: AppServer = new Server(server, {
@@ -44,6 +38,8 @@ export function initWebSockets(server: HttpServer, redisClient: Redis, app: Fast
     allowRequest: (req, callback) => callback(null, isAllowedOrigin(req)),
     // The largest event is a spontaneous question with all its texts.
     maxHttpBufferSize: 65_536,
+    // Long polling would need sticky sessions with several instances, and costs more.
+    transports: ["websocket"],
   });
 
   io.adapter(createAdapter(pubClient, subClient));
@@ -82,7 +78,7 @@ export function initWebSockets(server: HttpServer, redisClient: Redis, app: Fast
       }
       // The host sees whether a projector is connected.
       if (room && role === "presenter") {
-        sendPresent(io, room.code).catch((err: Error) => console.error("present update failed:", err.message));
+        sendPresent(io, room.code).catch((err) => logFailure("present update failed", err));
       }
     });
   });

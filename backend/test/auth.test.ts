@@ -216,10 +216,8 @@ describe("foreign websites", () => {
     }
   });
 
-  it("cannot start long polling, while our own page can without an Origin header", async () => {
-    const handshake = (headers: Headers) => fetch(`${t.url}/socket.io/?EIO=4&transport=polling`, { headers });
-    expect((await handshake({ origin: "https://evil.example" })).status).toBe(403);
-    expect((await handshake({ "sec-fetch-site": "cross-site" })).status).toBe(403);
-    expect((await handshake({})).status).toBe(200);
+  it("offers no long polling, which would need sticky sessions", async () => {
+    const res = await fetch(`${t.url}/socket.io/?EIO=4&transport=polling`, { headers: { origin: ORIGIN } });
+    expect(res.status).toBe(400);
   });
 });

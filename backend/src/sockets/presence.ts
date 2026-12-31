@@ -1,3 +1,4 @@
+import { logFailure } from "../lib/log.js";
 import { channels, type AppServer } from "./types.js";
 
 const INTERVAL_MS = 2000;
@@ -24,7 +25,7 @@ export function announceParticipants(io: AppServer, code: string) {
   cooling.set(code, false);
   countParticipants(io, code)
     .then((count) => void io.to([channels.host(code), channels.presenter(code)]).emit("room:participants", { count }))
-    .catch((err: Error) => console.error("participant count failed:", err.message));
+    .catch((err) => logFailure("participant count failed", err));
   setTimeout(() => {
     const changed = cooling.get(code);
     cooling.delete(code);

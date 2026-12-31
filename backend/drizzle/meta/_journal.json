@@ -57,6 +57,13 @@
       "when": 1798660890334,
       "tag": "0007_teaching_extras",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798674829954,
+      "tag": "0008_third_leader",
+      "breakpoints": true
     }
   ]
 }

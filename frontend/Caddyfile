@@ -1,3 +1,16 @@
+# Errors are logged with the request, which holds an address and can hold a
+# room code. That part is left out.
+{
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request delete
+			}
+		}
+	}
+}
+
 # The only public entry point: serves the frontend and forwards the rest.
 # With an https PUBLIC_URL, Caddy obtains and renews the certificate itself.
 {$PUBLIC_URL} {

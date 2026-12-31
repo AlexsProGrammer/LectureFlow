@@ -1,3 +1,4 @@
+import { logFailure } from "../lib/log.js";
 import { PulsePressSchema, PulseResetSchema, PulseSetKindsSchema, type PulseState, type PulseSummary } from "@lectureflow/shared";
 import { PULSE_MIN_PARTICIPANTS } from "@lectureflow/shared/limits";
 import { AppError } from "../lib/errors.js";
@@ -42,7 +43,7 @@ export function watchPulse(io: AppServer, code: string) {
     if (quiet) unwatch(code);
   };
   const timer = setInterval(() => {
-    tick().catch((err: Error) => console.error("pulse update failed:", err.message));
+    tick().catch((err) => logFailure("pulse update failed", err));
   }, INTERVAL_MS).unref();
   watched.set(code, { timer });
 }

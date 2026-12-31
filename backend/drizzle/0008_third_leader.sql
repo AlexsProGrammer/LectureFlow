@@ -1,0 +1,1 @@
+CREATE INDEX "quizzes_owner_idx" ON "quizzes" USING btree ("owner_id");
