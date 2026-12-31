@@ -1,0 +1,45 @@
+# Errors are logged with the request, which holds an address and can hold a
+# room code. That part is left out.
+{
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request delete
+			}
+		}
+	}
+}
+
+# The only public entry point: serves the frontend and forwards the rest.
+# With an https PUBLIC_URL, Caddy obtains and renews the certificate itself.
+{$PUBLIC_URL} {
+	encode zstd gzip
+
+	@backend path /api/* /uploads/* /socket.io/*
+	handle @backend {
+		# The backend sends its own security headers.
+		reverse_proxy app:3000
+	}
+
+	handle {
+		header {
+			Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; connect-src 'self' wss://{host}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+			Strict-Transport-Security "max-age=31536000; includeSubDomains"
+			X-Content-Type-Options nosniff
+			Referrer-Policy same-origin
+		}
+		root * /srv
+
+		# Hashed file names: a missing one is a 404, never index.html.
+		handle /assets/* {
+			header Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
+		handle {
+			header Cache-Control no-cache
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

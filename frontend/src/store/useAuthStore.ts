@@ -1,35 +1,47 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import api, { setUnauthorizedHandler } from '../lib/api'
 
-interface AuthState {
-  token: string | null
-  isSuperAdmin: boolean
-  login: (token: string, isSuperAdmin: boolean) => void
-  logout: () => void
+export interface User {
+  id: string
+  username: string
+  role: 'superadmin' | 'admin' | 'user'
 }
 
-export const useAuthStore = create<AuthState>()(
-  persist(
-    (set) => ({
-      token: null,
-      isSuperAdmin: false,
-      login: (token, isSuperAdmin) => set({ token, isSuperAdmin }),
-      logout: () => set({ token: null, isSuperAdmin: false }),
-    }),
-    {
-      name: 'lectureflow-auth',
-      storage: {
-        getItem: (name) => {
-          const item = sessionStorage.getItem(name)
-          return item ? JSON.parse(item) : null
-        },
-        setItem: (name, value) => {
-          sessionStorage.setItem(name, JSON.stringify(value))
-        },
-        removeItem: (name) => {
-          sessionStorage.removeItem(name)
-        },
-      },
-    },
-  ),
-)
+interface AuthState {
+  user: User | null
+  status: 'loading' | 'ready' | 'error'
+  /** Asks the server who is logged in. */
+  load: () => Promise<void>
+  login: (username: string, password: string) => Promise<void>
+  logout: () => Promise<void>
+  logoutAll: () => Promise<void>
+}
+
+// Nothing is persisted: the server is the only one who knows about logins.
+export const useAuthStore = create<AuthState>()((set) => ({
+  user: null,
+  status: 'loading',
+  load: async () => {
+    set({ status: 'loading' })
+    try {
+      const { data } = await api.get<{ user: User | null }>('/auth/me')
+      set({ user: data.user, status: 'ready' })
+    } catch {
+      set({ status: 'error' })
+    }
+  },
+  login: async (username, password) => {
+    const { data } = await api.post<{ user: User }>('/auth/login', { username, password })
+    set({ user: data.user, status: 'ready' })
+  },
+  logout: async () => {
+    await api.post('/auth/logout')
+    set({ user: null })
+  },
+  logoutAll: async () => {
+    await api.post('/auth/logout-all')
+    set({ user: null })
+  },
+}))
+
+setUnauthorizedHandler(() => useAuthStore.setState({ user: null }))

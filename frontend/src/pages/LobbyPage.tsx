@@ -1,66 +1,106 @@
-import { useState, type FormEvent } from 'react'
+import { lazy, Suspense, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { CenteredPage } from '../components/CenteredPage'
+import { Button } from '../components/ui/Button'
+import { Input } from '../components/ui/Field'
+import { buttonClass } from '../components/ui/styles'
+import { canCreateRooms } from '../lib/access'
+import { parseRoomInput } from '../lib/roomCode'
+import { saveHostKey } from '../lib/storage'
+import { useFormError } from '../lib/useFormError'
+import { useTitle } from '../lib/useTitle'
 import { useAuthStore } from '../store/useAuthStore'
-import api from '../lib/api'
+import { useConfigStore } from '../store/useConfigStore'
+import { RecentRooms } from './RecentRooms'
+
+const CreateRoomDialog = lazy(async () => ({
+  default: (await import('../features/join/CreateRoomDialog')).CreateRoomDialog,
+}))
 
 export function LobbyPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const [code, setCode] = useState('')
-  const [error, setError] = useState('')
+  const { instanceName, loaded, loginEnabled, registrationMode, roomCreation } = useConfigStore()
+  const user = useAuthStore((state) => state.user)
+  /** A code that led nowhere comes back here to be corrected. */
+  const unknown = (useLocation().state as { unknownCode?: string } | null)?.unknownCode
+  const [value, setValue] = useState(() => unknown?.toUpperCase() ?? '')
+  const [edited, setEdited] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const problem = useFormError()
+  useTitle()
+
+  const join = ({ code, hostKey }: ReturnType<typeof parseRoomInput>) => {
+    if (hostKey) saveHostKey(code, hostKey)
+    navigate(`/room/${code}`)
+  }
+
+  const change = (text: string) => {
+    const input = parseRoomInput(text)
+    setValue(input.isLink ? input.code.toUpperCase() : text.toUpperCase())
+    setEdited(true)
+    problem.clear()
+    if (input.complete) join(input)
+  }
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
-    setError('')
-
-    if (!code.trim()) {
-      setError(t('lobby.codeRequired'))
-      return
-    }
-    if (code.trim().length !== 6) {
-      setError(t('lobby.codeInvalid'))
-      return
-    }
-
-    navigate(`/room/${code.trim().toLowerCase()}`)
+    problem.clear()
+    const input = parseRoomInput(value)
+    if (!input.code) return problem.fail('code', t('lobby.codeRequired'))
+    if (!input.complete) return problem.fail('code', t('lobby.codeInvalid'))
+    join(input)
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 px-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
-        <h1 className="mb-2 text-center text-3xl font-bold text-gray-900">
-          {t('lobby.title')}
-        </h1>
-        <p className="mb-8 text-center text-gray-500">{t('lobby.subtitle')}</p>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="code" className="mb-1 block text-sm font-medium text-gray-700">
-              {t('lobby.enterCode')}
-            </label>
-            <input
-              id="code"
-              type="text"
-              maxLength={6}
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-              className="w-full rounded-lg border border-gray-300 px-4 py-3 text-center text-2xl tracking-widest uppercase focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-              placeholder="ABC123"
-              autoComplete="off"
-            />
-          </div>
-
-          {error && <p className="text-sm text-red-600">{error}</p>}
-
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-          >
-            {t('lobby.join')}
-          </button>
-        </form>
+    <CenteredPage>
+      <div>
+        <h1 className="text-center text-3xl font-bold">{instanceName}</h1>
+        <p className="mt-2 text-center text-muted">{t('lobby.subtitle')}</p>
       </div>
-    </div>
+
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <Input
+          id="code"
+          label={t('lobby.enterCode')}
+          error={problem.errorOf('code') ?? (unknown && !edited ? t('lobby.unknownCode') : undefined)}
+          type="text"
+          value={value}
+          onChange={(e) => change(e.target.value)}
+          className="text-center [&_input]:text-center [&_input]:text-2xl [&_input]:uppercase [&_input]:tracking-widest"
+          placeholder={t('lobby.codeExample')}
+          autoComplete="off"
+          autoCapitalize="characters"
+        />
+        <Button type="submit" variant="primary" className="w-full">
+          {t('lobby.join')}
+        </Button>
+      </form>
+
+      {loaded && canCreateRooms(user, { roomCreation }) && (
+        <Button className="w-full" onClick={() => setCreating(true)}>
+          {t('lobby.createRoom')}
+        </Button>
+      )}
+      {creating && (
+        <Suspense fallback={null}>
+          <CreateRoomDialog onClose={() => setCreating(false)} />
+        </Suspense>
+      )}
+      {loaded && loginEnabled && (
+        <div className="flex flex-wrap justify-center gap-4">
+          <Link to={user ? '/admin' : '/admin/login'} className={buttonClass('link')}>
+            {t(user ? 'lobby.dashboard' : 'lobby.login')}
+          </Link>
+          {!user && (registrationMode === 'domain' || registrationMode === 'open') && (
+            <Link to="/register" className={buttonClass('link')}>
+              {t('lobby.register')}
+            </Link>
+          )}
+        </div>
+      )}
+      <RecentRooms />
+    </CenteredPage>
   )
 }

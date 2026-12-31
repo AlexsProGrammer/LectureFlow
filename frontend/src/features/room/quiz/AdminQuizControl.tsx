@@ -1,151 +1,216 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useRoomStore } from '../../../store/useRoomStore'
-import { SkipForward, Eye, Square } from 'lucide-react'
-import { StartQuizModal } from './StartQuizModal'
+import { Eye, Flag, SkipForward, Square, TimerOff, TimerReset } from 'lucide-react'
+import { LIMITS } from '@lectureflow/shared/limits'
+import { AnswerBar } from '../../../components/AnswerBar'
+import { NumberResults, ScaleResults, WordCloud } from '../../../components/Results'
+import { answerKind } from '@lectureflow/shared/questionTypes'
+import { Button } from '../../../components/ui/Button'
+import { Card } from '../../../components/ui/Card'
+import { buttonClass } from '../../../components/ui/styles'
+import { useRoomStore } from '../../../store/room'
+import type { QuizView } from '../../../store/room/quiz'
+import { confirm } from '../../../store/useConfirmStore'
+import { forgetReadyQuiz, readReadyQuiz } from '../../../lib/readyQuiz'
+import { Countdown } from './Countdown'
 import { OpenTextFeed } from './OpenTextFeed'
+import { Explanation, QuestionBody } from './QuestionBody'
+import { QuizHeader } from './QuizHeader'
+import { StartQuizDialog } from './StartQuizDialog'
+import { useSecondsLeft } from './useSecondsLeft'
+
+function EndButton() {
+  const { t } = useTranslation()
+  const endQuiz = useRoomStore((state) => state.endQuiz)
+  const end = async () => {
+    const message = t('room.quiz.endConfirm')
+    if (await confirm({ message, confirmLabel: t('room.quiz.endQuiz'), danger: true })) await endQuiz()
+  }
+  return (
+    <Button variant="danger" className="ml-auto" onClick={() => void end()}>
+      <Square aria-hidden className="h-4 w-4" />
+      {t('room.quiz.endQuiz')}
+    </Button>
+  )
+}
+
+function Question({ quiz }: { quiz: QuizView }) {
+  const { t } = useTranslation()
+  const participants = useRoomStore((state) => state.participants ?? 0)
+  const { revealSolution, nextQuestion, addTime, stopTimer, hideAnswer, setPresent } = useRoomStore.getState()
+  const shownIds = useRoomStore((state) => state.present?.answerIds)
+  const seconds = useSecondsLeft(quiz)
+  const question = quiz.question!
+  const open = question.type === 'open_text'
+  const typed = answerKind(question.type) !== 'options'
+  const texts = (quiz.openAnswers ?? []).map((answer) => answer.text)
+  const last = quiz.index + 1 === quiz.total
+
+  return (
+    <div className="flex h-full flex-col">
+      <QuizHeader quiz={quiz}>
+        <Countdown seconds={seconds} />
+      </QuizHeader>
+
+      <div tabIndex={0} className="flex-1 overflow-auto p-4 sm:p-6">
+        <div className="mx-auto max-w-3xl space-y-6">
+          <Card>
+            <QuestionBody question={question} number={quiz.index + 1} />
+            {question.type === 'scale' && (
+              <div className="mt-4">
+                <ScaleResults scale={question.scale!} counts={quiz.counts ?? {}} answered={quiz.answered} />
+              </div>
+            )}
+            {question.type === 'numeric' && (
+              <div className="mt-4">
+                <NumberResults answers={texts} numeric={quiz.solution?.numeric} />
+              </div>
+            )}
+            {question.type === 'word_cloud' && (
+              <div className="mt-4">
+                <WordCloud controls answers={texts} />
+              </div>
+            )}
+            {question.options.length > 0 && (
+              <div className="mt-4 space-y-2">
+                {question.options.map((option) => (
+                  <AnswerBar
+                    key={option.id}
+                    text={option.text}
+                    count={quiz.counts?.[option.id] ?? 0}
+                    answered={quiz.answered}
+                    correct={!!quiz.solution?.correctOptionIds.includes(option.id)}
+                  />
+                ))}
+              </div>
+            )}
+            <p className="mt-4 text-sm text-muted">
+              {t('room.quiz.answeredOf', { answered: quiz.answered, participants: Math.max(participants, quiz.answered) })}
+              {seconds === 0 && <span className="ml-2 font-medium text-danger">{t('room.quiz.timeUp')}</span>}
+            </p>
+            <Explanation text={quiz.solution?.explanation} />
+          </Card>
+
+          {typed && (
+            <OpenTextFeed
+              answers={quiz.openAnswers ?? []}
+              shownIds={shownIds}
+              // Releasing one also puts the quiz on the projector. Words and numbers go there with the solution.
+              onShow={
+                open
+                  ? (id, shown) => void setPresent({ answer: { id, shown }, ...(shown ? { view: 'quiz' as const } : {}) })
+                  : undefined
+              }
+              onHide={(id) => void hideAnswer(id)}
+            />
+          )}
+
+          <div className="flex flex-wrap gap-3">
+            {quiz.phase === 'question' ? (
+              <Button variant="primary" onClick={() => void revealSolution()}>
+                <Eye aria-hidden className="h-4 w-4" />
+                {t('room.quiz.revealSolution')}
+              </Button>
+            ) : (
+              <Button variant="primary" onClick={() => void nextQuestion()}>
+                {last ? <Flag aria-hidden className="h-4 w-4" /> : <SkipForward aria-hidden className="h-4 w-4" />}
+                {t(last ? 'room.quiz.finish' : 'room.quiz.nextQuestion')}
+              </Button>
+            )}
+            {quiz.phase === 'question' && quiz.deadline !== null && (
+              <>
+                <Button onClick={() => void addTime()}>
+                  <TimerReset aria-hidden className="h-4 w-4" />
+                  {t('room.quiz.addTime', { seconds: LIMITS.quizAddSeconds })}
+                </Button>
+                <Button onClick={() => void stopTimer()}>
+                  <TimerOff aria-hidden className="h-4 w-4" />
+                  {t('room.quiz.stopTimer')}
+                </Button>
+              </>
+            )}
+            <EndButton />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export function AdminQuizControl() {
   const { t } = useTranslation()
   const quiz = useRoomStore((state) => state.quiz)
-  const nextQuestion = useRoomStore((state) => state.nextQuestion)
-  const revealSolution = useRoomStore((state) => state.revealSolution)
-  const endQuiz = useRoomStore((state) => state.endQuiz)
-  const [showModal, setShowModal] = useState(false)
+  const saveResults = useRoomStore((state) => state.saveResults)
+  const [choosing, setChoosing] = useState(false)
+  const code = useRoomStore((state) => state.room?.code ?? '')
+  const startQuiz = useRoomStore((state) => state.startQuiz)
+  const [ready, setReady] = useState(() => readReadyQuiz(code))
+
+  const startReady = async () => {
+    if (!ready) return
+    // Gone either way: a quiz that was deleted could never start.
+    forgetReadyQuiz(code)
+    setReady(null)
+    await startQuiz(ready.id)
+  }
+
+  const dialog = choosing && <StartQuizDialog onClose={() => setChoosing(false)} />
 
   if (!quiz) {
     return (
-      <div className="flex h-full items-center justify-center bg-gray-50">
+      <div className="flex h-full items-center justify-center p-4">
         <div className="text-center">
-          <p className="mb-4 text-gray-500">{t('room.quiz.noActiveQuiz')}</p>
-          <button
-            onClick={() => setShowModal(true)}
-            className="rounded-lg bg-indigo-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700"
-          >
-            {t('room.quiz.start')}
-          </button>
-          <StartQuizModal open={showModal} onClose={() => setShowModal(false)} />
+          <p className="mb-4 text-muted">{t('room.quiz.noActiveQuiz')}</p>
+          <div className="flex flex-wrap justify-center gap-3">
+            {ready && (
+              <Button variant="primary" className="break-words" onClick={() => void startReady()}>
+                {t('room.quiz.startReady', { title: ready.title })}
+              </Button>
+            )}
+            <Button variant={ready ? 'secondary' : 'primary'} onClick={() => setChoosing(true)}>
+              {t('room.quiz.start')}
+            </Button>
+          </div>
+          {dialog}
         </div>
       </div>
     )
   }
 
-  if (quiz.quizEnded) {
-    return (
-      <div className="flex h-full items-center justify-center bg-gradient-to-br from-green-50 to-emerald-100">
-        <div className="rounded-2xl bg-white p-8 text-center shadow-xl">
-          <h2 className="text-2xl font-bold text-green-700">{t('room.quiz.quizEnded')}</h2>
-          <p className="mt-2 text-gray-600">{t('room.quiz.finished')}</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (!quiz.currentQuestion) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <p className="text-gray-500">{t('common.loading')}</p>
-      </div>
-    )
-  }
-
-  const question = quiz.currentQuestion
+  if (quiz.phase !== 'finished') return <Question quiz={quiz} />
 
   return (
-    <div className="flex flex-col h-full bg-gray-50">
-      <div className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-gray-900">{quiz.title}</h2>
-          <span className="text-sm text-gray-500">
-            {t('room.quiz.question')} {quiz.currentQuestionIndex + 1} {t('room.quiz.of')} {quiz.totalQuestions}
-          </span>
-        </div>
-      </div>
-
-      <div className="flex-1 overflow-auto p-6">
-        <div className="mx-auto max-w-3xl space-y-6">
-          <div className="rounded-2xl bg-white p-6 shadow-sm">
-            <p className="text-lg font-medium text-gray-900">{question.content}</p>
-            {question.media?.file_path && (
-              <div className="mt-4">
-                <img
-                  src={`${import.meta.env.VITE_API_URL?.replace('/api', '')}${question.media.file_path}`}
-                  alt="Question media"
-                  className="max-h-48 rounded-lg border border-gray-200 object-contain"
-                />
-              </div>
-            )}
-
-            {question.type === 'multiple_choice' && question.options && (
-              <div className="mt-4 space-y-2">
-                {question.options.map((option, i) => {
-                  const isCorrect = option === question.correctAnswer
-                  const voteCount = quiz.mcResults?.[option] ?? 0
-                  const totalVotes = quiz.mcResults
-                    ? Object.values(quiz.mcResults).reduce((sum, v) => sum + v, 0)
-                    : 0
-                  const percentage = totalVotes > 0 ? (voteCount / totalVotes) * 100 : 0
-
-                  return (
-                    <div key={i} className="relative">
-                      <div className="flex items-center justify-between rounded-lg border border-gray-200 bg-white px-4 py-3">
-                        <span className="text-sm font-medium text-gray-700">{option}</span>
-                        <div className="flex items-center gap-2">
-                          {quiz.solutionRevealed && isCorrect && (
-                            <span className="rounded bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
-                              {t('room.quiz.result.correct')}
-                            </span>
-                          )}
-                          <span className="text-xs text-gray-500">
-                            {voteCount} ({Math.round(percentage)}%)
-                          </span>
-                        </div>
-                      </div>
-                      {totalVotes > 0 && (
-                        <div
-                          className="absolute bottom-0 left-0 h-1 rounded-b-lg bg-indigo-400 opacity-30"
-                          style={{ width: `${percentage}%` }}
-                        />
-                      )}
-                    </div>
-                  )
-                })}
-                {quiz.mcResults && Object.keys(quiz.mcResults).length > 0 && (
-                  <p className="mt-2 text-xs text-gray-400">
-                    {t('room.quiz.totalVotes')}: {Object.values(quiz.mcResults).reduce((s, v) => s + v, 0)}
-                  </p>
-                )}
-              </div>
-            )}
+    <div tabIndex={0} className="flex h-full justify-center overflow-auto p-4 sm:p-6">
+      <Card className="my-auto w-full max-w-md text-center">
+        <h2 className="text-2xl font-bold text-success">{t('room.quiz.quizEnded')}</h2>
+        <p className="mt-2 break-words font-medium">{quiz.title}</p>
+        <p className="text-muted">{t('room.quiz.questions', { count: quiz.total })}</p>
+        {quiz.saved ? (
+          <>
+            <p className="mt-4 text-sm text-muted">{t('room.quiz.saved')}</p>
+            {/* A new tab, so that the room stays open. */}
+            <a href={`/admin/results/${quiz.runId}`} target="_blank" rel="noopener noreferrer" className={buttonClass('link')}>
+              {t('room.quiz.viewResults')}
+            </a>
+          </>
+        ) : (
+          <div role="alert" className="mt-4 rounded-lg bg-danger-soft p-3 text-sm text-danger">
+            <p>{t('errors.SAVE_FAILED')}</p>
+            <Button className="mt-2" onClick={() => void saveResults()}>
+              {t('common.retry')}
+            </Button>
           </div>
-
-          {question.type === 'open_text' && <OpenTextFeed />}
-
-          <div className="flex flex-wrap gap-3">
-            <button
-              onClick={revealSolution}
-              className="flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-amber-600"
-            >
-              <Eye className="h-4 w-4" />
-              {t('room.quiz.revealSolution')}
-            </button>
-            <button
-              onClick={nextQuestion}
-              className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
-            >
-              <SkipForward className="h-4 w-4" />
-              {t('room.quiz.nextQuestion')}
-            </button>
-            <button
-              onClick={endQuiz}
-              className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
-            >
-              <Square className="h-4 w-4" />
-              {t('room.quiz.endQuiz')}
-            </button>
-          </div>
+        )}
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          {quiz.saved && (
+            <Button variant="primary" onClick={() => setChoosing(true)}>
+              {t('room.quiz.startAnother')}
+            </Button>
+          )}
+          <EndButton />
         </div>
-      </div>
+        {dialog}
+      </Card>
     </div>
   )
 }

@@ -1,7 +1,19 @@
 packages:
+  - "shared"
   - "backend"
   - "frontend"
+  - "e2e"
+  - "loadtest"
 
-onlyBuiltDependencies:
-  - bcrypt
-  - esbuild
+# Packages that may run install scripts.
+allowBuilds:
+  bcrypt: true
+  esbuild: true
+
+# Security floors for transitive Socket.io packages.
+overrides:
+  engine.io: ^6.6.13
+  socket.io-parser: ^4.2.7
+  ws@8: ^8.23.0
+  # `remark-math` still asks for a version with a known advisory.
+  katex: ^0.19.4

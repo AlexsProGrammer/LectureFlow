@@ -1,104 +1,48 @@
-import "dotenv/config";
-import Fastify from "fastify";
-import cors from "@fastify/cors";
-import helmet from "@fastify/helmet";
-import rateLimit from "@fastify/rate-limit";
-import jwt from "@fastify/jwt";
-import multipart from "@fastify/multipart";
-import fastifyStatic from "@fastify/static";
+import { config } from "./config.js";
+import { buildApp } from "./app.js";
+import { pool } from "./db/index.js";
+import { runMigrations } from "./db/migrate.js";
 import { redis } from "./plugins/redis.js";
-import { authRoutes } from "./api/auth.routes.js";
-import { quizzesRoutes } from "./api/quizzes.routes.js";
-import { uploadsRoutes } from "./api/uploads.routes.js";
-import { exportRoutes } from "./api/export.routes.js";
-import { roomsRoutes } from "./api/rooms.routes.js";
-import { setupRoutes } from "./api/setup.routes.js";
-import { initWebSockets } from "./sockets/index.js";
+import { mailer } from "./services/mail.js";
 
-const app = Fastify({
-  logger: {
-    transport: {
-      target: "pino-pretty",
-      options: {
-        translateTime: "HH:MM:ss Z",
-        ignore: "pid,hostname,req.remoteAddress,req.remotePort",
-      },
-    },
-  },
-});
-
-app.addHook("onRequest", async (request) => {
-  if (request.log) {
-    const originalInfo = request.log.info.bind(request.log);
-    request.log.info = (obj: unknown, msg?: string, ...args: unknown[]) => {
-      if (typeof obj === "object" && obj !== null) {
-        const filtered = { ...obj };
-        delete (filtered as Record<string, unknown>).req?.ip;
-        delete (filtered as Record<string, unknown>).remoteAddress;
-        delete (filtered as Record<string, unknown>).remotePort;
-        return originalInfo(filtered, msg, ...args);
-      }
-      return originalInfo(obj, msg, ...args);
-    };
-  }
-});
-
-await app.register(cors, {
-  origin: process.env.FRONTEND_URL || "http://localhost:5173",
-  methods: ["GET", "POST", "PUT", "DELETE"],
-  credentials: true,
-});
-
-await app.register(helmet, {
-  contentSecurityPolicy: false,
-});
-
-await app.register(rateLimit, {
-  max: 100,
-  timeWindow: "1 minute",
-  redis: redis,
-});
-
-await app.register(jwt, {
-  secret: process.env.JWT_SECRET || "dev-secret-change-me",
-});
-
-await app.register(multipart, {
-  limits: {
-    fileSize: 10 * 1024 * 1024,
-  },
-});
-
-import path from "path";
-import { fileURLToPath } from "url";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const uploadsDir = path.resolve(__dirname, "../uploads");
-
-await app.register(fastifyStatic, {
-  root: uploadsDir,
-  prefix: "/uploads/",
-});
-
-app.register(authRoutes, { prefix: "/api/auth" });
-app.register(setupRoutes, { prefix: "/api/setup" });
-app.register(quizzesRoutes, { prefix: "/api" });
-app.register(uploadsRoutes, { prefix: "/api" });
-app.register(exportRoutes, { prefix: "/api" });
-app.register(roomsRoutes, { prefix: "/api" });
-
-app.get("/health", async () => {
-  return { status: "ok", timestamp: new Date().toISOString() };
-});
-
-const port = parseInt(process.env.APP_PORT || "3000", 10);
+const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 try {
-  await app.ready();
-  const io = initWebSockets(app.server, redis, app);
-  await app.listen({ port, host: "0.0.0.0" });
-  console.log(`Server running on http://0.0.0.0:${port}`);
+  await runMigrations(pool, config.MIGRATIONS_DIR);
+  const app = await buildApp();
+
+  let stopping = false;
+  const shutdown = async (signal: string) => {
+    if (stopping) return;
+    stopping = true;
+    app.log.info(`${signal} received, shutting down`);
+    setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS).unref();
+    try {
+      await app.close(); // stops accepting requests and closes the sockets
+      await Promise.all([pool.end(), redis.quit()]);
+      process.exit(0);
+    } catch (err) {
+      app.log.error(err, "shutdown failed");
+      process.exit(1);
+    }
+  };
+  for (const signal of ["SIGTERM", "SIGINT"] as const) {
+    process.on(signal, () => void shutdown(signal));
+  }
+
+  await app.listen({ port: config.APP_PORT, host: "0.0.0.0" });
+  if (config.REGISTRATION_MODE === "open" && config.ROOM_CREATION === "users") {
+    app.log.warn("REGISTRATION_MODE=open with ROOM_CREATION=users: anyone can register and create rooms");
+  }
+  void mailer.check().then((works) => {
+    if (!works) app.log.warn("SMTP_URL: the mail server cannot be reached, no mail will be sent");
+  });
+  if (config.NODE_ENV === "production") {
+    for (const name of ["IMPRINT_URL", "PRIVACY_URL"] as const) {
+      if (!config[name]) app.log.warn(`${name} is empty: a public server usually needs this legal page`);
+    }
+  }
 } catch (err) {
-  app.log.error(err);
+  console.error(err);
   process.exit(1);
 }

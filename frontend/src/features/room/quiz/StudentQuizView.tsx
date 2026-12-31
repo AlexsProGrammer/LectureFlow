@@ -1,152 +1,181 @@
 import { useTranslation } from 'react-i18next'
-import { useRoomStore } from '../../../store/useRoomStore'
-import { CheckCircle, XCircle, MinusCircle } from 'lucide-react'
+import { CheckCircle, MinusCircle, XCircle } from 'lucide-react'
+import { isCorrect, isGraded } from '@lectureflow/shared/questionTypes'
+import { useRoomStore } from '../../../store/room'
+import type { QuizView } from '../../../store/room/quiz'
+import { AnswerBar } from '../../../components/AnswerBar'
+import { NumberResults, ScaleResults, WordCloud } from '../../../components/Results'
+import { Badge } from '../../../components/ui/Badge'
+import { Card } from '../../../components/ui/Card'
+import { Answering } from './Answering'
+import { Countdown } from './Countdown'
+import { OpenTextFeed } from './OpenTextFeed'
+import { Explanation, QuestionBody } from './QuestionBody'
+import { QuizHeader } from './QuizHeader'
+import { ownOrder } from './shuffled'
+import { useSecondsLeft } from './useSecondsLeft'
 
-export function StudentQuizView() {
+function Verdict({ quiz }: { quiz: QuizView }) {
   const { t } = useTranslation()
-  const quiz = useRoomStore((state) => state.quiz)
-  const submitAnswer = useRoomStore((state) => state.submitAnswer)
+  const question = quiz.question!
+  const mine = quiz.myAnswers[question.id]
+  const correct = quiz.solution?.correctOptionIds ?? []
+  const badge = 'mt-4 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium'
 
-  if (!quiz) {
+  if (!quiz.hasAnswered) {
     return (
-      <div className="flex h-full items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
-        <div className="rounded-2xl bg-white p-8 text-center shadow-xl">
-          <p className="text-lg font-medium text-gray-600">{t('room.quiz.waiting')}</p>
-        </div>
-      </div>
+      <p className={`${badge} bg-subtle text-fg-soft`}>
+        <MinusCircle aria-hidden className="h-5 w-5" />
+        {t('room.quiz.result.noAnswer')}
+      </p>
     )
   }
+  const graded = { type: question.type, correctOptionIds: correct, numeric: quiz.solution?.numeric }
+  // Some questions have no right answer. Without the stored answer nothing can be said.
+  if (!isGraded(graded) || !mine) return <p className="mt-3 text-sm text-muted">{t('room.quiz.answerSent')}</p>
+  return isCorrect(graded, mine) ? (
+    <p className={`${badge} bg-success-soft text-success`}>
+      <CheckCircle aria-hidden className="h-5 w-5" />
+      {t('room.quiz.result.correct')}
+    </p>
+  ) : (
+    <p className={`${badge} bg-danger-soft text-danger`}>
+      <XCircle aria-hidden className="h-5 w-5" />
+      {t('room.quiz.result.incorrect')}
+    </p>
+  )
+}
 
-  if (quiz.quizEnded) {
+/** The phase `revealed`: the solution, the distribution and what one chose. */
+function Revealed({ quiz }: { quiz: QuizView }) {
+  const { t } = useTranslation()
+  const question = quiz.question!
+  const mine = quiz.myAnswers[question.id]
+  const correct = quiz.solution?.correctOptionIds ?? []
+
+  const note = (id: string) => {
+    const chosen = mine?.optionIds?.includes(id)
+    const right = correct.includes(id)
     return (
-      <div className="flex h-full items-center justify-center bg-gradient-to-br from-green-50 to-emerald-100">
-        <div className="rounded-2xl bg-white p-8 text-center shadow-xl">
-          <h2 className="text-2xl font-bold text-green-700">{t('room.quiz.quizEnded')}</h2>
-          <p className="mt-2 text-gray-600">{t('room.quiz.finished')}</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (!quiz.currentQuestion) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <p className="text-gray-500">{t('common.loading')}</p>
-      </div>
-    )
-  }
-
-  const question = quiz.currentQuestion
-  const isAnswered = quiz.myAnswer !== null
-
-  const getResultBadge = () => {
-    if (!quiz.solutionRevealed) return null
-    if (!quiz.myAnswer) {
-      return (
-        <div className="mt-4 flex items-center gap-2 rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-600">
-          <MinusCircle className="h-5 w-5" />
-          {t('room.quiz.result.noAnswer')}
-        </div>
-      )
-    }
-    if (quiz.myAnswer === question.correctAnswer) {
-      return (
-        <div className="mt-4 flex items-center gap-2 rounded-lg bg-green-100 px-4 py-2 text-sm font-medium text-green-700">
-          <CheckCircle className="h-5 w-5" />
-          {t('room.quiz.result.correct')}
-        </div>
-      )
-    }
-    return (
-      <div className="mt-4 flex items-center gap-2 rounded-lg bg-red-100 px-4 py-2 text-sm font-medium text-red-700">
-        <XCircle className="h-5 w-5" />
-        {t('room.quiz.result.incorrect')}
-      </div>
+      <>
+        {chosen && <Badge tone="primary">{t('room.quiz.yourAnswer')}</Badge>}
+        {chosen && correct.length > 0 && !right && (
+          <Badge tone="danger">
+            <XCircle aria-hidden className="h-3 w-3" />
+            {t('room.quiz.wrong')}
+          </Badge>
+        )}
+        {!chosen && right && mine && <Badge tone="warning">{t('room.quiz.missed')}</Badge>}
+      </>
     )
   }
 
   return (
-    <div className="flex flex-col h-full bg-gray-50">
-      <div className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-gray-900">{quiz.title}</h2>
-          <span className="text-sm text-gray-500">
-            {t('room.quiz.question')} {quiz.currentQuestionIndex + 1} {t('room.quiz.of')} {quiz.totalQuestions}
-          </span>
+    <>
+      {question.options.length > 0 && (
+        <div className="mt-6 space-y-2">
+          {ownOrder(quiz).map((option) => (
+            <AnswerBar
+              key={option.id}
+              text={option.text}
+              count={quiz.counts?.[option.id] ?? 0}
+              answered={quiz.answered}
+              correct={correct.includes(option.id)}
+              note={note(option.id)}
+            />
+          ))}
         </div>
+      )}
+      <div className="mt-6">
+        {question.type === 'scale' && (
+          <ScaleResults scale={question.scale!} counts={quiz.counts ?? {}} answered={quiz.answered} />
+        )}
+        {question.type === 'numeric' && (
+          <NumberResults answers={(quiz.openAnswers ?? []).map((a) => a.text)} numeric={quiz.solution?.numeric} />
+        )}
+        {question.type === 'word_cloud' && <WordCloud controls answers={(quiz.openAnswers ?? []).map((a) => a.text)} />}
       </div>
+      {mine && !question.options.length && !mine.text && (
+        <p className="mt-4 break-words rounded-lg bg-primary-soft px-4 py-2 text-sm">
+          <span className="block text-xs font-medium text-primary-text">{t('room.quiz.yourAnswer')}</span>
+          {mine.words?.join(', ') ?? mine.optionIds?.join(', ') ?? mine.number}
+        </p>
+      )}
+      {question.type === 'open_text' && mine?.text && (
+        <p className="mt-4 whitespace-pre-wrap break-words rounded-lg bg-primary-soft px-4 py-2 text-sm">
+          <span className="block text-xs font-medium text-primary-text">{t('room.quiz.yourAnswer')}</span>
+          {mine.text}
+        </p>
+      )}
+      <Verdict quiz={quiz} />
+      <Explanation text={quiz.solution?.explanation} />
+    </>
+  )
+}
 
-      <div className="flex-1 overflow-auto p-6">
-        <div className="mx-auto max-w-2xl">
-          <div className="rounded-2xl bg-white p-6 shadow-sm">
-            <p className="text-lg font-medium text-gray-900">{question.content}</p>
+function Summary({ quiz }: { quiz: QuizView }) {
+  const { t } = useTranslation()
+  const graded = (quiz.summary ?? []).filter(isGraded)
+  const right = graded.filter((question) => isCorrect(question, quiz.myAnswers[question.questionId]))
+  return (
+    <div className="flex h-full items-center justify-center p-4">
+      <Card className="text-center">
+        <h2 className="text-2xl font-bold text-success">{t('room.quiz.quizEnded')}</h2>
+        <p className="mt-2 text-muted">{t('room.quiz.finished')}</p>
+        {graded.length > 0 && (
+          <p className="mt-4 font-medium">{t('room.quiz.score', { correct: right.length, count: graded.length })}</p>
+        )}
+      </Card>
+    </div>
+  )
+}
 
-            {question.media?.file_path && (
-              <div className="mt-4">
-                <img
-                  src={`${import.meta.env.VITE_API_URL?.replace('/api', '')}${question.media.file_path}`}
-                  alt="Question media"
-                  className="max-h-64 rounded-lg border border-gray-200 object-contain"
-                />
-              </div>
+function Question({ quiz }: { quiz: QuizView }) {
+  const { t } = useTranslation()
+  const seconds = useSecondsLeft(quiz)
+  const question = quiz.question!
+  const timeUp = seconds === 0
+
+  return (
+    <div className="flex h-full flex-col">
+      <QuizHeader quiz={quiz}>
+        <Countdown seconds={seconds} />
+      </QuizHeader>
+      <div tabIndex={0} className="flex-1 overflow-auto p-4 sm:p-6">
+        <div className="mx-auto max-w-2xl space-y-6">
+          <Card>
+            <QuestionBody question={question} number={quiz.index + 1} />
+            {quiz.phase === 'question' ? (
+              <>
+                {/* Keyed, so that the selection does not carry over to the next question. */}
+                <Answering key={question.id} quiz={quiz} closed={timeUp} />
+                <p aria-live="polite" className="mt-3 text-sm text-muted">
+                  {quiz.hasAnswered && t('room.quiz.answerSent')}
+                </p>
+                {/* The countdown announces this itself. */}
+                {!quiz.hasAnswered && timeUp && <p className="text-sm text-muted">{t('room.quiz.timeUp')}</p>}
+              </>
+            ) : (
+              <Revealed quiz={quiz} />
             )}
-
-            {question.type === 'multiple_choice' && question.options && (
-              <div className="mt-6 space-y-3">
-                {question.options.map((option, i) => {
-                  const isSelected = quiz.myAnswer === option
-                  const isDisabled = isAnswered
-                  return (
-                    <button
-                      key={i}
-                      onClick={() => submitAnswer(question.id, option)}
-                      disabled={isDisabled}
-                      className={`w-full rounded-lg border-2 px-4 py-3 text-left text-sm font-medium transition ${
-                        isSelected
-                          ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
-                          : 'border-gray-200 bg-white text-gray-700 hover:border-indigo-300'
-                      } ${isDisabled ? 'cursor-not-allowed opacity-60' : ''}`}
-                    >
-                      {option}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-
-            {question.type === 'open_text' && (
-              <div className="mt-6">
-                <textarea
-                  value={quiz.myAnswer || ''}
-                  onChange={(e) => {
-                    if (!isAnswered) {
-                      useRoomStore.setState({ quiz: { ...quiz, myAnswer: e.target.value } })
-                    }
-                  }}
-                  placeholder={t('room.quiz.openTextPlaceholder')}
-                  disabled={isAnswered}
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-60"
-                  rows={4}
-                />
-                {!isAnswered && quiz.myAnswer && (
-                  <button
-                    onClick={() => submitAnswer(question.id, quiz.myAnswer!)}
-                    className="mt-3 rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
-                  >
-                    {t('room.quiz.submitAnswer')}
-                  </button>
-                )}
-              </div>
-            )}
-
-            {isAnswered && question.type === 'multiple_choice' && (
-              <p className="mt-3 text-sm text-gray-500">{t('room.quiz.answerSent')}</p>
-            )}
-
-            {getResultBadge()}
-          </div>
+          </Card>
+          {quiz.phase === 'revealed' && question.type === 'open_text' && <OpenTextFeed answers={quiz.openAnswers ?? []} />}
         </div>
       </div>
     </div>
   )
+}
+
+export function StudentQuizView() {
+  const { t } = useTranslation()
+  const quiz = useRoomStore((state) => state.quiz)
+
+  if (!quiz) {
+    return (
+      <div className="flex h-full items-center justify-center p-4">
+        <p className="text-center text-lg font-medium text-muted">{t('room.quiz.waiting')}</p>
+      </div>
+    )
+  }
+  return quiz.phase === 'finished' ? <Summary quiz={quiz} /> : <Question quiz={quiz} />
 }

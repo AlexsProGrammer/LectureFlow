@@ -1,32 +1,54 @@
 import { useEffect } from 'react'
-import { Outlet, useNavigate, useLocation } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { useAuthStore } from '../store/useAuthStore'
+import { useConfigStore } from '../store/useConfigStore'
 import { useSetupStore } from '../store/useSetupStore'
+import { ErrorState, Spinner } from './ui/States'
 
+/** Waits for the server before any admin page is shown. */
 export function AdminGuard() {
-  const navigate = useNavigate()
+  const { t } = useTranslation()
   const location = useLocation()
-  const { hasSuperAdmin, checkStatus } = useSetupStore()
+  const { hasSuperAdmin, failed, checkStatus } = useSetupStore()
+  const status = useAuthStore((state) => state.status)
+  const load = useAuthStore((state) => state.load)
+  const { loaded, loginEnabled } = useConfigStore()
 
   useEffect(() => {
-    checkStatus()
-  }, [checkStatus])
+    if (loaded && loginEnabled) checkStatus()
+  }, [loaded, loginEnabled, checkStatus])
 
-  if (hasSuperAdmin === null) {
+  if (loaded && !loginEnabled) return <Navigate to="/" replace />
+
+  if (status === 'error' || (failed && hasSuperAdmin === null)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50">
-        <p className="text-gray-500">Loading...</p>
-      </div>
+      <main className="flex min-h-dvh items-center justify-center bg-canvas px-4">
+        <ErrorState
+          message={t('errors.UNREACHABLE')}
+          onRetry={() => {
+            checkStatus()
+            load()
+          }}
+        />
+      </main>
+    )
+  }
+
+  if (hasSuperAdmin === null || status === 'loading') {
+    return (
+      <main className="flex min-h-dvh items-center justify-center bg-canvas">
+        <Spinner />
+      </main>
     )
   }
 
   if (hasSuperAdmin === false && location.pathname !== '/admin/setup') {
-    navigate('/admin/setup', { replace: true })
-    return null
+    return <Navigate to="/admin/setup" replace />
   }
 
   if (hasSuperAdmin === true && location.pathname === '/admin/setup') {
-    navigate('/admin/login', { replace: true })
-    return null
+    return <Navigate to="/admin/login" replace />
   }
 
   return <Outlet />

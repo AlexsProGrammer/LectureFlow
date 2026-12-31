@@ -2,7 +2,14 @@
 node_modules/
 dist/
 .env
-drizzle/meta/
+*.tsbuildinfo
 uploads/*
 !uploads/.gitkeep
+backend/uploads/*
+!backend/uploads/.gitkeep
 data/
+test-results/
+playwright-report/
+e2e/.dist/
+backups
+backup.key

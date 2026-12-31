@@ -1,29 +1,27 @@
 #!/usr/bin/env bash
+# Deletes all local development data and starts empty services.
+# Usage: scripts/reset-dev.sh [--yes]
 set -euo pipefail
+cd "$(dirname "$0")/.."
 
-echo "[reset-dev] Tearing down containers and volumes..."
-docker compose down -v
-
-echo "[reset-dev] Wiping local PostgreSQL data..."
-rm -rf ./data
-
-echo "[reset-dev] Wiping local uploads..."
-rm -rf ./backend/uploads/*
-touch ./backend/uploads/.gitkeep
-
-echo "[reset-dev] Starting fresh containers..."
-docker compose up -d
-
-echo "[reset-dev] Waiting for Postgres to be ready..."
-sleep 3
-
-echo "[reset-dev] Pushing Drizzle schema..."
-if [ "$EUID" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
-  sudo -u "$SUDO_USER" bash -c 'pnpm --filter @lectureflow/backend db:push' 2>/dev/null \
-    || sudo -u "$SUDO_USER" bash -c 'npx --yes pnpm --filter @lectureflow/backend db:push'
-else
-  pnpm --filter @lectureflow/backend db:push 2>/dev/null \
-    || npx --yes pnpm --filter @lectureflow/backend db:push
+if [[ "${NODE_ENV:-}" == "production" ]] || grep -qsE "^[[:space:]]*NODE_ENV=[\"']?production" .env; then
+  echo "[reset-dev] NODE_ENV is production (environment or .env). Refusing." >&2
+  exit 1
 fi
 
-echo "[reset-dev] Done. Fresh environment ready."
+compose=(docker compose -f docker-compose.dev.yml)
+
+echo "[reset-dev] This permanently deletes:"
+echo "  - the development database (volume lectureflow-dev_pgdata)"
+echo "  - the development Redis data (volume lectureflow-dev_redisdata)"
+echo "  - all files in backend/uploads/"
+if [[ "${1:-}" != "--yes" ]]; then
+  read -r -p "Continue? [y/N] " answer
+  [[ "$answer" == [yY] ]] || { echo "[reset-dev] Aborted."; exit 1; }
+fi
+
+"${compose[@]}" down -v
+find backend/uploads -mindepth 1 ! -name .gitkeep -delete
+"${compose[@]}" up -d --wait
+
+echo "[reset-dev] Done. The schema is created when the backend starts (pnpm dev)."

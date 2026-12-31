@@ -1,0 +1,21 @@
+{
+  "name": "@lectureflow/loadtest",
+  "version": "0.13.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx run.ts",
+    "quick": "tsx ci.ts",
+    "explain": "tsx explain.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@lectureflow/shared": "workspace:*",
+    "@types/node": "^22.15.29",
+    "@types/pg": "^8.15.5",
+    "pg": "^8.16.3",
+    "socket.io-client": "^4.8.4",
+    "tsx": "^4.20.5",
+    "typescript": "^5.8.3"
+  }
+}
