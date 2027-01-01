@@ -148,31 +148,34 @@ export function PresenterDock({ code, shown, poll }: PresenterDockProps) {
                   {t('room.quiz.start')}
                 </Button>
               )}
-              {quiz?.phase === 'question' && (
-                <>
-                  <Button variant="primary" className="min-h-9 px-3 py-1 text-xs" onClick={() => void revealSolution()}>
-                    <Eye aria-hidden className="h-3.5 w-3.5" />
-                    {t('room.quiz.revealSolution')}
-                  </Button>
-                  {quiz.deadline === null ? (
-                    <Button className="min-h-9 px-2.5 py-1 text-xs" onClick={() => void startTimer(10, true)}>
+              {quiz?.phase === 'question' &&
+                (quiz.deadline === null ? (
+                  <>
+                    <Button variant="primary" className="min-h-9 px-3 py-1 text-xs" onClick={() => void startTimer(10, true)}>
                       <Timer aria-hidden className="h-3.5 w-3.5" />
-                      10s
+                      {t('room.quiz.showResultCountdown', { seconds: 10 })}
                     </Button>
-                  ) : (
-                    <>
-                      <Button className="min-h-9 px-2.5 py-1 text-xs" onClick={() => void addTime()}>
-                        <TimerReset aria-hidden className="h-3.5 w-3.5" />
-                        +{LIMITS.quizAddSeconds}s
-                      </Button>
-                      <Button className="min-h-9 px-2.5 py-1 text-xs" onClick={() => void stopTimer()}>
-                        <TimerOff aria-hidden className="h-3.5 w-3.5" />
-                        {t('room.quiz.stopTimer')}
-                      </Button>
-                    </>
-                  )}
-                </>
-              )}
+                    <Button className="min-h-9 px-2.5 py-1 text-xs" onClick={() => void revealSolution()}>
+                      <Eye aria-hidden className="h-3.5 w-3.5" />
+                      {t('room.quiz.showResultsNow')}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button variant="primary" className="min-h-9 px-3 py-1 text-xs" onClick={() => void revealSolution()}>
+                      <Eye aria-hidden className="h-3.5 w-3.5" />
+                      {t('room.quiz.showResultsNow')}
+                    </Button>
+                    <Button className="min-h-9 px-2.5 py-1 text-xs" onClick={() => void addTime()}>
+                      <TimerReset aria-hidden className="h-3.5 w-3.5" />
+                      +{LIMITS.quizAddSeconds}s
+                    </Button>
+                    <Button className="min-h-9 px-2.5 py-1 text-xs" onClick={() => void stopTimer()}>
+                      <TimerOff aria-hidden className="h-3.5 w-3.5" />
+                      {t('room.quiz.stopTimer')}
+                    </Button>
+                  </>
+                ))}
               {quiz?.phase === 'revealed' && (
                 <Button variant="primary" className="min-h-9 px-3 py-1 text-xs" onClick={() => void nextQuestion()}>
                   {last ? <Flag aria-hidden className="h-3.5 w-3.5" /> : <SkipForward aria-hidden className="h-3.5 w-3.5" />}

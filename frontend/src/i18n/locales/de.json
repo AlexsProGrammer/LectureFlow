@@ -411,7 +411,6 @@
       "submitAnswer": "Antwort senden",
       "answerSent": "Antwort gesendet",
       "nextQuestion": "Nächste Frage",
-      "revealSolution": "Lösung anzeigen",
       "endQuiz": "Quiz beenden",
       "quizEnded": "Quiz beendet",
       "finished": "Alle Fragen abgeschlossen",
@@ -445,8 +444,6 @@
       "startAnother": "Weiteres Quiz starten",
       "questions_one": "{{count}} Frage gestellt",
       "questions_other": "{{count}} Fragen gestellt",
-      "started": "Ein Quiz hat begonnen.",
-      "goTo": "Zum Quiz",
       "options": "Antworten",
       "questionNumber": "Frage {{number}}",
       "questionOf": "Frage {{number}} von {{total}}",
@@ -475,14 +472,15 @@
         "content": "Was ist deine Antwort?",
         "ask": "Frage stellen"
       },
-      "closeIn": "In {{seconds}}s schließen",
       "closeInLabel": "Countdown starten und automatisch auflösen",
       "autoRevealHint": "Wird bei 0:00 automatisch aufgelöst.",
       "closing": "Abstimmung schließt…",
       "draftSaved": "Quiz gestartet – dein Entwurf ist im Chat gespeichert.",
       "showSolution": "Antwort zeigen",
       "hideSolution": "Antwort verbergen",
-      "answerHiddenHint": "Standardmäßig verborgen, damit die Lösung beim Bildschirmteilen nicht sichtbar ist."
+      "answerHiddenHint": "Standardmäßig verborgen, damit die Lösung beim Bildschirmteilen nicht sichtbar ist.",
+      "showResultCountdown": "Ergebnis zeigen ({{seconds}}s)",
+      "showResultsNow": "Sofort zeigen"
     },
     "closed": "Dieser Raum wurde beendet",
     "reconnecting": "Verbindung unterbrochen. Neuer Versuch läuft...",
@@ -523,9 +521,6 @@
       "windowHint": "Klicks zählen jeweils 3 Minuten.",
       "belowThreshold": "Live-Prozente ab {{min}} Teilnehmenden ({{active}}/{{min}})"
     },
-    "hideQuiz": "Quiz ausblenden",
-    "showQuiz": "Quiz anzeigen",
-    "quizPanelToggleHint": "Blendet den Quiz-Bereich nur in deiner Ansicht aus; für Teilnehmende bleibt das Quiz aktiv.",
     "hideSidePanel": "Panel ausblenden",
     "showSidePanel": "Panel anzeigen",
     "sidePanelToggleHint": "Blendet Quiz & Umfragen nur in deiner Ansicht aus; für Teilnehmende bleibt beides aktiv."

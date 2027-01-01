@@ -278,10 +278,12 @@ function Room({ code }: { code: string }) {
       {/* Panels stay mounted so typed drafts or choices are never lost. */}
       <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 overflow-y-auto">
         {features.chat && (
-          <div ref={chatPanel} {...panel('chatwall', t('room.tabs.chatwall'), chatShown)} className="min-w-0 flex-1">
-            <div className="flex h-full flex-col">
-              <Chatwall />
-            </div>
+          <div
+            ref={chatPanel}
+            {...panel('chatwall', t('room.tabs.chatwall'), chatShown)}
+            className={chatShown ? 'flex min-w-0 flex-1 flex-col' : 'hidden'}
+          >
+            <Chatwall />
           </div>
         )}
 
@@ -338,12 +340,22 @@ function Room({ code }: { code: string }) {
             )}
             <div className="flex min-h-0 flex-1 flex-col">
               {features.polls && (
-                <div role="region" aria-label={t('room.tabs.polls')} hidden={!pollsShown} className="flex min-h-0 flex-1 flex-col">
+                <div
+                  role="region"
+                  aria-label={t('room.tabs.polls')}
+                  hidden={!pollsShown}
+                  className={pollsShown ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}
+                >
                   <PollBoard fill />
                 </div>
               )}
               {features.quiz && (
-                <div role="region" aria-label={t('room.tabs.quiz')} hidden={!quizShown} className="min-h-0 flex-1">
+                <div
+                  role="region"
+                  aria-label={t('room.tabs.quiz')}
+                  hidden={!quizShown}
+                  className={quizShown ? 'min-h-0 flex-1' : 'hidden'}
+                >
                   {guestHost ? (
                     <p className="p-8 text-center text-muted">{t('guest.needsAccount')}</p>
                   ) : (
@@ -358,12 +370,18 @@ function Room({ code }: { code: string }) {
         ) : (
           <>
             {features.polls && (
-              <div {...panel('polls', t('room.tabs.polls'), pollsShown)} className="flex min-w-0 flex-1 flex-col">
+              <div
+                {...panel('polls', t('room.tabs.polls'), pollsShown)}
+                className={pollsShown ? 'flex min-w-0 flex-1 flex-col' : 'hidden'}
+              >
                 <PollBoard fill />
               </div>
             )}
             {features.quiz && (
-              <div {...panel('quiz', t('room.tabs.quiz'), quizShown)} className="min-w-0 flex-1">
+              <div
+                {...panel('quiz', t('room.tabs.quiz'), quizShown)}
+                className={quizShown ? 'min-w-0 flex-1' : 'hidden'}
+              >
                 {guestHost ? (
                   <p className="p-8 text-center text-muted">{t('guest.needsAccount')}</p>
                 ) : isHost ? (

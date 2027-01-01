@@ -142,39 +142,47 @@ function Question({ quiz }: { quiz: QuizView }) {
             />
           )}
 
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             {quiz.phase === 'question' ? (
-              <Button variant="primary" onClick={() => void revealSolution()}>
-                <Eye aria-hidden className="h-4 w-4" />
-                {t('room.quiz.revealSolution')}
-              </Button>
+              quiz.deadline === null ? (
+                <>
+                  <Button variant="primary" onClick={() => void startTimer(QUIZ_COUNTDOWN_PRESETS[0], true)}>
+                    <Timer aria-hidden className="h-4 w-4" />
+                    {t('room.quiz.showResultCountdown', { seconds: QUIZ_COUNTDOWN_PRESETS[0] })}
+                  </Button>
+                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('room.quiz.closeInLabel')}>
+                    {QUIZ_COUNTDOWN_PRESETS.slice(1).map((secs) => (
+                      <Button key={secs} onClick={() => void startTimer(secs, true)}>
+                        {`${secs}s`}
+                      </Button>
+                    ))}
+                  </div>
+                  <Button onClick={() => void revealSolution()}>
+                    <Eye aria-hidden className="h-4 w-4" />
+                    {t('room.quiz.showResultsNow')}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button variant="primary" onClick={() => void revealSolution()}>
+                    <Eye aria-hidden className="h-4 w-4" />
+                    {t('room.quiz.showResultsNow')}
+                  </Button>
+                  <Button onClick={() => void addTime()}>
+                    <TimerReset aria-hidden className="h-4 w-4" />
+                    {t('room.quiz.addTime', { seconds: LIMITS.quizAddSeconds })}
+                  </Button>
+                  <Button onClick={() => void stopTimer()}>
+                    <TimerOff aria-hidden className="h-4 w-4" />
+                    {t('room.quiz.stopTimer')}
+                  </Button>
+                </>
+              )
             ) : (
               <Button variant="primary" onClick={() => void nextQuestion()}>
                 {last ? <Flag aria-hidden className="h-4 w-4" /> : <SkipForward aria-hidden className="h-4 w-4" />}
                 {t(last ? 'room.quiz.finish' : 'room.quiz.nextQuestion')}
               </Button>
-            )}
-            {quiz.phase === 'question' && quiz.deadline === null && (
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('room.quiz.closeInLabel')}>
-                {QUIZ_COUNTDOWN_PRESETS.map((secs, i) => (
-                  <Button key={secs} onClick={() => void startTimer(secs, true)}>
-                    {i === 0 && <Timer aria-hidden className="h-4 w-4" />}
-                    {i === 0 ? t('room.quiz.closeIn', { seconds: secs }) : `${secs}s`}
-                  </Button>
-                ))}
-              </div>
-            )}
-            {quiz.phase === 'question' && quiz.deadline !== null && (
-              <>
-                <Button onClick={() => void addTime()}>
-                  <TimerReset aria-hidden className="h-4 w-4" />
-                  {t('room.quiz.addTime', { seconds: LIMITS.quizAddSeconds })}
-                </Button>
-                <Button onClick={() => void stopTimer()}>
-                  <TimerOff aria-hidden className="h-4 w-4" />
-                  {t('room.quiz.stopTimer')}
-                </Button>
-              </>
             )}
             <EndButton />
           </div>

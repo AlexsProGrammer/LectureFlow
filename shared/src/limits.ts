@@ -59,5 +59,5 @@ export const PULSE_KINDS = ['tooFast', 'tooSlow', 'example', 'lost', 'allGood'] 
 export type PulseKind = (typeof PULSE_KINDS)[number]
 /** How long one press counts. */
 export const PULSE_TTL_MS = 3 * 60 * 1000
-/** With fewer people the host could guess who pressed. */
-export const PULSE_MIN_PARTICIPANTS = 5
+/** Minimum participants before mood bar percentages are shown (configurable via PULSE_MIN_PARTICIPANTS). */
+export const PULSE_MIN_PARTICIPANTS = 1

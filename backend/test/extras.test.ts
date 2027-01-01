@@ -95,12 +95,16 @@ describe("feature switches", () => {
 });
 
 describe("mood buttons", () => {
-  it("show no numbers below five participants", async () => {
+  it("show live numbers by default including below five participants", async () => {
     const { code, hostSocket } = await roomWithHost();
     const people = [];
     for (let i = 0; i < 4; i++) people.push(await student(code));
     await send(people[0].socket, "pulse:press", { kind: "lost" });
-    expect((await snapshot(hostSocket, code)).pulse.summary).toEqual({ active: 4, counts: null });
+    expect((await snapshot(hostSocket, code)).pulse.summary).toEqual({
+      active: 4,
+      counts: { tooFast: 0, tooSlow: 0, example: 0, lost: 1, allGood: 0 },
+      minParticipants: 1,
+    });
 
     people.push(await student(code));
     expect((await snapshot(hostSocket, code)).pulse.summary!.counts).toMatchObject({ lost: 1, tooFast: 0 });

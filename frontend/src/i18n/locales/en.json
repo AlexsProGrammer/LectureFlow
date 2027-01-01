@@ -411,7 +411,6 @@
       "submitAnswer": "Submit Answer",
       "answerSent": "Answer submitted",
       "nextQuestion": "Next Question",
-      "revealSolution": "Reveal Solution",
       "endQuiz": "End Quiz",
       "quizEnded": "Quiz Ended",
       "finished": "All questions completed",
@@ -445,8 +444,6 @@
       "startAnother": "Start another quiz",
       "questions_one": "{{count}} question asked",
       "questions_other": "{{count}} questions asked",
-      "started": "A quiz has started.",
-      "goTo": "Go to the quiz",
       "options": "Answers",
       "questionNumber": "Question {{number}}",
       "questionOf": "Question {{number}} of {{total}}",
@@ -475,14 +472,15 @@
         "content": "What is your answer?",
         "ask": "Ask"
       },
-      "closeIn": "Close in {{seconds}}s",
       "closeInLabel": "Start countdown and auto-reveal",
       "autoRevealHint": "Auto-reveals at 0:00.",
       "closing": "Closing voting…",
       "draftSaved": "Quiz started — your draft is saved in Chat.",
       "showSolution": "Show answer",
       "hideSolution": "Hide answer",
-      "answerHiddenHint": "Hidden by default so screensharing does not spoil the solution."
+      "answerHiddenHint": "Hidden by default so screensharing does not spoil the solution.",
+      "showResultCountdown": "Show result ({{seconds}}s)",
+      "showResultsNow": "Show results now"
     },
     "closed": "This room has ended",
     "reconnecting": "Connection lost. Trying again...",
@@ -523,9 +521,6 @@
       "windowHint": "Presses count for 3 minutes.",
       "belowThreshold": "Live percentages from {{min}} participants ({{active}}/{{min}})"
     },
-    "hideQuiz": "Hide Quiz",
-    "showQuiz": "Show Quiz",
-    "quizPanelToggleHint": "Hides the Quiz panel in your view only; quizzes stay active for students.",
     "hideSidePanel": "Hide panel",
     "showSidePanel": "Show panel",
     "sidePanelToggleHint": "Hides the Quiz & Polls panel in your view only; both stay active for students."
