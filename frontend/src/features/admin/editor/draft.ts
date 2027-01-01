@@ -21,7 +21,7 @@ export interface DraftQuestion {
   options: QuizOption[]
   correctOptionIds: string[]
   explanation: string
-  /** Not editable yet, but kept. */
+  /** Seconds before voting closes and auto-reveals, or `null` for no limit. */
   timeLimitSeconds: number | null
   media: Media | null
   /** Description of the image, for those who cannot see it. */

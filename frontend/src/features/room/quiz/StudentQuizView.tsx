@@ -74,9 +74,12 @@ function Revealed({ quiz }: { quiz: QuizView }) {
     <>
       {question.options.length > 0 && (
         <div className="mt-6 space-y-2">
-          {ownOrder(quiz).map((option) => (
+          {ownOrder(quiz).map((option, i) => (
             <AnswerBar
               key={option.id}
+              letter={String.fromCharCode(65 + i)}
+              index={i}
+              animate
               text={option.text}
               count={quiz.counts?.[option.id] ?? 0}
               answered={quiz.answered}
@@ -153,7 +156,11 @@ function Question({ quiz }: { quiz: QuizView }) {
                   {quiz.hasAnswered && t('room.quiz.answerSent')}
                 </p>
                 {/* The countdown announces this itself. */}
-                {!quiz.hasAnswered && timeUp && <p className="text-sm text-muted">{t('room.quiz.timeUp')}</p>}
+                {!quiz.hasAnswered && timeUp && (
+                  <p className="text-sm text-muted">
+                    {t(quiz.autoReveal ? 'room.quiz.closing' : 'room.quiz.timeUp')}
+                  </p>
+                )}
               </>
             ) : (
               <Revealed quiz={quiz} />

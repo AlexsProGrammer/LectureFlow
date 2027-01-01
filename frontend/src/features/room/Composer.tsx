@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Send } from 'lucide-react'
 import { LIMITS } from '@lectureflow/shared/limits'
 import { controlClass } from '../../components/ui/styles'
+import { clearDraft, readDraft, saveDraft } from '../../lib/storage'
 import { useRoomStore } from '../../store/room'
 
 interface ComposerProps {
@@ -13,14 +14,20 @@ interface ComposerProps {
   onSent?: () => void
 }
 
-/** The input for a question or a reply. */
+/** The input for a question or a reply. Drafts persist across tab switches and reloads. */
 export function Composer({ placeholder, disabled, autoFocus, parentId, onSent }: ComposerProps) {
   const { t } = useTranslation()
+  const roomCode = useRoomStore((state) => state.room?.code ?? '')
   const isConnected = useRoomStore((state) => state.status === 'joined')
   const sendMessage = useRoomStore((state) => state.sendMessage)
-  const [input, setInput] = useState('')
+  const [input, setInput] = useState(() => readDraft(roomCode, parentId))
   const [sending, setSending] = useState(false)
   const canSend = isConnected && !disabled && !sending && !!input.trim()
+
+  const updateInput = (value: string) => {
+    setInput(value)
+    saveDraft(roomCode, value, parentId)
+  }
 
   const submit = async () => {
     if (!canSend) return
@@ -30,6 +37,7 @@ export function Composer({ placeholder, disabled, autoFocus, parentId, onSent }:
     const sent = await sendMessage(text, parentId)
     setSending(false)
     if (!sent) return
+    clearDraft(roomCode, parentId)
     setInput((current) => (current.trim() === text ? '' : current))
     onSent?.()
   }
@@ -39,7 +47,7 @@ export function Composer({ placeholder, disabled, autoFocus, parentId, onSent }:
       <div className="flex items-end gap-2">
         <textarea
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => updateInput(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()

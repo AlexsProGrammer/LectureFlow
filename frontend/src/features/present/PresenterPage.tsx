@@ -14,10 +14,11 @@ import { takeHostKey } from '../../lib/storage'
 import { useTitle } from '../../lib/useTitle'
 import { useRoomStore } from '../../store/room'
 import { useConfigStore } from '../../store/useConfigStore'
-import { useSecondsLeft } from '../room/quiz/useSecondsLeft'
+import { CountdownBar } from '../room/quiz/Countdown'
+import { useCountdownProgress } from '../room/quiz/useSecondsLeft'
 import { Fit } from './Fit'
 import { openQuestions } from './openQuestions'
-import { ChatOnScreen, JoinView, PollOnScreen, QuizOnScreen } from './views'
+import { ChatOnScreen, JoinView, PollEmptyOnScreen, PollOnScreen, QuizEmptyOnScreen, QuizOnScreen } from './views'
 
 /** Keeps the display on, where the browser can. */
 function useWakeLock() {
@@ -58,19 +59,34 @@ function useFullscreen() {
 function QuizStatus() {
   const { t } = useTranslation()
   const quiz = useRoomStore((state) => state.quiz)!
-  const seconds = useSecondsLeft(quiz)
+  const { seconds, progress } = useCountdownProgress(quiz)
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-[2vmin] px-[3vmin] pt-[2vmin] text-[3vmin] text-muted">
-      <span>{t('room.quiz.questionOf', { number: quiz.index + 1, total: quiz.total })}</span>
-      {seconds !== null && (
-        <span role="timer" aria-label={t('room.quiz.timeLeft')} className="flex items-center gap-[1vmin] text-[5vmin] font-bold tabular-nums text-fg">
-          <Clock aria-hidden className="h-[5vmin] w-[5vmin]" />
-          {Math.floor(seconds / 60)}
-          {':'}
-          {String(seconds % 60).padStart(2, '0')}
-        </span>
-      )}
-      <span>{t('present.answered', { count: quiz.answered })}</span>
+    <div className="shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-[2vmin] px-[3vmin] py-[1.6vmin] text-[3vmin] text-muted">
+        <span>{t('room.quiz.questionOf', { number: quiz.index + 1, total: quiz.total })}</span>
+        {seconds !== null && (
+          <span
+            role="timer"
+            aria-label={t('room.quiz.timeLeft')}
+            className={`flex items-center gap-[1vmin] text-[5vmin] font-bold tabular-nums ${
+              seconds <= 10 ? 'text-danger' : 'text-fg'
+            } ${seconds > 0 && seconds <= 5 ? 'animate-pulse' : ''}`}
+          >
+            <Clock aria-hidden className="h-[5vmin] w-[5vmin]" />
+            {seconds === 0 && quiz.autoReveal ? (
+              <span className="text-[3vmin] font-semibold">{t('room.quiz.closing')}</span>
+            ) : (
+              <>
+                {Math.floor(seconds / 60)}
+                {':'}
+                {String(seconds % 60).padStart(2, '0')}
+              </>
+            )}
+          </span>
+        )}
+        <span>{t('present.answered', { count: quiz.answered })}</span>
+      </div>
+      {quiz.phase === 'question' && <CountdownBar seconds={seconds} progress={progress} tall />}
     </div>
   )
 }
@@ -92,12 +108,13 @@ function Screen({ code }: { code: string }) {
   const poll =
     polls.find((p) => p.id === present.pollId) ?? [...polls].reverse().find((p) => !p.closed) ?? polls[polls.length - 1]
   const picked = messages.find((m) => m.id === present.messageId && !m.removed)
-  // Without anything to show, the way in is the best thing to have on the wall.
-  const nothing =
-    (view === 'quiz' && (!quiz || !features.quiz)) ||
-    (view === 'poll' && (!poll || !features.polls)) ||
+  // Fall back to join only when the feature itself is disabled.
+  // When a feature is enabled but empty, stay on its view with a clear empty state.
+  const disabled =
+    (view === 'quiz' && !features.quiz) ||
+    (view === 'poll' && !features.polls) ||
     (view === 'chat' && !features.chat)
-  const shown = nothing ? 'join' : view
+  const shown = disabled ? 'join' : view
   const beside =
     features.chat && present.showChat && shown !== 'chat' && shown !== 'blank' ? openQuestions(messages).slice(0, 3) : []
 
@@ -108,12 +125,12 @@ function Screen({ code }: { code: string }) {
           {t('room.reconnecting')}
         </p>
       )}
-      {shown === 'quiz' && quiz!.question && <QuizStatus />}
+      {shown === 'quiz' && quiz?.question && <QuizStatus />}
       <main data-view={shown} className="flex min-h-0 flex-1 gap-[3vmin] p-[3vmin]">
         <Fit zoom={zoom} className="flex-1">
           {shown === 'join' && <JoinView code={code} participants={participants} />}
-          {shown === 'quiz' && <QuizOnScreen quiz={quiz!} />}
-          {shown === 'poll' && <PollOnScreen poll={poll!} />}
+          {shown === 'quiz' && (quiz ? <QuizOnScreen quiz={quiz} /> : <QuizEmptyOnScreen />)}
+          {shown === 'poll' && (poll ? <PollOnScreen poll={poll} /> : <PollEmptyOnScreen />)}
           {shown === 'chat' && <ChatOnScreen messages={messages} picked={picked} />}
         </Fit>
         {beside.length > 0 && (

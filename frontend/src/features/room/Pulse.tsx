@@ -68,40 +68,64 @@ export function PulseBars() {
   const { kinds, summary } = useRoomStore((state) => state.pulse)
   const reset = useRoomStore((state) => state.resetPulse)
   if (!summary) return null
-  const { active, counts } = summary
+  const { active, counts, minParticipants } = summary
+  const min = minParticipants ?? PULSE_MIN_PARTICIPANTS
 
   return (
-    <div role="group" aria-label={t('room.pulse.title')} className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-1 text-xs">
-      {counts ? (
-        <>
-          {kinds.map((kind) => {
-            const percent = active ? Math.min(100, Math.round((counts[kind] / active) * 100)) : 0
-            const high = percent >= HIGHLIGHT_PERCENT
-            const good = kind === 'allGood'
-            const Icon = ICONS[kind]
-            return (
-              <div
-                key={kind}
-                data-high={high || undefined}
-                className={`min-w-28 flex-1 rounded-lg border px-2 py-1 ${
-                  high ? (good ? 'border-green-600 bg-success-soft' : 'border-amber-600 bg-warning-soft font-semibold') : 'border-line'
-                }`}
-              >
-                <p className="flex items-center gap-1">
-                  <Icon aria-hidden className="h-3.5 w-3.5 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate">{t(`room.pulse.${kind}`)}</span>
-                  <span className="tabular-nums">{formatPercent(percent, i18n.language)}</span>
-                </p>
-                <div aria-hidden className="mt-1 h-1 overflow-hidden rounded bg-subtle">
-                  <div className={`h-full ${high && !good ? 'bg-amber-600' : 'bg-primary'}`} style={{ width: `${percent}%` }} />
-                </div>
+    <div
+      role="group"
+      aria-label={t('room.pulse.title')}
+      className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-1.5 text-xs"
+    >
+      <span className="shrink-0 font-semibold text-fg-soft" title={t('room.pulse.windowHint')}>
+        {t('room.pulse.title')}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        {kinds.map((kind) => {
+          const count = counts ? counts[kind] : 0
+          const percent = counts && active ? Math.min(100, Math.round((count / active) * 100)) : 0
+          const high = !!counts && percent >= HIGHLIGHT_PERCENT
+          const good = kind === 'allGood'
+          const Icon = ICONS[kind]
+          return (
+            <div
+              key={kind}
+              data-high={high || undefined}
+              className={`min-w-28 flex-1 rounded-lg border px-2 py-1 ${
+                !counts
+                  ? 'border-line bg-subtle/40 opacity-60'
+                  : high
+                    ? good
+                      ? 'border-green-600 bg-success-soft'
+                      : 'border-amber-600 bg-warning-soft font-semibold'
+                    : 'border-line'
+              }`}
+            >
+              <p className="flex items-center gap-1">
+                <Icon aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">{t(`room.pulse.${kind}`)}</span>
+                <span className="shrink-0 tabular-nums">
+                  {counts ? `${count} · ${formatPercent(percent, i18n.language)}` : '—'}
+                </span>
+              </p>
+              <div aria-hidden className="mt-1 h-1.5 overflow-hidden rounded bg-subtle">
+                <div
+                  className={`h-full transition-[width] duration-300 ease-out ${
+                    !counts ? 'bg-control' : high ? (good ? 'bg-green-600' : 'bg-amber-600') : 'bg-primary'
+                  }`}
+                  style={{ width: `${percent}%` }}
+                />
               </div>
-            )
-          })}
-          <Button onClick={() => void reset()}>{t('room.pulse.reset')}</Button>
-        </>
+            </div>
+          )
+        })}
+      </div>
+      {counts ? (
+        <Button onClick={() => void reset()}>{t('room.pulse.reset')}</Button>
       ) : (
-        <p className="py-1 text-muted">{t('room.pulse.privacy', { min: PULSE_MIN_PARTICIPANTS })}</p>
+        <span className="shrink-0 rounded-full bg-subtle px-2.5 py-0.5 text-[0.7rem] text-muted">
+          {t('room.pulse.belowThreshold', { min, active })}
+        </span>
       )}
     </div>
   )

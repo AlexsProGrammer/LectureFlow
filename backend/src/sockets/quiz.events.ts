@@ -4,17 +4,21 @@ import {
   QuizHideAnswerSchema,
   QuizStartAdhocSchema,
   QuizStartSchema,
+  QuizStartTimerSchema,
   QuizStepSchema,
   answerKind,
   type QuizQuestion,
   type QuizState,
 } from "@lectureflow/shared";
 import { AppError } from "../lib/errors.js";
+import { logFailure } from "../lib/log.js";
 import {
+  DEADLINE_GRACE_MS,
   addTime,
   answer,
   answeredBy,
   answeredCount,
+  autoReveal,
   finish,
   getAnswerCounts,
   getLiveQuiz,
@@ -26,13 +30,14 @@ import {
   reveal,
   saveRun,
   startQuiz,
+  startTimer,
   stopTimer,
   type LiveQuestion,
   type LiveQuiz,
 } from "../services/liveQuiz.js";
 import { releasedAnswers } from "../services/present.js";
 import { adhocQuestion, getQuiz } from "../services/quizzes.js";
-import type { Room } from "../services/rooms.js";
+import { onRoomClose, type Room } from "../services/rooms.js";
 import { throttleRoom } from "../services/throttle.js";
 import { handle } from "./handler.js";
 import { countParticipants } from "./presence.js";
@@ -43,6 +48,39 @@ import { channels, type AppServer, type AppSocket } from "./types.js";
 const UPDATE_INTERVAL_MS = 250;
 const CONTROL_LIMIT = { max: 30, seconds: 10 };
 const START_LIMIT = { max: 10, seconds: 60 };
+
+const autoRevealTimers = new Map<string, NodeJS.Timeout>();
+
+function clearAutoReveal(code: string) {
+  const timer = autoRevealTimers.get(code);
+  if (timer) {
+    clearTimeout(timer);
+    autoRevealTimers.delete(code);
+  }
+}
+
+export function clearQuizTimers() {
+  for (const code of [...autoRevealTimers.keys()]) clearAutoReveal(code);
+}
+
+onRoomClose(async (room) => clearAutoReveal(room.code));
+
+function syncAutoReveal(io: AppServer, code: string, quiz: LiveQuiz) {
+  clearAutoReveal(code);
+  if (quiz.phase !== "question" || quiz.deadline === null || !quiz.autoReveal) return;
+  const { index, deadline } = quiz;
+  const delay = Math.max(0, deadline + DEADLINE_GRACE_MS - Date.now());
+  const timer = setTimeout(() => {
+    autoRevealTimers.delete(code);
+    autoReveal(code, index, deadline)
+      .then(() => sendState(io, code))
+      .catch((error) => {
+        if (error instanceof AppError && (error.code === "STALE_ACTION" || error.code === "QUIZ_NOT_ACTIVE")) return;
+        logFailure("quiz auto-reveal failed", error);
+      });
+  }, delay).unref();
+  autoRevealTimers.set(code, timer);
+}
 
 /** What participants may know about a question. Fields are listed, never removed. */
 const toParticipantQuestion = ({ id, type, content, options, media, imageAlt, scale }: LiveQuestion): QuizQuestion => ({
@@ -87,6 +125,8 @@ async function viewOf(code: string, quiz: LiveQuiz, role: Viewer["role"]): Promi
     total: quiz.questions.length,
     question: question && toParticipantQuestion(question),
     deadline: quiz.deadline,
+    timerDurationMs: quiz.timerDurationMs,
+    autoReveal: quiz.autoReveal,
     serverNow: Date.now(),
     hasAnswered: false,
     answered: question ? await answeredCount(code, question.id) : 0,
@@ -117,9 +157,12 @@ async function viewOf(code: string, quiz: LiveQuiz, role: Viewer["role"]): Promi
   };
 }
 
-export async function quizSnapshot(room: Room, viewer: Viewer): Promise<QuizState | null> {
+export async function quizSnapshot(room: Room, viewer: Viewer, io?: AppServer): Promise<QuizState | null> {
   const quiz = await getLiveQuiz(room.code);
   if (!quiz) return null;
+  if (io && quiz.phase === "question" && quiz.deadline !== null && quiz.autoReveal && !autoRevealTimers.has(room.code)) {
+    syncAutoReveal(io, room.code, quiz);
+  }
   const view = await viewOf(room.code, quiz, viewer.role);
   if (viewer.role === "participant" && view.question) {
     view.hasAnswered = await hasAnswered(room.code, view.question.id, viewer.participantId);
@@ -136,7 +179,11 @@ export async function sendPresenterQuiz(io: AppServer, code: string) {
 /** Sends everyone the state they may see. */
 async function sendState(io: AppServer, code: string) {
   const quiz = await getLiveQuiz(code);
-  if (!quiz) return;
+  if (!quiz) {
+    clearAutoReveal(code);
+    return;
+  }
+  syncAutoReveal(io, code, quiz);
   io.to(channels.host(code)).emit("quiz:state", await viewOf(code, quiz, "host"));
 
   const view = await viewOf(code, quiz, "participant");
@@ -224,6 +271,17 @@ export function registerQuizEvents(socket: AppSocket) {
     },
   );
 
+  handle(
+    socket,
+    "quiz:startTimer",
+    { schema: QuizStartTimerSchema, role: "host", feature: "quiz", limit: CONTROL_LIMIT },
+    async ({ io, room }, { expectedIndex, seconds, autoReveal: shouldAutoReveal }) => {
+      await startTimer(room.code, expectedIndex, seconds, shouldAutoReveal);
+      await sendState(io, room.code);
+      return {};
+    },
+  );
+
   for (const [event, step] of [
     ["quiz:reveal", reveal],
     ["quiz:addTime", addTime],
@@ -285,6 +343,7 @@ export function registerQuizEvents(socket: AppSocket) {
         throw error;
       }
       const quiz = await getLiveQuiz(room.code);
+      clearAutoReveal(room.code);
       if (quiz) await removeQuiz(room.code, quiz);
       io.to(channels.all(room.code)).emit("quiz:ended", {});
       return {};

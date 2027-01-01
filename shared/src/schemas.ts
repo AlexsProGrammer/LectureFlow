@@ -81,6 +81,11 @@ export const QuizAnswerSchema = z.union([
 ])
 /** Names the question the host saw, so that a double click does nothing twice. */
 export const QuizStepSchema = z.strictObject({ expectedIndex: z.number().int().min(0) })
+export const QuizStartTimerSchema = z.strictObject({
+  expectedIndex: z.number().int().min(0),
+  seconds: z.number().int().min(LIMITS.timeLimitMin).max(LIMITS.timeLimitMax),
+  autoReveal: z.boolean().default(true),
+})
 export const QuizHideAnswerSchema = z.strictObject({ answerId: id })
 export const QuizControlSchema = nothing
 

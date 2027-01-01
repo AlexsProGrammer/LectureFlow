@@ -51,6 +51,8 @@ export function PresenterBar({ code }: { code: string }) {
   const navigate = useNavigate()
   const present = useRoomStore((state) => state.present)
   const features = useRoomStore((state) => state.features)
+  const quiz = useRoomStore((state) => state.quiz)
+  const polls = useRoomStore((state) => state.polls)
   const setPresent = useRoomStore((state) => state.setPresent)
   const guest = useAuthStore((state) => !state.user)
   // Right after creating the room, the QR code is what comes next.
@@ -106,6 +108,12 @@ export function PresenterBar({ code }: { code: string }) {
           <span aria-hidden className={`h-2 w-2 rounded-full ${connected ? 'bg-green-600' : 'bg-gray-400'}`} />
           {t(connected ? 'present.connected' : 'present.notConnected')}
         </span>
+        {present.view === 'poll' && polls.length === 0 && (
+          <span className="text-xs text-warning">{t('present.noPoll')}</span>
+        )}
+        {present.view === 'quiz' && !quiz && (
+          <span className="text-xs text-warning">{t('present.noQuiz')}</span>
+        )}
       </div>
 
       {options && (

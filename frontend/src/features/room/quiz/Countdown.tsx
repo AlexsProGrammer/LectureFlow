@@ -29,7 +29,9 @@ export function Countdown({ seconds }: { seconds: number | null }) {
       <span
         role="timer"
         aria-label={t('room.quiz.timeLeft')}
-        className={`flex items-center gap-1 text-sm font-semibold tabular-nums ${seconds <= 10 ? 'text-danger' : 'text-fg-soft'}`}
+        className={`flex items-center gap-1 text-sm font-semibold tabular-nums ${
+          seconds <= 10 ? 'text-danger' : 'text-fg-soft'
+        } ${seconds > 0 && seconds <= 5 ? 'animate-pulse' : ''}`}
       >
         <Clock aria-hidden className="h-4 w-4" />
         {Math.floor(seconds / 60)}
@@ -40,5 +42,26 @@ export function Countdown({ seconds }: { seconds: number | null }) {
         {announcement}
       </span>
     </>
+  )
+}
+
+export function CountdownBar({
+  seconds,
+  progress,
+  tall,
+}: {
+  seconds: number | null
+  progress: number | null
+  tall?: boolean
+}) {
+  if (seconds === null || progress === null) return null
+  const color = seconds <= 5 ? 'bg-red-600' : seconds <= 10 ? 'bg-amber-500' : 'bg-primary'
+  return (
+    <div aria-hidden className={`w-full shrink-0 overflow-hidden bg-subtle ${tall ? 'h-[1.2vmin]' : 'h-1.5'}`}>
+      <div
+        className={`h-full origin-left transition-transform duration-100 ease-linear ${color}`}
+        style={{ transform: `scaleX(${progress})` }}
+      />
+    </div>
   )
 }

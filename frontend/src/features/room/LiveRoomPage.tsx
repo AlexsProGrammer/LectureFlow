@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Navigate, useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { CenteredPage } from '../../components/CenteredPage'
 import { SkipLink } from '../../components/SkipLink'
 import { Badge } from '../../components/ui/Badge'
@@ -8,12 +9,21 @@ import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/States'
 import { Tabs } from '../../components/ui/Tabs'
 import { tabPanelProps } from '../../components/ui/styles'
-import { takeHostKey } from '../../lib/storage'
+import {
+  clearRoomDrafts,
+  readDraft,
+  readHostQuizCollapsed,
+  readSeenQuizRun,
+  saveHostQuizCollapsed,
+  saveSeenQuizRun,
+  takeHostKey,
+} from '../../lib/storage'
 import { useMediaQuery } from '../../lib/useMediaQuery'
 import { useTitle } from '../../lib/useTitle'
 import { useRoomStore } from '../../store/room'
 import { useAuthStore } from '../../store/useAuthStore'
 import { useConfigStore } from '../../store/useConfigStore'
+import { useToastStore } from '../../store/useToastStore'
 import { Chatwall } from './Chatwall'
 import { CopyHostLink } from './CopyHostLink'
 import { PollBoard } from './PollBoard'
@@ -45,11 +55,12 @@ function Room({ code }: { code: string }) {
   const roomJoin = useConfigStore((state) => state.roomJoin)
   const wide = useMediaQuery('(min-width: 1024px)')
   const [tab, setTab] = useState<Tab>('chatwall')
-  const [quizNotice, setQuizNotice] = useState(false)
+  const [quizCollapsed, setQuizCollapsed] = useState(readHostQuizCollapsed)
   /** Creation time of the newest message that was on screen. */
   const [readUpTo, setReadUpTo] = useState(0)
   const chatPanel = useRef<HTMLDivElement>(null)
-  const seenRun = useRef<string>()
+  const seenRun = useRef<string | null>(readSeenQuizRun(code))
+  const showNotice = useToastStore((state) => state.showNotice)
 
   // Somebody who hosts without being logged in does so with the key.
   const guestHost = isHost && authReady && !user
@@ -60,33 +71,46 @@ function Room({ code }: { code: string }) {
   ]
   // The chosen one may just have been switched off.
   const active = sections.includes(tab) ? tab : sections[0]
-  const split = wide && isHost && !guestHost && sections.length === 2
-  const chatShown = split || active === 'chatwall'
+  const canCollapseQuiz = wide && isHost && !guestHost && sections.length === 2
+  const split = canCollapseQuiz && !quizCollapsed
+  const chatShown = split || (canCollapseQuiz && quizCollapsed) || active === 'chatwall'
+  const quizShown = split || (!canCollapseQuiz && active === 'quiz')
+
+  const toggleQuizPanel = () => {
+    setQuizCollapsed((prev) => {
+      const next = !prev
+      saveHostQuizCollapsed(next)
+      return next
+    })
+  }
 
   useEffect(() => {
     if (chatShown) setReadUpTo(messages.reduce((newest, m) => Math.max(newest, m.createdAt), 0))
   }, [chatShown, messages])
   const unread = chatShown ? 0 : messages.filter((m) => m.createdAt > readUpTo && !m.isMine).length
 
-  // A quiz that starts takes participants to it, unless that would interrupt their typing.
+  // One-time auto-switch to Quiz per run (even if typing, because drafts are persisted).
   const runId = quiz?.runId
+  const quizPhase = quiz?.phase
   useEffect(() => {
-    if (!runId || isHost || !features.quiz || seenRun.current === runId) return
+    if (!runId || !quizPhase || quizPhase === 'finished' || isHost || !features.quiz) return
+    if (seenRun.current === runId) return
     seenRun.current = runId
-    const drafts = chatPanel.current?.querySelectorAll('textarea') ?? []
-    if ([...drafts].some((field) => field.value.trim())) setQuizNotice(true)
-    else setTab('quiz')
-  }, [runId, isHost, features.quiz])
+    saveSeenQuizRun(code, runId)
+    setTab('quiz')
+    if (readDraft(room?.code ?? code).trim()) {
+      showNotice('room.quiz.draftSaved')
+    }
+  }, [runId, quizPhase, isHost, features.quiz, code, room?.code, showNotice])
 
   const quizRunning = !!quiz && quiz.phase !== 'finished'
-  const showTab = (next: Tab) => {
-    setTab(next)
-    if (next === 'quiz') setQuizNotice(false)
-  }
+  const showTab = (next: Tab) => setTab(next)
 
   const panel = (id: Tab, label: string) => ({
-    ...(split || sections.length < 2 ? { role: 'region', 'aria-label': label } : tabPanelProps(GROUP, id)),
-    hidden: !split && active !== id,
+    ...(split || canCollapseQuiz || sections.length < 2
+      ? { role: 'region', 'aria-label': label }
+      : tabPanelProps(GROUP, id)),
+    hidden: id === 'chatwall' ? !chatShown : !quizShown,
   })
 
   const chatLabel = t(features.chat ? 'room.tabs.chatwall' : 'room.tabs.polls')
@@ -113,7 +137,28 @@ function Room({ code }: { code: string }) {
           </p>
         </div>
         {guestHost && <CopyHostLink code={code} />}
-        {isHost && !quiz && features.polls && (
+        {canCollapseQuiz && (
+          <Button
+            onClick={toggleQuizPanel}
+            aria-pressed={!quizCollapsed}
+            title={t('room.quizPanelToggleHint')}
+            className="relative"
+          >
+            {quizCollapsed ? (
+              <PanelRightOpen aria-hidden className="h-4 w-4" />
+            ) : (
+              <PanelRightClose aria-hidden className="h-4 w-4" />
+            )}
+            <span>{t(quizCollapsed ? 'room.showQuiz' : 'room.hideQuiz')}</span>
+            {quizCollapsed && quizRunning && (
+              <>
+                <span aria-hidden className="h-2 w-2 rounded-full bg-primary" />
+                <span className="sr-only">{t('room.tabs.quizRunning')}</span>
+              </>
+            )}
+          </Button>
+        )}
+        {isHost && features.polls && (
           <Suspense fallback={null}>
             <CreatePoll />
           </Suspense>
@@ -140,7 +185,7 @@ function Room({ code }: { code: string }) {
         <p className="bg-primary-soft px-4 py-1 text-xs text-primary-text">{t('room.memberNotice')}</p>
       )}
 
-      {!split && sections.length === 2 && (
+      {!canCollapseQuiz && sections.length === 2 && (
         <Tabs
           group={GROUP}
           label={t('room.tabs.label')}
@@ -169,15 +214,6 @@ function Room({ code }: { code: string }) {
             },
           ]}
         />
-      )}
-
-      {quizNotice && active === 'chatwall' && features.quiz && (
-        <div role="status" className="flex flex-wrap items-center justify-center gap-3 bg-primary-soft px-4 py-2 text-sm">
-          {t('room.quiz.started')}
-          <Button variant="primary" onClick={() => showTab('quiz')}>
-            {t('room.quiz.goTo')}
-          </Button>
-        </div>
       )}
 
       {/* Both stay in the page, so that nothing typed or chosen is lost. */}
@@ -236,6 +272,10 @@ export function LiveRoomPage() {
       disconnect()
     }
   }, [code, connectToRoom, disconnect, navigate])
+
+  useEffect(() => {
+    if (status === 'closed' && code) clearRoomDrafts(code)
+  }, [status, code])
 
   if (status === 'loginRequired') {
     return <Navigate to={`/admin/login?next=${encodeURIComponent(`/room/${code}`)}`} replace />

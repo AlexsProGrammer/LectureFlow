@@ -35,6 +35,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, lazy: lazy(() => import('../pages/AdminDashboardPage'), 'AdminDashboardPage') },
           { path: 'users', lazy: lazy(() => import('../pages/AdminUsersPage'), 'AdminUsersPage') },
+          { path: 'info', lazy: lazy(() => import('../pages/AdminInfoPage'), 'AdminInfoPage') },
           { path: 'account', lazy: lazy(() => import('../pages/AdminAccountPage'), 'AdminAccountPage') },
           { path: 'quizzes', lazy: lazy(() => import('../features/admin/QuizList'), 'QuizList') },
           { path: 'results', lazy: lazy(() => import('../features/admin/results/RunList'), 'RunList') },

@@ -1,6 +1,7 @@
 /** The five things a projector can show. None of them has a control. */
+import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check } from 'lucide-react'
+import { BarChart3, Check, HelpCircle } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import type { ChatMessage, Poll } from '@lectureflow/shared/events'
 import { LazyRichText } from '../../components/LazyRichText'
@@ -40,21 +41,24 @@ export function JoinView({ code, participants }: { code: string; participants: n
 }
 
 /** A bar that fills with the share of the votes. */
-function Share({ percent, correct }: { percent: number; correct?: boolean }) {
+function Share({ percent, correct, animate, index = 0 }: { percent: number; correct?: boolean; animate?: boolean; index?: number }) {
   return (
     <span
       aria-hidden
-      className={`absolute inset-y-0 left-0 ${correct ? 'bg-green-600/25' : 'bg-primary/20'}`}
-      style={{ width: `${percent}%` }}
+      className={`absolute inset-y-0 left-0 ${correct ? 'bg-green-600/30' : 'bg-primary/25'} ${animate ? 'lf-bar-reveal' : ''}`}
+      style={{ width: `${percent}%`, ...(animate ? ({ '--i': index } as CSSProperties) : undefined) }}
     />
   )
 }
 
-function Count({ count, percent }: { count: number; percent: number }) {
+function Count({ count, percent, animate, index = 0 }: { count: number; percent: number; animate?: boolean; index?: number }) {
   const { i18n } = useTranslation()
   return (
-    <span className="relative shrink-0 whitespace-nowrap tabular-nums">
-      {count} ({formatPercent(percent, i18n.language)})
+    <span
+      style={animate ? ({ '--i': index } as CSSProperties) : undefined}
+      className={`relative shrink-0 whitespace-nowrap font-bold tabular-nums ${animate ? 'lf-fade-up' : ''}`}
+    >
+      {formatPercent(percent, i18n.language)} <span className="font-normal text-muted">({count})</span>
     </span>
   )
 }
@@ -94,25 +98,47 @@ export function QuizOnScreen({ quiz }: { quiz: QuizView }) {
         <ol className={rows(question.options.length > 5)}>
           {question.options.map((option, i) => {
             const correct = !!solution?.correctOptionIds.includes(option.id)
+            const graded = !!solution && solution.correctOptionIds.length > 0
             const count = counts?.[option.id] ?? 0
+            const revealed = !!counts
             return (
-              <li key={option.id} className={`${row} ${correct ? 'border-green-600' : 'border-line'} bg-surface`}>
-                {counts && <Share percent={percent(count)} correct={correct} />}
-                <span className="relative shrink-0 font-bold text-primary-text">{String.fromCharCode(65 + i)}</span>
+              <li
+                key={option.id}
+                className={`${row} ${
+                  correct
+                    ? 'border-green-600 bg-success-soft'
+                    : graded
+                      ? 'border-line bg-surface opacity-70'
+                      : 'border-line bg-surface'
+                }`}
+              >
+                {revealed && <Share percent={percent(count)} correct={correct} animate index={i} />}
+                <span
+                  className={`relative inline-flex h-[1.5em] w-[1.5em] shrink-0 items-center justify-center rounded-full text-[0.85em] font-bold ${
+                    correct ? 'bg-green-600 text-white' : 'bg-subtle text-primary-text'
+                  }`}
+                >
+                  {String.fromCharCode(65 + i)}
+                </span>
                 <span className="relative min-w-0 flex-1">
                   <LazyRichText text={option.text} inline />
                 </span>
                 {correct && (
-                  <span className="relative shrink-0 text-success">
+                  <span style={{ '--i': i } as CSSProperties} className="lf-correct-pop relative shrink-0 text-success">
                     <Check aria-hidden className="h-[1.3em] w-[1.3em]" strokeWidth={3} />
                     <span className="sr-only">{t('room.quiz.result.correct')}</span>
                   </span>
                 )}
-                {counts && <Count count={count} percent={percent(count)} />}
+                {revealed && <Count count={count} percent={percent(count)} animate index={i} />}
               </li>
             )
           })}
         </ol>
+      )}
+      {solution?.explanation && (
+        <div className="lf-fade-up mt-[0.8em] rounded-[0.4em] bg-primary-soft px-[0.7em] py-[0.45em] text-[0.85em]">
+          <LazyRichText text={solution.explanation} />
+        </div>
       )}
       {question.type === 'scale' && (
         <div className="mt-[0.8em]">
@@ -173,6 +199,26 @@ export function PollOnScreen({ poll }: { poll: Poll }) {
       <p className="mt-[0.6em] text-muted">
         {poll.total !== null ? t('room.poll.votes', { count: poll.total }) : t('room.poll.resultsLater')}
       </p>
+    </div>
+  )
+}
+
+export function QuizEmptyOnScreen() {
+  const { t } = useTranslation()
+  return (
+    <div className="flex flex-col items-center gap-[0.6em] text-center text-muted">
+      <HelpCircle aria-hidden className="h-[2.2em] w-[2.2em] opacity-60" />
+      <p className="text-[1.4em] font-medium">{t('present.noQuiz')}</p>
+    </div>
+  )
+}
+
+export function PollEmptyOnScreen() {
+  const { t } = useTranslation()
+  return (
+    <div className="flex flex-col items-center gap-[0.6em] text-center text-muted">
+      <BarChart3 aria-hidden className="h-[2.2em] w-[2.2em] opacity-60" />
+      <p className="text-[1.4em] font-medium">{t('present.noPoll')}</p>
     </div>
   )
 }

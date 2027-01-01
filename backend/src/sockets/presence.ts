@@ -1,4 +1,5 @@
 import { logFailure } from "../lib/log.js";
+import { notifyPulsePresence } from "./pulse.events.js";
 import { channels, type AppServer } from "./types.js";
 
 const INTERVAL_MS = 2000;
@@ -24,7 +25,10 @@ export function announceParticipants(io: AppServer, code: string) {
   }
   cooling.set(code, false);
   countParticipants(io, code)
-    .then((count) => void io.to([channels.host(code), channels.presenter(code)]).emit("room:participants", { count }))
+    .then((count) => {
+      io.to([channels.host(code), channels.presenter(code)]).emit("room:participants", { count });
+      notifyPulsePresence(io, code);
+    })
     .catch((err) => logFailure("participant count failed", err));
   setTimeout(() => {
     const changed = cooling.get(code);

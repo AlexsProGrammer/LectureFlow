@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
+import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { EmptyState, ErrorState, Spinner } from '../components/ui/States'
@@ -22,7 +23,11 @@ export function AdminDashboardPage() {
   const { t } = useTranslation()
   const user = useAuthStore((state) => state.user)
   const roomCreation = useConfigStore((state) => state.roomCreation)
+  const roomJoin = useConfigStore((state) => state.roomJoin)
+  const registrationMode = useConfigStore((state) => state.registrationMode)
+  const mailEnabled = useConfigStore((state) => state.mailEnabled)
   const mayCreate = canCreateRooms(user, { roomCreation })
+  const isAdmin = user?.role === 'admin' || user?.role === 'superadmin'
   const [rooms, setRooms] = useState<Room[] | null>(null)
   const [quizCount, setQuizCount] = useState(0)
   const [creating, setCreating] = useState(false)
@@ -80,6 +85,22 @@ export function AdminDashboardPage() {
                 <p className="mt-2 text-3xl font-bold text-primary-text">{quizCount}</p>
                 <Link to="/admin/quizzes" className={buttonClass('link')}>
                   {t('admin.dashboard.toQuizzes')}
+                </Link>
+              </Card>
+            )}
+            {isAdmin && (
+              <Card>
+                <h2 className="text-lg font-semibold">{t('admin.info.title')}</h2>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <Badge tone="primary">{t(`admin.info.registrationModes.${registrationMode}`)}</Badge>
+                  <Badge>{t(`admin.info.roomCreationModes.${roomCreation}`)}</Badge>
+                  <Badge>{t(`admin.info.roomJoinModes.${roomJoin}`)}</Badge>
+                  <Badge tone={mailEnabled ? 'success' : 'neutral'}>
+                    {t(mailEnabled ? 'admin.info.mailOn' : 'admin.info.mailOff')}
+                  </Badge>
+                </div>
+                <Link to="/admin/info" className={`mt-2 ${buttonClass('link')}`}>
+                  {t('admin.info.open')}
                 </Link>
               </Card>
             )}

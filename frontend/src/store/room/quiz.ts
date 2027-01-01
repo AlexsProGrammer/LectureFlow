@@ -26,6 +26,7 @@ export interface QuizSlice {
   submitAnswer: (questionId: string, answer: Answer) => Promise<boolean>
   revealSolution: () => Promise<boolean>
   nextQuestion: () => Promise<boolean>
+  startTimer: (seconds: number, autoReveal?: boolean) => Promise<boolean>
   addTime: () => Promise<boolean>
   stopTimer: () => Promise<boolean>
   hideAnswer: (answerId: string) => Promise<boolean>
@@ -110,6 +111,8 @@ export const createQuizSlice: Slice<QuizSlice> = (set, get) => {
     },
     revealSolution: () => step('quiz:reveal'),
     nextQuestion: () => step('quiz:next'),
+    startTimer: (seconds, autoReveal = true) =>
+      emit('quiz:startTimer', { expectedIndex: get().quiz?.index ?? 0, seconds, autoReveal }),
     addTime: () => step('quiz:addTime'),
     stopTimer: () => step('quiz:stopTimer'),
     hideAnswer: (answerId) => emit('quiz:hideAnswer', { answerId }),

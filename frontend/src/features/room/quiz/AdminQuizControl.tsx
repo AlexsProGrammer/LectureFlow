@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Eye, Flag, SkipForward, Square, TimerOff, TimerReset } from 'lucide-react'
-import { LIMITS } from '@lectureflow/shared/limits'
+import { Eye, Flag, SkipForward, Square, Timer, TimerOff, TimerReset } from 'lucide-react'
+import { LIMITS, QUIZ_COUNTDOWN_PRESETS } from '@lectureflow/shared/limits'
 import { AnswerBar } from '../../../components/AnswerBar'
 import { NumberResults, ScaleResults, WordCloud } from '../../../components/Results'
 import { answerKind } from '@lectureflow/shared/questionTypes'
@@ -37,7 +37,7 @@ function EndButton() {
 function Question({ quiz }: { quiz: QuizView }) {
   const { t } = useTranslation()
   const participants = useRoomStore((state) => state.participants ?? 0)
-  const { revealSolution, nextQuestion, addTime, stopTimer, hideAnswer, setPresent } = useRoomStore.getState()
+  const { revealSolution, nextQuestion, startTimer, addTime, stopTimer, hideAnswer, setPresent } = useRoomStore.getState()
   const shownIds = useRoomStore((state) => state.present?.answerIds)
   const seconds = useSecondsLeft(quiz)
   const question = quiz.question!
@@ -73,9 +73,11 @@ function Question({ quiz }: { quiz: QuizView }) {
             )}
             {question.options.length > 0 && (
               <div className="mt-4 space-y-2">
-                {question.options.map((option) => (
+                {question.options.map((option, i) => (
                   <AnswerBar
                     key={option.id}
+                    letter={String.fromCharCode(65 + i)}
+                    index={i}
                     text={option.text}
                     count={quiz.counts?.[option.id] ?? 0}
                     answered={quiz.answered}
@@ -86,7 +88,14 @@ function Question({ quiz }: { quiz: QuizView }) {
             )}
             <p className="mt-4 text-sm text-muted">
               {t('room.quiz.answeredOf', { answered: quiz.answered, participants: Math.max(participants, quiz.answered) })}
-              {seconds === 0 && <span className="ml-2 font-medium text-danger">{t('room.quiz.timeUp')}</span>}
+              {seconds === 0 && (
+                <span className="ml-2 font-medium text-danger">
+                  {t(quiz.autoReveal ? 'room.quiz.closing' : 'room.quiz.timeUp')}
+                </span>
+              )}
+              {quiz.phase === 'question' && quiz.deadline !== null && quiz.autoReveal && seconds !== 0 && (
+                <span className="ml-2 text-muted">{t('room.quiz.autoRevealHint')}</span>
+              )}
             </p>
             <Explanation text={quiz.solution?.explanation} />
           </Card>
@@ -116,6 +125,16 @@ function Question({ quiz }: { quiz: QuizView }) {
                 {last ? <Flag aria-hidden className="h-4 w-4" /> : <SkipForward aria-hidden className="h-4 w-4" />}
                 {t(last ? 'room.quiz.finish' : 'room.quiz.nextQuestion')}
               </Button>
+            )}
+            {quiz.phase === 'question' && quiz.deadline === null && (
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('room.quiz.closeInLabel')}>
+                {QUIZ_COUNTDOWN_PRESETS.map((secs, i) => (
+                  <Button key={secs} onClick={() => void startTimer(secs, true)}>
+                    {i === 0 && <Timer aria-hidden className="h-4 w-4" />}
+                    {i === 0 ? t('room.quiz.closeIn', { seconds: secs }) : `${secs}s`}
+                  </Button>
+                ))}
+              </div>
             )}
             {quiz.phase === 'question' && quiz.deadline !== null && (
               <>

@@ -33,6 +33,9 @@ export const LIMITS = {
   roomExtendHoursMax: 7 * 24,
 } as const
 
+/** Quick live countdown presets (seconds) for the host. */
+export const QUIZ_COUNTDOWN_PRESETS = [10, 15, 30] as const
+
 /** What the projector can show. */
 export const PRESENT_VIEWS = ['join', 'quiz', 'poll', 'chat', 'blank'] as const
 /** Steps of the text size on the projector, to both sides of 0. */

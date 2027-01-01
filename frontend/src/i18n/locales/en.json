@@ -161,7 +161,10 @@
       "scaleMinLabel": "Label at 1 (optional)",
       "scaleMaxLabel": "Label at the end (optional)",
       "cloudHint": "Everyone can name up to 3 short words.",
-      "pasteHint": "You can also paste a screenshot with Ctrl+V."
+      "pasteHint": "You can also paste a screenshot with Ctrl+V.",
+      "timeLimit": "Time limit (seconds, optional)",
+      "timeLimitNone": "No limit",
+      "timeLimitOff": "Off"
     },
     "account": {
       "title": "Account",
@@ -221,6 +224,64 @@
       "quizCount_other": "{{count}} quizzes",
       "resultCount_one": "{{count}} result",
       "resultCount_other": "{{count}} results"
+    },
+    "info": {
+      "title": "Server Info",
+      "open": "View server info",
+      "readOnlyNote": "These settings are read-only. To change them, edit your .env file and restart the server.",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "configured": "Configured",
+      "notConfigured": "Not configured",
+      "notSet": "Not set",
+      "mailOn": "Mail configured",
+      "mailOff": "Mail off",
+      "perHour": "{{count}} / hour",
+      "hours": "{{count}} h",
+      "days": "{{count}} days",
+      "sections": {
+        "instance": "Instance & Version",
+        "access": "Access & Registration",
+        "rooms": "Rooms & Live Features",
+        "operations": "Uploads, Retention & Mail"
+      },
+      "instanceName": "Instance name",
+      "version": "Version",
+      "publicUrl": "Public URL",
+      "environment": "Environment",
+      "imprintUrl": "Imprint URL",
+      "privacyUrl": "Privacy URL",
+      "loginEnabled": "Login",
+      "registrationMode": "Registration mode",
+      "registrationModes": {
+        "closed": "Closed",
+        "invite": "Invite only",
+        "domain": "Allowed domains",
+        "open": "Open"
+      },
+      "allowedDomains": "Allowed email domains",
+      "roomCreation": "Who may create rooms",
+      "roomCreationModes": {
+        "admin": "Admins only",
+        "users": "Logged-in users",
+        "guests": "Everyone (incl. guests)"
+      },
+      "roomJoin": "Who may join rooms",
+      "roomJoinModes": {
+        "guests": "Everyone (incl. guests)",
+        "users": "Logged-in users only"
+      },
+      "registrationLimit": "Registration rate limit",
+      "roomTtl": "Default room lifetime",
+      "maxRoomsPerUser": "Max rooms per user",
+      "maxParticipants": "Max participants per room",
+      "pulseMinParticipants": "Mood bar minimum participants",
+      "uploadsEnabled": "Image uploads",
+      "maxUploadMb": "Max upload size",
+      "resultRetention": "Result retention",
+      "mailEnabled": "Mail / SMTP",
+      "mailFrom": "Sender address",
+      "trustedProxy": "Trusted proxy"
     }
   },
   "common": {
@@ -410,7 +471,12 @@
         "title": "Spontaneous question",
         "content": "What is your answer?",
         "ask": "Ask"
-      }
+      },
+      "closeIn": "Close in {{seconds}}s",
+      "closeInLabel": "Start countdown and auto-reveal",
+      "autoRevealHint": "Auto-reveals at 0:00.",
+      "closing": "Closing voting…",
+      "draftSaved": "Quiz started — your draft is saved in Chat."
     },
     "closed": "This room has ended",
     "reconnecting": "Connection lost. Trying again...",
@@ -447,8 +513,13 @@
       "lost": "I’m lost",
       "allGood": "All good",
       "reset": "Reset",
-      "privacy": "Numbers appear from {{min}} participants on, so that nobody can be identified."
-    }
+      "privacy": "Numbers appear from {{min}} participants on, so that nobody can be identified.",
+      "windowHint": "Presses count for 3 minutes.",
+      "belowThreshold": "Live percentages from {{min}} participants ({{active}}/{{min}})"
+    },
+    "hideQuiz": "Hide Quiz",
+    "showQuiz": "Show Quiz",
+    "quizPanelToggleHint": "Hides the Quiz panel in your view only; quizzes stay active for students."
   },
   "legal": {
     "imprint": "Legal notice",
@@ -593,6 +664,8 @@
     "answered_one": "{{count}} answered",
     "answered_other": "{{count}} answered",
     "fullscreen": "Full screen",
-    "denied": "Only the host of this room can open the presenter view."
+    "denied": "Only the host of this room can open the presenter view.",
+    "noPoll": "No active poll yet",
+    "noQuiz": "Waiting for a quiz…"
   }
 }

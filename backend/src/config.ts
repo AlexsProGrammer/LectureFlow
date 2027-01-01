@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { z } from "zod";
 import { REGISTRATION_MODES, ROOM_CREATION_MODES, ROOM_JOIN_MODES } from "@lectureflow/shared/access";
+import { PULSE_MIN_PARTICIPANTS } from "@lectureflow/shared/limits";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -116,6 +117,7 @@ const schema = z
     ROOM_TTL_HOURS: wholeNumber(24, 1, 168),
     MAX_ROOMS_PER_USER: wholeNumber(20, 1, 10_000),
     MAX_PARTICIPANTS_PER_ROOM: wholeNumber(200, 1, 100_000),
+    PULSE_MIN_PARTICIPANTS: wholeNumber(PULSE_MIN_PARTICIPANTS, 1, 1000),
     UPLOADS_ENABLED: flag(true),
     MAX_UPLOAD_MB: wholeNumber(10, 1, 100),
     SMTP_URL: optional(serviceUrl(["smtp:", "smtps:"])),

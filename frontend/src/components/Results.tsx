@@ -2,7 +2,7 @@
  * The answers of the question types that need more than a bar per option. All
  * sizes are in `em`, so that the projector can scale them.
  */
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
 import { groupAnswers } from '@lectureflow/shared/answers'
@@ -17,21 +17,38 @@ import {
 import { formatNumber, formatPercent } from '../lib/format'
 import { Button } from './ui/Button'
 
-function Bar({ label, count, total, correct }: { label: string; count: number; total: number; correct?: boolean }) {
+function Bar({
+  label,
+  count,
+  total,
+  correct,
+  index = 0,
+}: {
+  label: string
+  count: number
+  total: number
+  correct?: boolean
+  index?: number
+}) {
   const { t, i18n } = useTranslation()
   const percent = total ? Math.min(100, Math.round((count / total) * 100)) : 0
+  const stagger = { '--i': index } as CSSProperties
   return (
     <li className={`relative flex items-center gap-[0.6em] overflow-hidden rounded-[0.4em] border px-[0.6em] py-[0.2em] ${correct ? 'border-green-600' : 'border-line'}`}>
-      <span aria-hidden className={`absolute inset-y-0 left-0 ${correct ? 'bg-green-600/25' : 'bg-primary/20'}`} style={{ width: `${percent}%` }} />
+      <span
+        aria-hidden
+        className={`lf-bar-reveal absolute inset-y-0 left-0 ${correct ? 'bg-green-600/25' : 'bg-primary/20'}`}
+        style={{ width: `${percent}%`, ...stagger }}
+      />
       <span className="relative min-w-0 flex-1 break-words tabular-nums">{label}</span>
       {correct && (
-        <span className="relative shrink-0 text-success">
+        <span style={stagger} className="lf-correct-pop relative shrink-0 text-success">
           <Check aria-hidden className="h-[1.2em] w-[1.2em]" />
           <span className="sr-only">{t('room.quiz.result.correct')}</span>
         </span>
       )}
-      <span className="relative shrink-0 tabular-nums">
-        {count} ({formatPercent(percent, i18n.language)})
+      <span className="relative shrink-0 font-semibold tabular-nums">
+        {formatPercent(percent, i18n.language)} <span className="font-normal">({count})</span>
       </span>
     </li>
   )
@@ -48,8 +65,8 @@ export function ScaleResults({ scale, counts, answered }: { scale: ScaleSettings
     <div>
       {average !== null && <p className="mb-[0.4em] font-semibold">{t('room.quiz.average', { value: formatNumber(average, i18n.language) })}</p>}
       <ul className="space-y-[0.2em]">
-        {scaleValues(scale.max).map((value) => (
-          <Bar key={value} label={label(value)} count={counts[value] ?? 0} total={answered} />
+        {scaleValues(scale.max).map((value, i) => (
+          <Bar key={value} index={i} label={label(value)} count={counts[value] ?? 0} total={answered} />
         ))}
       </ul>
     </div>
@@ -76,6 +93,7 @@ export function NumberResults({ answers, numeric }: { answers: string[]; numeric
             {stats.buckets.map(({ from, to, count }, i) => (
               <Bar
                 key={i}
+                index={i}
                 label={from === to ? format(from) : `${format(from)} – ${format(to)}`}
                 count={count}
                 total={answers.length}
@@ -110,7 +128,7 @@ export function WordCloud({ answers, controls }: { answers: string[]; controls?:
   return (
     <div>
       {!asList && (
-        <p aria-hidden className="flex flex-wrap items-center justify-center gap-x-[0.8em] gap-y-[0.2em] text-center">
+        <p aria-hidden className="lf-fade-up flex flex-wrap items-center justify-center gap-x-[0.8em] gap-y-[0.2em] text-center">
           {spread.map(({ text, count }) => (
             <span
               key={text}

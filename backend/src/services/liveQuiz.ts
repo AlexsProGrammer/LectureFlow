@@ -35,6 +35,8 @@ export interface LiveQuiz {
   startedAt: number;
   finishedAt: number | null;
   deadline: number | null;
+  timerDurationMs: number | null;
+  autoReveal: boolean;
   /** When the results were last stored. */
   savedAt: number | null;
   shuffle: boolean;
@@ -42,7 +44,7 @@ export interface LiveQuiz {
 }
 
 /** An answer that arrives this long after the deadline still counts: it was sent in time. */
-const DEADLINE_GRACE_MS = 1000;
+export const DEADLINE_GRACE_MS = 1000;
 /** Results are stored this long before a room ends, while its data certainly exists. */
 const SAVE_BEFORE_END_MS = 5 * 60 * 1000;
 /** Field of the counts that no option ID can have. */
@@ -60,15 +62,18 @@ const answerKeys = (code: string, questionId: string) =>
 const SHOW = `
 local function show(index, now)
   redis.call('hset', KEYS[1], 'index', index, 'phase', 'question')
-  redis.call('hdel', KEYS[1], 'deadline')
+  redis.call('hdel', KEYS[1], 'deadline', 'timerDurationMs', 'autoReveal')
   local limit = cjson.decode(redis.call('hget', KEYS[1], 'meta:' .. index)).timeLimit
-  if limit then redis.call('hset', KEYS[1], 'deadline', now + limit * 1000) end
+  if limit then
+    local durationMs = limit * 1000
+    redis.call('hset', KEYS[1], 'deadline', now + durationMs, 'timerDurationMs', durationMs, 'autoReveal', '1')
+  end
 end`;
 
 const FINISH_FUNCTION = `
 local function finish(now)
   redis.call('hset', KEYS[1], 'phase', 'finished', 'finishedAt', now)
-  redis.call('hdel', KEYS[1], 'deadline', 'savedAt')
+  redis.call('hdel', KEYS[1], 'deadline', 'timerDurationMs', 'autoReveal', 'savedAt')
 end`;
 
 // A finished quiz whose results are stored may be replaced, a running one not.
@@ -85,14 +90,21 @@ return 1`;
 
 /** Common start of the host's steps: the question they saw must still be the current one. */
 const EXPECT = `
-local state = redis.call('hmget', KEYS[1], 'phase', 'index', 'total', 'deadline')
+local state = redis.call('hmget', KEYS[1], 'phase', 'index', 'total', 'deadline', 'timerDurationMs', 'autoReveal')
 if not state[1] then return 'QUIZ_NOT_ACTIVE' end
 if state[1] == 'finished' or state[2] ~= ARGV[1] then return 'STALE_ACTION' end`;
 
 const REVEAL = `${EXPECT}
 if state[1] ~= 'question' then return 'STALE_ACTION' end
 redis.call('hset', KEYS[1], 'phase', 'revealed')
-redis.call('hdel', KEYS[1], 'deadline')
+redis.call('hdel', KEYS[1], 'deadline', 'timerDurationMs', 'autoReveal')
+redis.call('hincrby', KEYS[1], 'version', 1)
+return 'OK'`;
+
+const AUTO_REVEAL = `${EXPECT}
+if state[1] ~= 'question' or state[6] ~= '1' or state[4] ~= ARGV[2] then return 'STALE_ACTION' end
+redis.call('hset', KEYS[1], 'phase', 'revealed')
+redis.call('hdel', KEYS[1], 'deadline', 'timerDurationMs', 'autoReveal')
 redis.call('hincrby', KEYS[1], 'version', 1)
 return 'OK'`;
 
@@ -106,15 +118,28 @@ end
 show(index, tonumber(ARGV[2]))
 return 'OK'`;
 
+const START_TIMER = `${EXPECT}
+if state[1] ~= 'question' then return 'STALE_ACTION' end
+local durationMs = tonumber(ARGV[3])
+local deadline = tonumber(ARGV[2]) + durationMs
+redis.call('hset', KEYS[1], 'deadline', deadline, 'timerDurationMs', durationMs, 'autoReveal', ARGV[4])
+redis.call('hincrby', KEYS[1], 'version', 1)
+return 'OK'`;
+
 const ADD_TIME = `${EXPECT}
 if state[1] ~= 'question' or not state[4] then return 'STALE_ACTION' end
-redis.call('hset', KEYS[1], 'deadline', math.max(tonumber(state[4]), tonumber(ARGV[2])) + tonumber(ARGV[3]))
+local now = tonumber(ARGV[2])
+local addMs = tonumber(ARGV[3])
+local oldDeadline = tonumber(state[4])
+local newDeadline = math.max(oldDeadline, now) + addMs
+local newDuration = oldDeadline > now and ((tonumber(state[5]) or (oldDeadline - now)) + addMs) or addMs
+redis.call('hset', KEYS[1], 'deadline', newDeadline, 'timerDurationMs', newDuration)
 redis.call('hincrby', KEYS[1], 'version', 1)
 return 'OK'`;
 
 const STOP_TIMER = `${EXPECT}
 if state[1] ~= 'question' then return 'STALE_ACTION' end
-redis.call('hdel', KEYS[1], 'deadline')
+redis.call('hdel', KEYS[1], 'deadline', 'timerDurationMs', 'autoReveal')
 redis.call('hincrby', KEYS[1], 'version', 1)
 return 'OK'`;
 
@@ -195,6 +220,8 @@ export async function getLiveQuiz(code: string): Promise<LiveQuiz | null> {
     startedAt: Number(raw.startedAt),
     finishedAt: time(raw.finishedAt),
     deadline: time(raw.deadline),
+    timerDurationMs: time(raw.timerDurationMs),
+    autoReveal: raw.autoReveal === "1",
     savedAt: time(raw.savedAt),
     shuffle: raw.shuffle === "1",
     questions: JSON.parse(questions),
@@ -257,7 +284,11 @@ async function step(script: string, code: string, ...args: (string | number)[]) 
 }
 
 export const reveal = (code: string, expectedIndex: number) => step(REVEAL, code, expectedIndex);
+export const autoReveal = (code: string, expectedIndex: number, expectedDeadline: number) =>
+  step(AUTO_REVEAL, code, expectedIndex, expectedDeadline);
 export const next = (code: string, expectedIndex: number) => step(NEXT, code, expectedIndex, Date.now());
+export const startTimer = (code: string, expectedIndex: number, seconds: number, auto = true) =>
+  step(START_TIMER, code, expectedIndex, Date.now(), seconds * 1000, auto ? "1" : "0");
 export const addTime = (code: string, expectedIndex: number) =>
   step(ADD_TIME, code, expectedIndex, Date.now(), LIMITS.quizAddSeconds * 1000);
 export const stopTimer = (code: string, expectedIndex: number) => step(STOP_TIMER, code, expectedIndex);

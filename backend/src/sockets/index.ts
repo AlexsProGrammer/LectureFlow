@@ -5,7 +5,7 @@ import type { Redis } from "ioredis";
 import proxyAddr from "@fastify/proxy-addr";
 import type { FastifyInstance } from "fastify";
 import { registerRoomEvents } from "./room.events.js";
-import { registerQuizEvents } from "./quiz.events.js";
+import { registerQuizEvents, clearQuizTimers } from "./quiz.events.js";
 import { registerChatEvents } from "./chat.events.js";
 import { registerPollEvents } from "./poll.events.js";
 import { registerPresentEvents, sendPresent } from "./present.events.js";
@@ -88,6 +88,7 @@ export function initWebSockets(server: HttpServer, redisClient: Redis, app: Fast
     setRoomServer(null);
     clearThrottles();
     clearPulseTimers();
+    clearQuizTimers();
     io.local.disconnectSockets(true);
     io.engine.close();
     pubClient.disconnect();

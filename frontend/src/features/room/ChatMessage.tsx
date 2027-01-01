@@ -5,6 +5,7 @@ import { Badge } from '../../components/ui/Badge'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Menu, MenuItem } from '../../components/ui/Menu'
 import { formatTime } from '../../lib/format'
+import { readDraft } from '../../lib/storage'
 import { useRoomStore } from '../../store/room'
 import { confirm } from '../../store/useConfirmStore'
 import { useToastStore } from '../../store/useToastStore'
@@ -160,9 +161,10 @@ interface QuestionCardProps {
 
 export function QuestionCard({ question, replies }: QuestionCardProps) {
   const { t } = useTranslation()
+  const roomCode = useRoomStore((state) => state.room?.code ?? '')
   const isHost = useRoomStore((state) => state.isHost)
   const { paused, replies: whoReplies } = useRoomStore((state) => state.chatOptions)
-  const [replying, setReplying] = useState(false)
+  const [replying, setReplying] = useState(() => !!readDraft(roomCode, question.id).trim())
   const [expanded, setExpanded] = useState(false)
   const mayReply = isHost || (!paused && whoReplies === 'everyone')
   // A waiting reply must not be folded away.

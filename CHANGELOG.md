@@ -3,6 +3,40 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.14.0] - 2027-01-01
+
+Live room, quiz, polls, mood feedback, and admin server info polish.
+
+### Upgrading from 0.13.0
+
+- No database change. Reload open pages after updating.
+- Optional: set `PULSE_MIN_PARTICIPANTS` (default `5`, range `1`–`1000`) in `.env` if you want mood bars to show live percentages with fewer participants (e.g. `1` for tutoring or local testing).
+
+### Added
+
+- Editable per-question time limit (`timeLimitSeconds`) in the quiz editor and ad-hoc question dialog, with quick preset chips (`Off`, `10s`, `30s`, `60s`, `120s`).
+- Live quiz countdown controls (`quiz:startTimer`) with quick preset buttons (**Close in 10s**, `15s`, `30s`), smooth countdown progress bars, and safe atomic server-side auto-reveal at `0:00` (guarded by `expectedDeadline` for multi-instance safety).
+- OnlineTED-style animated reveal CSS (`lf-bar-reveal`, `lf-correct-pop`, `lf-fade-up`), letter badges, bolder percentage/count readouts, and dimmed non-correct options on graded questions (respecting `prefers-reduced-motion`).
+- Persistent chat drafts in `localStorage` per room and reply thread (`lf-draft:*`), cleared on successful send or room close.
+- Configurable `PULSE_MIN_PARTICIPANTS` environment variable and always-visible host mood bar strip (dimmed below threshold with inline status).
+- Dedicated **Server Info** page (`/admin/info`) backed by `GET /api/admin/info` (admin/superadmin only), plus a summary card on the Admin Dashboard showing safe non-secret `.env` settings and app version.
+- Host desktop toggle (**Hide Quiz** / **Show Quiz**) persisted locally in `localStorage` to collapse the Quiz panel for full-screen chat without disabling quizzes for students.
+- Dedicated Presenter empty states (`PollEmptyOnScreen`, `QuizEmptyOnScreen`) when polls/quizzes are enabled but none exists yet, with inline hints in the presenter bar.
+
+### Changed
+
+- Auto-switch to Quiz happens once per `runId` (tracked in `sessionStorage`), even if the student is mid-sentence in Chat, with a brief toast confirming their draft is saved.
+- Hosts can now create polls anytime (before, during, or after a quiz).
+- `PulseSummary` now includes `minParticipants`, and `QuizState` now includes `timerDurationMs` and `autoReveal`.
+
+### Fixed
+
+- Crossing the `PULSE_MIN_PARTICIPANTS` threshold via participant join/leave now updates the host's mood bars immediately without waiting for a button press.
+
+### Security
+
+- `GET /api/admin/info` uses an explicit non-secret allowlist and requires `admin` or `superadmin` role; secrets (`APP_SECRET`, `DATABASE_URL`, `REDIS_URL`, passwords, `SETUP_TOKEN`, `SMTP_URL`) are never exposed.
+
 ## [0.13.0] - 2026-12-31
 
 Scaling and operations: encrypted backups with restore, a load test, monitoring and safer updates.

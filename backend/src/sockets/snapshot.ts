@@ -20,7 +20,7 @@ export async function buildSnapshot(socket: AppSocket, room: Room, viewer: Viewe
   const [chat, polls, quiz, participants, present, pulse] = await Promise.all([
     chatSnapshot(room, viewer),
     pollSnapshot(socket, room, viewer),
-    quizSnapshot(room, viewer),
+    quizSnapshot(room, viewer, io),
     viewer.role === "participant" ? undefined : countParticipants(io, room.code),
     viewer.role === "participant" ? undefined : presentSnapshot(io, room.code),
     pulseSnapshot(io, room, viewer),

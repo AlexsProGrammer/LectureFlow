@@ -161,7 +161,10 @@
       "scaleMinLabel": "Beschriftung bei 1 (optional)",
       "scaleMaxLabel": "Beschriftung am Ende (optional)",
       "cloudHint": "Alle können bis zu 3 kurze Wörter nennen.",
-      "pasteHint": "Ein Bildschirmfoto kannst du auch mit Strg+V einfügen."
+      "pasteHint": "Ein Bildschirmfoto kannst du auch mit Strg+V einfügen.",
+      "timeLimit": "Zeitlimit (Sekunden, optional)",
+      "timeLimitNone": "Kein Limit",
+      "timeLimitOff": "Aus"
     },
     "account": {
       "title": "Konto",
@@ -221,6 +224,64 @@
       "quizCount_other": "{{count}} Quizze",
       "resultCount_one": "{{count}} Ergebnis",
       "resultCount_other": "{{count}} Ergebnisse"
+    },
+    "info": {
+      "title": "Server-Info",
+      "open": "Server-Info ansehen",
+      "readOnlyNote": "Diese Einstellungen sind schreibgeschützt. Zum Ändern die .env-Datei bearbeiten und den Server neu starten.",
+      "enabled": "Aktiv",
+      "disabled": "Deaktiviert",
+      "configured": "Konfiguriert",
+      "notConfigured": "Nicht konfiguriert",
+      "notSet": "Nicht gesetzt",
+      "mailOn": "Mail aktiv",
+      "mailOff": "Mail aus",
+      "perHour": "{{count}} / Stunde",
+      "hours": "{{count}} Std.",
+      "days": "{{count}} Tage",
+      "sections": {
+        "instance": "Instanz & Version",
+        "access": "Zugang & Registrierung",
+        "rooms": "Räume & Live-Funktionen",
+        "operations": "Uploads, Aufbewahrung & Mail"
+      },
+      "instanceName": "Instanzname",
+      "version": "Version",
+      "publicUrl": "Öffentliche URL",
+      "environment": "Umgebung",
+      "imprintUrl": "Impressum-URL",
+      "privacyUrl": "Datenschutz-URL",
+      "loginEnabled": "Anmeldung",
+      "registrationMode": "Registrierungsmodus",
+      "registrationModes": {
+        "closed": "Geschlossen",
+        "invite": "Nur per Einladung",
+        "domain": "Erlaubte Domains",
+        "open": "Offen"
+      },
+      "allowedDomains": "Erlaubte E-Mail-Domains",
+      "roomCreation": "Wer Räume erstellen darf",
+      "roomCreationModes": {
+        "admin": "Nur Admins",
+        "users": "Angemeldete Nutzende",
+        "guests": "Alle (inkl. Gäste)"
+      },
+      "roomJoin": "Wer Räumen beitreten darf",
+      "roomJoinModes": {
+        "guests": "Alle (inkl. Gäste)",
+        "users": "Nur angemeldete Nutzende"
+      },
+      "registrationLimit": "Registrierungs-Limit",
+      "roomTtl": "Standard-Raumlaufzeit",
+      "maxRoomsPerUser": "Max. Räume pro Konto",
+      "maxParticipants": "Max. Teilnehmende pro Raum",
+      "pulseMinParticipants": "Mindestzahl für Stimmungsbarometer",
+      "uploadsEnabled": "Bild-Uploads",
+      "maxUploadMb": "Max. Upload-Größe",
+      "resultRetention": "Aufbewahrung der Ergebnisse",
+      "mailEnabled": "Mail / SMTP",
+      "mailFrom": "Absenderadresse",
+      "trustedProxy": "Vertrauenswürdiger Proxy"
     }
   },
   "common": {
@@ -410,7 +471,12 @@
         "title": "Spontane Frage",
         "content": "Was ist deine Antwort?",
         "ask": "Frage stellen"
-      }
+      },
+      "closeIn": "In {{seconds}}s schließen",
+      "closeInLabel": "Countdown starten und automatisch auflösen",
+      "autoRevealHint": "Wird bei 0:00 automatisch aufgelöst.",
+      "closing": "Abstimmung schließt…",
+      "draftSaved": "Quiz gestartet – dein Entwurf ist im Chat gespeichert."
     },
     "closed": "Dieser Raum wurde beendet",
     "reconnecting": "Verbindung unterbrochen. Neuer Versuch läuft...",
@@ -447,8 +513,13 @@
       "lost": "Abgehängt",
       "allGood": "Passt",
       "reset": "Zurücksetzen",
-      "privacy": "Zahlen erscheinen erst ab {{min}} Teilnehmenden, damit niemand erkennbar ist."
-    }
+      "privacy": "Zahlen erscheinen erst ab {{min}} Teilnehmenden, damit niemand erkennbar ist.",
+      "windowHint": "Klicks zählen jeweils 3 Minuten.",
+      "belowThreshold": "Live-Prozente ab {{min}} Teilnehmenden ({{active}}/{{min}})"
+    },
+    "hideQuiz": "Quiz ausblenden",
+    "showQuiz": "Quiz anzeigen",
+    "quizPanelToggleHint": "Blendet den Quiz-Bereich nur in deiner Ansicht aus; für Teilnehmende bleibt das Quiz aktiv."
   },
   "legal": {
     "imprint": "Impressum",
@@ -593,6 +664,8 @@
     "answered_one": "{{count}} hat geantwortet",
     "answered_other": "{{count}} haben geantwortet",
     "fullscreen": "Vollbild",
-    "denied": "Nur die Leitung dieses Raums kann die Präsentationsansicht öffnen."
+    "denied": "Nur die Leitung dieses Raums kann die Präsentationsansicht öffnen.",
+    "noPoll": "Noch keine aktive Umfrage",
+    "noQuiz": "Warte auf ein Quiz…"
   }
 }

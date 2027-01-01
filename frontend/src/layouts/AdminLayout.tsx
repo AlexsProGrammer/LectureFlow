@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { BookOpen, ChartColumn, LayoutDashboard, LogOut, Menu as MenuIcon, UserCog, Users } from 'lucide-react'
+import { BookOpen, ChartColumn, Info, LayoutDashboard, LogOut, Menu as MenuIcon, UserCog, Users } from 'lucide-react'
 import { LanguageSelect } from '../components/LanguageSelect'
 import { SkipLink } from '../components/SkipLink'
 import { Badge } from '../components/ui/Badge'
@@ -51,6 +51,9 @@ export function AdminLayout() {
         ]
       : []),
     ...(user.role === 'superadmin' ? [{ path: '/admin/users', label: t('admin.users.title'), icon: Users }] : []),
+    ...(user.role === 'admin' || user.role === 'superadmin'
+      ? [{ path: '/admin/info', label: t('admin.info.title'), icon: Info }]
+      : []),
     { path: '/admin/account', label: t('admin.layout.account'), icon: UserCog },
   ]
 

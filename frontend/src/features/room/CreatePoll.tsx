@@ -37,7 +37,7 @@ export function CreatePoll() {
 
   return (
     <>
-      <Button variant="primary" onClick={() => setOpen(true)}>
+      <Button variant="primary" title={t('room.poll.create')} onClick={() => setOpen(true)}>
         <Plus aria-hidden size={16} />
         <span className="sr-only sm:not-sr-only">{t('room.poll.create')}</span>
       </Button>

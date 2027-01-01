@@ -56,6 +56,8 @@ export interface PulseSummary {
   active: number
   /** Presses that still count, `null` with too few participants to stay anonymous. */
   counts: Record<PulseKind, number> | null
+  /** Server-configured minimum participants before counts are shown. */
+  minParticipants: number
 }
 
 /** Milliseconds until each of the receiver's own presses stops counting. */
@@ -126,6 +128,10 @@ export interface QuizState {
   question: QuizQuestion | null
   /** When answers close, by the server's clock. `null` without a time limit. */
   deadline: number | null
+  /** Total span of the current countdown in milliseconds, for progress bars. */
+  timerDurationMs: number | null
+  /** Whether the server automatically reveals answers when the deadline expires. */
+  autoReveal: boolean
   serverNow: number
   /** Whether the receiver has answered the current question. */
   hasAnswered: boolean
@@ -206,6 +212,7 @@ export interface ClientEvents {
   'quiz:answer': [z.input<typeof schemas.QuizAnswerSchema>, Record<string, never>]
   'quiz:reveal': [z.input<typeof schemas.QuizStepSchema>, Record<string, never>]
   'quiz:next': [z.input<typeof schemas.QuizStepSchema>, Record<string, never>]
+  'quiz:startTimer': [z.input<typeof schemas.QuizStartTimerSchema>, Record<string, never>]
   'quiz:addTime': [z.input<typeof schemas.QuizStepSchema>, Record<string, never>]
   'quiz:stopTimer': [z.input<typeof schemas.QuizStepSchema>, Record<string, never>]
   'quiz:hideAnswer': [z.input<typeof schemas.QuizHideAnswerSchema>, Record<string, never>]

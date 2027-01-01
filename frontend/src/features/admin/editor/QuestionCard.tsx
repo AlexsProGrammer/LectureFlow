@@ -124,6 +124,8 @@ export const QuestionCard = memo(function QuestionCard({
   const heading = t('room.quiz.questionNumber', { number: index + 1 })
   const contentProblem = problems[`${path}.content`]
   const explanationProblem = problems[`${path}.explanation`]
+  const timeLimitProblem = problems[`${path}.timeLimitSeconds`]
+  const TIME_PRESETS = [10, 30, 60, 120] as const
   const action = (name: string, icon: React.ReactNode, run: () => void, disabled = false) => (
     <IconButton label={t(name)} onClick={run} disabled={disabled}>
       {icon}
@@ -208,6 +210,56 @@ export const QuestionCard = memo(function QuestionCard({
               />
             </label>
             <FieldProblem problem={explanationProblem} id={`${id}-explanation`} />
+          </div>
+
+          <div className="mb-3">
+            <label className="block">
+              <span className={label}>{t('admin.quizEditor.timeLimit')}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={LIMITS.timeLimitMin}
+                  max={LIMITS.timeLimitMax}
+                  step={1}
+                  placeholder={t('admin.quizEditor.timeLimitNone')}
+                  value={question.timeLimitSeconds ?? ''}
+                  onChange={(e) => {
+                    const raw = e.target.value.trim()
+                    const parsed = raw === '' ? null : Number(raw)
+                    change((q) => ({
+                      ...q,
+                      timeLimitSeconds: parsed !== null && Number.isFinite(parsed) ? Math.round(parsed) : null,
+                    }))
+                  }}
+                  aria-invalid={!!timeLimitProblem}
+                  aria-describedby={timeLimitProblem && `${id}-timeLimit`}
+                  className={`${input} max-w-36`}
+                />
+                <div className="flex flex-wrap gap-1" role="group" aria-label={t('admin.quizEditor.timeLimit')}>
+                  <button
+                    type="button"
+                    aria-pressed={question.timeLimitSeconds === null}
+                    onClick={() => change((q) => ({ ...q, timeLimitSeconds: null }))}
+                    className="min-h-9 rounded-md border border-line px-2.5 text-xs font-medium text-muted hover:bg-subtle aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-text"
+                  >
+                    {t('admin.quizEditor.timeLimitOff')}
+                  </button>
+                  {TIME_PRESETS.map((secs) => (
+                    <button
+                      key={secs}
+                      type="button"
+                      aria-pressed={question.timeLimitSeconds === secs}
+                      onClick={() => change((q) => ({ ...q, timeLimitSeconds: secs }))}
+                      className="min-h-9 rounded-md border border-line px-2.5 text-xs font-medium tabular-nums text-muted hover:bg-subtle aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-text"
+                    >
+                      {secs}s
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </label>
+            <FieldProblem problem={timeLimitProblem} id={`${id}-timeLimit`} />
           </div>
 
           <ImageField

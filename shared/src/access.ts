@@ -43,3 +43,29 @@ export interface Invite {
   role: 'user' | 'admin'
   expiresAt: string
 }
+
+/** Explicit non-secret server settings for admins. Never add secrets here. */
+export interface AdminServerInfo {
+  version: string
+  instanceName: string
+  publicUrl: string
+  nodeEnv: 'development' | 'test' | 'production'
+  imprintUrl: string | null
+  privacyUrl: string | null
+  loginEnabled: boolean
+  registrationMode: RegistrationMode
+  allowedEmailDomains: string[]
+  roomCreation: RoomCreation
+  roomJoin: RoomJoin
+  registrationLimitPerHour: number
+  roomTtlHours: number
+  maxRoomsPerUser: number
+  maxParticipantsPerRoom: number
+  pulseMinParticipants: number
+  uploadsEnabled: boolean
+  maxUploadMb: number
+  resultRetentionDays: number
+  mailEnabled: boolean
+  mailFrom: string | null
+  trustedProxyConfigured: boolean
+}

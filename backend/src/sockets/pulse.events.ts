@@ -1,6 +1,6 @@
 import { logFailure } from "../lib/log.js";
 import { PulsePressSchema, PulseResetSchema, PulseSetKindsSchema, type PulseState, type PulseSummary } from "@lectureflow/shared";
-import { PULSE_MIN_PARTICIPANTS } from "@lectureflow/shared/limits";
+import { config } from "../config.js";
 import { AppError } from "../lib/errors.js";
 import { featuresOf, pulseKindsOf, saveRoomDefaults } from "../services/features.js";
 import { ownPresses, press, pressCounts, resetPresses } from "../services/pulse.js";
@@ -18,8 +18,22 @@ const watched = new Map<string, { timer: NodeJS.Timeout; last?: string }>();
 
 async function read(io: AppServer, code: string) {
   const [active, counts] = await Promise.all([countParticipants(io, code), pressCounts(code)]);
-  const summary: PulseSummary = { active, counts: active >= PULSE_MIN_PARTICIPANTS ? counts : null };
+  const min = config.PULSE_MIN_PARTICIPANTS;
+  const summary: PulseSummary = { active, counts: active >= min ? counts : null, minParticipants: min };
   return { summary, quiet: Object.values(counts).every((count) => count === 0) };
+}
+
+/** Re-reads and emits pulse state to the host when participant count changes. */
+export function notifyPulsePresence(io: AppServer, code: string) {
+  read(io, code)
+    .then(({ summary }) => {
+      const entry = watched.get(code);
+      const next = JSON.stringify(summary);
+      if (entry && entry.last === next) return;
+      if (entry) entry.last = next;
+      io.to(channels.host(code)).emit("pulse:state", summary);
+    })
+    .catch((err) => logFailure("pulse presence update failed", err));
 }
 
 function unwatch(code: string) {
