@@ -1,5 +1,5 @@
-/** The five things a projector can show. None of them has a control. */
-import type { CSSProperties } from 'react'
+/** The views a projector can show. */
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BarChart3, Check, HelpCircle } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
@@ -178,26 +178,59 @@ export function QuizOnScreen({ quiz }: { quiz: QuizView }) {
   )
 }
 
-export function PollOnScreen({ poll }: { poll: Poll }) {
+export function PollOnScreen({ poll, showResults = false }: { poll: Poll; showResults?: boolean }) {
   const { t } = useTranslation()
+  const visible = poll.counts !== null && (poll.closed || poll.showResults === 'live' || showResults)
+  // Trigger the staggered entrance animation only when transitioning hidden -> visible.
+  const wasVisible = useRef(visible)
+  const [animating, setAnimating] = useState(visible)
+  useEffect(() => {
+    if (visible && !wasVisible.current) {
+      setAnimating(true)
+      const timer = setTimeout(() => setAnimating(false), 1200)
+      wasVisible.current = true
+      return () => clearTimeout(timer)
+    }
+    if (!visible) {
+      setAnimating(false)
+      wasVisible.current = false
+    }
+    wasVisible.current = visible
+  }, [visible])
+
   return (
     <div>
       <p className="text-[1.4em] font-semibold">{poll.question}</p>
       <ul className={rows(poll.options.length > 5)}>
-        {poll.options.map(({ id, text }) => {
+        {poll.options.map(({ id, text }, i) => {
           const count = poll.counts?.[id] ?? 0
           const percent = poll.total ? Math.round((count / poll.total) * 100) : 0
           return (
             <li key={id} className={`${row} border-line bg-surface`}>
-              {poll.counts && <Share percent={percent} />}
+              {visible && (
+                <span
+                  aria-hidden
+                  className={`absolute inset-y-0 left-0 bg-primary/25 ${
+                    animating ? 'lf-bar-reveal' : 'transition-[width] duration-300 ease-out'
+                  }`}
+                  style={{ width: `${percent}%`, ...(animating ? ({ '--i': i } as CSSProperties) : undefined) }}
+                />
+              )}
+              <span className="relative inline-flex h-[1.5em] w-[1.5em] shrink-0 items-center justify-center rounded-full bg-subtle text-[0.85em] font-bold text-primary-text">
+                {String.fromCharCode(65 + i)}
+              </span>
               <span className="relative min-w-0 flex-1">{text}</span>
-              {poll.counts && <Count count={count} percent={percent} />}
+              {visible && <Count count={count} percent={percent} animate={animating} index={i} />}
             </li>
           )
         })}
       </ul>
       <p className="mt-[0.6em] text-muted">
-        {poll.total !== null ? t('room.poll.votes', { count: poll.total }) : t('room.poll.resultsLater')}
+        {visible && poll.total !== null
+          ? t('room.poll.votes', { count: poll.total })
+          : poll.closed
+            ? t('room.poll.closed')
+            : t('present.votingOpen')}
       </p>
     </div>
   )

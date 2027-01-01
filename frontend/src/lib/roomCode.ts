@@ -20,3 +20,7 @@ export const joinLink = (code: string) => `${window.location.origin}/room/${code
 /** The key goes behind `#`, which never reaches a server. */
 export const presenterLink = (code: string, hostKey?: string) =>
   `/room/${code}/present${hostKey ? `#host=${hostKey}` : ''}`
+
+/** Return link to the room control view, preserving a guest host key in `#`. */
+export const roomLink = (code: string, hostKey?: string) =>
+  `/room/${code}${hostKey ? `#host=${hostKey}` : ''}`

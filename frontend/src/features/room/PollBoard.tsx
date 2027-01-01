@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, ChevronDown, ChevronUp } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { formatPercent } from '../../lib/format'
 import { useRoomStore } from '../../store/room'
 import { confirm } from '../../store/useConfirmStore'
+import { CreatePoll } from './CreatePoll'
 import type { Poll } from './types'
 
 // The own choice is only remembered to show it; the server decides who has voted.
@@ -31,6 +32,11 @@ function HostActions({ poll }: { poll: Poll }) {
   const reopenPoll = useRoomStore((state) => state.reopenPoll)
   const deletePoll = useRoomStore((state) => state.deletePoll)
   const setPresent = useRoomStore((state) => state.setPresent)
+  const present = useRoomStore((state) => state.present)
+
+  const resultsAlwaysOn = poll.closed || poll.showResults === 'live'
+  const showingThisOnScreen = present?.view === 'poll' && (present.pollId === poll.id || present.pollId === null)
+  const resultsOnScreen = resultsAlwaysOn || (showingThisOnScreen && !!present?.showPollResults)
 
   const remove = async () => {
     const message = t('room.poll.deleteConfirm')
@@ -40,6 +46,15 @@ function HostActions({ poll }: { poll: Poll }) {
   return (
     <div className="flex flex-wrap gap-2">
       <Button onClick={() => void setPresent({ view: 'poll', pollId: poll.id })}>{t('present.show')}</Button>
+      {present && !resultsAlwaysOn && (
+        <Button
+          aria-pressed={resultsOnScreen}
+          onClick={() => void setPresent({ view: 'poll', pollId: poll.id, showPollResults: !resultsOnScreen })}
+        >
+          {resultsOnScreen ? <EyeOff aria-hidden className="h-4 w-4" /> : <Eye aria-hidden className="h-4 w-4" />}
+          {t(resultsOnScreen ? 'present.hideResults' : 'present.showResults')}
+        </Button>
+      )}
       <Button onClick={() => void (poll.closed ? reopenPoll(poll.id) : closePoll(poll.id))}>
         {t(poll.closed ? 'room.poll.reopen' : 'room.poll.close')}
       </Button>
@@ -147,9 +162,16 @@ function PollCard({ poll, initiallyOpen }: { poll: Poll; initiallyOpen: boolean 
 export function PollBoard({ fill }: { fill?: boolean }) {
   const { t } = useTranslation()
   const polls = useRoomStore((state) => state.polls)
+  const isHost = useRoomStore((state) => state.isHost)
 
   if (polls.length === 0) {
-    return fill ? <p className="mt-12 px-4 text-center text-muted">{t('room.poll.none')}</p> : null
+    if (!fill) return null
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-4 px-4 py-12 text-center">
+        <p className="text-muted">{t('room.poll.none')}</p>
+        {isHost && <CreatePoll />}
+      </div>
+    )
   }
 
   // The newest open poll is shown in full and first, the others are folded.

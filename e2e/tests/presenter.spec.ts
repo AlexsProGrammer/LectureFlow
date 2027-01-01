@@ -114,8 +114,11 @@ test('a host, a projector and two students run a quiz', async ({ browser, page: 
 
   const [anna, ben] = [await student(browser, code), await student(browser, code)]
   await expect(screen.getByText(de.room.participants_other.replace('{{count}}', '2'))).toBeVisible()
-  // Nothing on the wall can be operated, apart from full screen.
-  await expect(screen.locator('button, input, textarea, select, a').filter({ visible: true })).toHaveCount(1)
+  // Presenter dock exposes host controls and a Back to room link.
+  await expect(screen.getByRole('link', { name: de.present.backToRoom })).toBeVisible()
+  await screen.getByRole('button', { name: de.present.hideControls }).click()
+  await expect(screen.getByRole('button', { name: de.present.showControls })).toBeVisible()
+  await screen.getByRole('button', { name: de.present.showControls }).click()
 
   // Starting a poll takes the projector there.
   await host.getByRole('button', { name: de.room.poll.create }).click()

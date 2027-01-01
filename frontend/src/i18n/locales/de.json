@@ -310,7 +310,9 @@
       "unread_one": "{{count}} neue Nachricht",
       "unread_other": "{{count}} neue Nachrichten",
       "quizRunning": "Quiz läuft",
-      "polls": "Umfragen"
+      "polls": "Umfragen",
+      "openPolls_one": "{{count}} offene Umfrage",
+      "openPolls_other": "{{count}} offene Umfragen"
     },
     "chatwall": {
       "placeholder": "Stelle deine Frage...",
@@ -399,7 +401,8 @@
       "reopen": "Wieder öffnen",
       "delete": "Löschen",
       "deleteConfirm": "Diese Umfrage mit allen Stimmen löschen?",
-      "none": "Noch keine Umfrage"
+      "none": "Noch keine Umfrage",
+      "draftSaved": "Neue Umfrage gestartet – dein Entwurf ist im Chat gespeichert."
     },
     "quiz": {
       "start": "Quiz starten",
@@ -476,7 +479,10 @@
       "closeInLabel": "Countdown starten und automatisch auflösen",
       "autoRevealHint": "Wird bei 0:00 automatisch aufgelöst.",
       "closing": "Abstimmung schließt…",
-      "draftSaved": "Quiz gestartet – dein Entwurf ist im Chat gespeichert."
+      "draftSaved": "Quiz gestartet – dein Entwurf ist im Chat gespeichert.",
+      "showSolution": "Antwort zeigen",
+      "hideSolution": "Antwort verbergen",
+      "answerHiddenHint": "Standardmäßig verborgen, damit die Lösung beim Bildschirmteilen nicht sichtbar ist."
     },
     "closed": "Dieser Raum wurde beendet",
     "reconnecting": "Verbindung unterbrochen. Neuer Versuch läuft...",
@@ -519,7 +525,10 @@
     },
     "hideQuiz": "Quiz ausblenden",
     "showQuiz": "Quiz anzeigen",
-    "quizPanelToggleHint": "Blendet den Quiz-Bereich nur in deiner Ansicht aus; für Teilnehmende bleibt das Quiz aktiv."
+    "quizPanelToggleHint": "Blendet den Quiz-Bereich nur in deiner Ansicht aus; für Teilnehmende bleibt das Quiz aktiv.",
+    "hideSidePanel": "Panel ausblenden",
+    "showSidePanel": "Panel anzeigen",
+    "sidePanelToggleHint": "Blendet Quiz & Umfragen nur in deiner Ansicht aus; für Teilnehmende bleibt beides aktiv."
   },
   "legal": {
     "imprint": "Impressum",
@@ -666,6 +675,13 @@
     "fullscreen": "Vollbild",
     "denied": "Nur die Leitung dieses Raums kann die Präsentationsansicht öffnen.",
     "noPoll": "Noch keine aktive Umfrage",
-    "noQuiz": "Warte auf ein Quiz…"
+    "noQuiz": "Warte auf ein Quiz…",
+    "backToRoom": "Zurück zum Raum",
+    "hideControls": "Steuerung ausblenden",
+    "showControls": "Steuerung anzeigen",
+    "showResults": "Ergebnisse zeigen",
+    "hideResults": "Ergebnisse verbergen",
+    "votingOpen": "Abstimmung läuft",
+    "exitFullscreen": "Vollbild beenden"
   }
 }

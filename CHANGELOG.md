@@ -3,6 +3,36 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.15.0] - 2027-01-01
+
+Presenter controls, dedicated Polls tab, quiz answer privacy, and instant mood feedback.
+
+### Upgrading from 0.14.0
+
+- No database change. Reload open pages after updating.
+- Docker Compose now forwards `PULSE_MIN_PARTICIPANTS` (default `5`) into the `app` container. Rebuild/restart the `app` service after changing it in `.env`.
+
+### Added
+
+- Collapsible host control dock in Presenter Mode (`PresenterDock.tsx`) with **Back to room**, view switching, contextual Quiz controls (start, 10s timer, +time, stop timer, reveal, next, end), contextual Poll controls (create, show/hide results, close/reopen), fullscreen toggle, and keyboard shortcuts (`Space`/`ArrowRight`/`B`).
+- Independent `showPollResults` toggle on `PresentState` and `PresentSetSchema`, allowing hosts to reveal animated live poll bars on the projector while voting stays open.
+- Default-hidden quiz answer privacy in `AdminQuizControl` with an accessible **Show answer / Hide answer** eye toggle during `phase === 'question'` (auto-resets on every new question for safe screensharing).
+- Dedicated **Polls** tab for students and narrow screens (with unvoted open-poll badge and one-time auto-switch that preserves chat drafts), and a **Quiz | Polls** segmented switcher on the desktop host's right split pane.
+- Return link helper `roomLink(code, hostKey?)` in `frontend/src/lib/roomCode.ts` so both logged-in and guest hosts keep host rights when returning from Presenter Mode.
+
+### Changed
+
+- Presenter sockets now pass `{ role: "host", watching: true }` checks on host control events (`present:set`, `quiz:start`, `quiz:startAdhoc`, `quiz:startTimer`, `quiz:addTime`, `quiz:stopTimer`, `quiz:reveal`, `quiz:next`, `quiz:end`, `poll:create`, `poll:close`, `poll:reopen`, `poll:delete`). They still never join `channels.host(code)`, so quiz solutions and premature counts remain hidden until revealed.
+- Creating a new poll or switching the projected poll resets `showPollResults` to `false`.
+- `PollOnScreen` displays letter badges (`A`, `B`, …), a clean open-voting state while results are hidden, and staggered reveal animations when results first become visible.
+- `PollBoard` includes a **Show results / Hide results** projector button for hosts and a **Create Poll** action in its empty state.
+- Desktop host panel collapse toggle now collapses the combined right pane (`Quiz` / `Polls`) to expand Chatwall full-width.
+
+### Fixed
+
+- Forwarded `PULSE_MIN_PARTICIPANTS` in `docker-compose.yml` so Docker deployments honor custom thresholds.
+- `pulse:press` now emits throttled mood updates within ~250 ms instead of waiting up to 3 seconds for the expiry interval tick.
+
 ## [0.14.0] - 2027-01-01
 
 Live room, quiz, polls, mood feedback, and admin server info polish.

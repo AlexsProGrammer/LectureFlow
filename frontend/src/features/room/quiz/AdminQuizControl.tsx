@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Eye, Flag, SkipForward, Square, Timer, TimerOff, TimerReset } from 'lucide-react'
+import { Eye, EyeOff, Flag, SkipForward, Square, Timer, TimerOff, TimerReset } from 'lucide-react'
 import { LIMITS, QUIZ_COUNTDOWN_PRESETS } from '@lectureflow/shared/limits'
 import { AnswerBar } from '../../../components/AnswerBar'
 import { NumberResults, ScaleResults, WordCloud } from '../../../components/Results'
@@ -46,6 +46,16 @@ function Question({ quiz }: { quiz: QuizView }) {
   const texts = (quiz.openAnswers ?? []).map((answer) => answer.text)
   const last = quiz.index + 1 === quiz.total
 
+  const [showAnswer, setShowAnswer] = useState(false)
+  useEffect(() => {
+    setShowAnswer(false)
+  }, [question.id])
+  const hasSecret =
+    (quiz.solution?.correctOptionIds.length ?? 0) > 0 ||
+    !!quiz.solution?.numeric ||
+    !!quiz.solution?.explanation
+  const solutionVisible = quiz.phase === 'revealed' || showAnswer
+
   return (
     <div className="flex h-full flex-col">
       <QuizHeader quiz={quiz}>
@@ -55,7 +65,25 @@ function Question({ quiz }: { quiz: QuizView }) {
       <div tabIndex={0} className="flex-1 overflow-auto p-4 sm:p-6">
         <div className="mx-auto max-w-3xl space-y-6">
           <Card>
-            <QuestionBody question={question} number={quiz.index + 1} />
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <QuestionBody question={question} number={quiz.index + 1} />
+              </div>
+              {quiz.phase === 'question' && hasSecret && (
+                <Button
+                  variant={showAnswer ? 'primary' : 'secondary'}
+                  aria-pressed={showAnswer}
+                  onClick={() => setShowAnswer((prev) => !prev)}
+                  title={t('room.quiz.answerHiddenHint')}
+                  className="shrink-0"
+                >
+                  {showAnswer ? <Eye aria-hidden className="h-4 w-4" /> : <EyeOff aria-hidden className="h-4 w-4" />}
+                  <span className="hidden sm:inline">
+                    {t(showAnswer ? 'room.quiz.hideSolution' : 'room.quiz.showSolution')}
+                  </span>
+                </Button>
+              )}
+            </div>
             {question.type === 'scale' && (
               <div className="mt-4">
                 <ScaleResults scale={question.scale!} counts={quiz.counts ?? {}} answered={quiz.answered} />
@@ -63,7 +91,7 @@ function Question({ quiz }: { quiz: QuizView }) {
             )}
             {question.type === 'numeric' && (
               <div className="mt-4">
-                <NumberResults answers={texts} numeric={quiz.solution?.numeric} />
+                <NumberResults answers={texts} numeric={solutionVisible ? quiz.solution?.numeric : null} />
               </div>
             )}
             {question.type === 'word_cloud' && (
@@ -81,7 +109,7 @@ function Question({ quiz }: { quiz: QuizView }) {
                     text={option.text}
                     count={quiz.counts?.[option.id] ?? 0}
                     answered={quiz.answered}
-                    correct={!!quiz.solution?.correctOptionIds.includes(option.id)}
+                    correct={solutionVisible && !!quiz.solution?.correctOptionIds.includes(option.id)}
                   />
                 ))}
               </div>
@@ -97,7 +125,7 @@ function Question({ quiz }: { quiz: QuizView }) {
                 <span className="ml-2 text-muted">{t('room.quiz.autoRevealHint')}</span>
               )}
             </p>
-            <Explanation text={quiz.solution?.explanation} />
+            {solutionVisible && <Explanation text={quiz.solution?.explanation} />}
           </Card>
 
           {typed && (

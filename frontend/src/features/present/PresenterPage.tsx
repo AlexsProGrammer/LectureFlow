@@ -2,14 +2,13 @@
  * The window for the projector. It shows what the host chose and nothing else,
  * and it gets no more from the server than a participant would.
  */
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Clock, Maximize } from 'lucide-react'
+import { Clock } from 'lucide-react'
 import { CenteredPage } from '../../components/CenteredPage'
-import { Button, IconButton } from '../../components/ui/Button'
+import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/States'
-import { groupCode } from '../../lib/roomCode'
 import { takeHostKey } from '../../lib/storage'
 import { useTitle } from '../../lib/useTitle'
 import { useRoomStore } from '../../store/room'
@@ -18,6 +17,7 @@ import { CountdownBar } from '../room/quiz/Countdown'
 import { useCountdownProgress } from '../room/quiz/useSecondsLeft'
 import { Fit } from './Fit'
 import { openQuestions } from './openQuestions'
+import { PresenterDock } from './PresenterDock'
 import { ChatOnScreen, JoinView, PollEmptyOnScreen, PollOnScreen, QuizEmptyOnScreen, QuizOnScreen } from './views'
 
 /** Keeps the display on, where the browser can. */
@@ -44,16 +44,6 @@ function useWakeLock() {
       void lock?.release()
     }
   }, [])
-}
-
-function useFullscreen() {
-  const [active, setActive] = useState(() => !!document.fullscreenElement)
-  useEffect(() => {
-    const changed = () => setActive(!!document.fullscreenElement)
-    document.addEventListener('fullscreenchange', changed)
-    return () => document.removeEventListener('fullscreenchange', changed)
-  }, [])
-  return active
 }
 
 function QuizStatus() {
@@ -100,7 +90,6 @@ function Screen({ code }: { code: string }) {
   const messages = useRoomStore((state) => state.messages)
   const participants = useRoomStore((state) => state.participants)
   const features = useRoomStore((state) => state.features)
-  const fullscreen = useFullscreen()
   useWakeLock()
 
   if (!present) return null
@@ -130,7 +119,7 @@ function Screen({ code }: { code: string }) {
         <Fit zoom={zoom} className="flex-1">
           {shown === 'join' && <JoinView code={code} participants={participants} />}
           {shown === 'quiz' && (quiz ? <QuizOnScreen quiz={quiz} /> : <QuizEmptyOnScreen />)}
-          {shown === 'poll' && (poll ? <PollOnScreen poll={poll} /> : <PollEmptyOnScreen />)}
+          {shown === 'poll' && (poll ? <PollOnScreen poll={poll} showResults={present.showPollResults} /> : <PollEmptyOnScreen />)}
           {shown === 'chat' && <ChatOnScreen messages={messages} picked={picked} />}
         </Fit>
         {beside.length > 0 && (
@@ -145,16 +134,7 @@ function Screen({ code }: { code: string }) {
           </Fit>
         )}
       </main>
-      {/* For late arrivals, whatever is shown. */}
-      <footer className="flex shrink-0 items-center justify-center gap-[3vmin] border-t border-line bg-surface px-2 py-[0.5vmin] text-[2.6vmin]">
-        <span>{window.location.host}</span>
-        <span className="font-mono font-bold tracking-wider text-primary-text">{groupCode(code)}</span>
-        {!fullscreen && document.fullscreenEnabled && (
-          <IconButton label={t('present.fullscreen')} onClick={() => void document.documentElement.requestFullscreen()}>
-            <Maximize aria-hidden size={18} />
-          </IconButton>
-        )}
-      </footer>
+      <PresenterDock code={code} shown={shown} poll={poll} />
     </div>
   )
 }

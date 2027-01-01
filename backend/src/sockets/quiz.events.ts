@@ -226,7 +226,7 @@ export function registerQuizEvents(socket: AppSocket) {
   handle(
     socket,
     "quiz:start",
-    { schema: QuizStartSchema, role: "host", feature: "quiz", limit: START_LIMIT },
+    { schema: QuizStartSchema, role: "host", watching: true, feature: "quiz", limit: START_LIMIT },
     async ({ io, room, user }, { quizId, questionId, shuffle }) => {
       // Results belong to an account, which a guest room does not have.
       if (!user || !room.ownerId) throw new AppError("FORBIDDEN", 403);
@@ -247,7 +247,7 @@ export function registerQuizEvents(socket: AppSocket) {
   handle(
     socket,
     "quiz:startAdhoc",
-    { schema: QuizStartAdhocSchema, role: "host", feature: "quiz", limit: START_LIMIT },
+    { schema: QuizStartAdhocSchema, role: "host", watching: true, feature: "quiz", limit: START_LIMIT },
     async ({ io, room, user }, { title, question }) => {
       if (!user || !room.ownerId) throw new AppError("FORBIDDEN", 403);
       await startQuiz(room.code, "", title, [await adhocQuestion(user, question)]);
@@ -274,7 +274,7 @@ export function registerQuizEvents(socket: AppSocket) {
   handle(
     socket,
     "quiz:startTimer",
-    { schema: QuizStartTimerSchema, role: "host", feature: "quiz", limit: CONTROL_LIMIT },
+    { schema: QuizStartTimerSchema, role: "host", watching: true, feature: "quiz", limit: CONTROL_LIMIT },
     async ({ io, room }, { expectedIndex, seconds, autoReveal: shouldAutoReveal }) => {
       await startTimer(room.code, expectedIndex, seconds, shouldAutoReveal);
       await sendState(io, room.code);
@@ -287,7 +287,11 @@ export function registerQuizEvents(socket: AppSocket) {
     ["quiz:addTime", addTime],
     ["quiz:stopTimer", stopTimer],
   ] as const) {
-    handle(socket, event, { schema: QuizStepSchema, role: "host", feature: "quiz", limit: CONTROL_LIMIT }, async ({ io, room }, data) => {
+    handle(
+      socket,
+      event,
+      { schema: QuizStepSchema, role: "host", watching: true, feature: "quiz", limit: CONTROL_LIMIT },
+      async ({ io, room }, data) => {
       await step(room.code, data.expectedIndex);
       await sendState(io, room.code);
       return {};
@@ -297,7 +301,7 @@ export function registerQuizEvents(socket: AppSocket) {
   handle(
     socket,
     "quiz:next",
-    { schema: QuizStepSchema, role: "host", feature: "quiz", limit: CONTROL_LIMIT },
+    { schema: QuizStepSchema, role: "host", watching: true, feature: "quiz", limit: CONTROL_LIMIT },
     async ({ io, room }, { expectedIndex }) => {
       if ((await next(room.code, expectedIndex)) === "finished") await saveAndSend(io, room);
       else await sendState(io, room.code);
@@ -332,7 +336,7 @@ export function registerQuizEvents(socket: AppSocket) {
   handle(
     socket,
     "quiz:end",
-    { schema: QuizControlSchema, role: "host", limit: CONTROL_LIMIT },
+    { schema: QuizControlSchema, role: "host", watching: true, limit: CONTROL_LIMIT },
     async ({ io, room }) => {
       // Close answering first, so that the stored numbers are final.
       await finish(room.code);

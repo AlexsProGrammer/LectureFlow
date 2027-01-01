@@ -82,10 +82,10 @@ describe("presenter role", () => {
     expect(await errorCode(screen, "room:join", { code, hostKey: "wrong", as: "presenter" })).toBe("UNAUTHORIZED");
   });
 
-  it("may only watch", async () => {
+  it("may only send allowed presenter control events", async () => {
     const { screen } = await setup();
     const id = "x";
-    const events: [ClientEvent, object][] = [
+    const forbiddenEvents: [ClientEvent, object][] = [
       ["chat:send", { text: "hi" }],
       ["chat:delete", { id }],
       ["chat:upvote", { id, on: true }],
@@ -97,26 +97,47 @@ describe("presenter role", () => {
       ["chat:block", { messageId: id }],
       ["chat:unblockAll", {}],
       ["chat:setOptions", { paused: true }],
-      ["poll:create", { question: "?", options: ["a", "b"] }],
       ["poll:vote", { pollId: id, optionId: id }],
-      ["poll:close", { pollId: id }],
-      ["poll:reopen", { pollId: id }],
-      ["poll:delete", { pollId: id }],
-      ["quiz:start", { quizId: id }],
       ["quiz:answer", { questionId: id, optionIds: [id] }],
-      ["quiz:reveal", { expectedIndex: 0 }],
-      ["quiz:next", { expectedIndex: 0 }],
-      ["quiz:addTime", { expectedIndex: 0 }],
-      ["quiz:stopTimer", { expectedIndex: 0 }],
       ["quiz:hideAnswer", { answerId: id }],
       ["quiz:save", {}],
-      ["quiz:end", {}],
-      ["present:set", { view: "blank" }],
     ];
-    for (const [event, payload] of events) {
+    for (const [event, payload] of forbiddenEvents) {
       expect(await errorCode(screen, event, payload as never), event).toBe("FORBIDDEN");
     }
+    expect(await errorCode(screen, "present:set", { view: "blank" })).toBe("OK");
     expect(await errorCode(screen, "room:leave", {})).toBe("OK");
+  });
+
+  it("can toggle showPollResults on the projector without leaking to non-voters", async () => {
+    const { code, hostSocket, screen } = await setup();
+    const { id: pollId } = await send(screen, "poll:create", {
+      question: "Live toggle?",
+      options: ["Yes", "No"],
+      showResults: "afterVote",
+    });
+    const anna = await student(code);
+    const watcher = await student(code);
+    const optionId = (await joinRoom(anna, code)).snapshot.polls[0].options[0].id;
+
+    const watcherResults: unknown[] = [];
+    watcher.on("poll:results", (p) => watcherResults.push(p));
+
+    await send(anna, "poll:vote", { pollId, optionId });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    // Hidden on presenter until showPollResults is enabled.
+    expect((await present(screen, code)).snapshot.polls[0]).toMatchObject({ counts: null, total: null });
+    expect(watcherResults).toEqual([]);
+
+    const revealed = nextEvent<{ pollId: string; counts: Record<string, number>; total: number }>(screen, "poll:results");
+    await send(screen, "present:set", { showPollResults: true });
+    expect(await revealed).toEqual({ pollId, counts: { [optionId]: 1 }, total: 1 });
+    expect(watcherResults).toEqual([]);
+
+    // Creating a new poll resets showPollResults to false.
+    await send(hostSocket, "poll:create", { question: "Next?", options: ["A", "B"], showResults: "afterClose" });
+    expect((await present(screen, code)).snapshot.present!.showPollResults).toBe(false);
   });
 
   it("is not a participant, and the host sees that it is connected", async () => {

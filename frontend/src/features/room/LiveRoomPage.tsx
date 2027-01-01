@@ -13,8 +13,10 @@ import {
   clearRoomDrafts,
   readDraft,
   readHostQuizCollapsed,
+  readSeenPollId,
   readSeenQuizRun,
   saveHostQuizCollapsed,
+  saveSeenPollId,
   saveSeenQuizRun,
   takeHostKey,
 } from '../../lib/storage'
@@ -37,7 +39,8 @@ const CreatePoll = lazy(async () => ({ default: (await import('./CreatePoll')).C
 const PresenterBar = lazy(async () => ({ default: (await import('./PresenterBar')).PresenterBar }))
 const PulseBars = lazy(async () => ({ default: (await import('./Pulse')).PulseBars }))
 
-type Tab = 'chatwall' | 'quiz'
+type Tab = 'chatwall' | 'polls' | 'quiz'
+type RightPane = 'quiz' | 'polls'
 const GROUP = 'room'
 
 /** Host and participants of a room that is open. */
@@ -47,6 +50,7 @@ function Room({ code }: { code: string }) {
   const room = useRoomStore((state) => state.room)
   const participants = useRoomStore((state) => state.participants)
   const quiz = useRoomStore((state) => state.quiz)
+  const polls = useRoomStore((state) => state.polls)
   const messages = useRoomStore((state) => state.messages)
   const isHost = useRoomStore((state) => state.isHost)
   const features = useRoomStore((state) => state.features)
@@ -55,29 +59,49 @@ function Room({ code }: { code: string }) {
   const roomJoin = useConfigStore((state) => state.roomJoin)
   const wide = useMediaQuery('(min-width: 1024px)')
   const [tab, setTab] = useState<Tab>('chatwall')
-  const [quizCollapsed, setQuizCollapsed] = useState(readHostQuizCollapsed)
+  const [rightPane, setRightPane] = useState<RightPane>('quiz')
+  const [rightCollapsed, setRightCollapsed] = useState(readHostQuizCollapsed)
   /** Creation time of the newest message that was on screen. */
   const [readUpTo, setReadUpTo] = useState(0)
   const chatPanel = useRef<HTMLDivElement>(null)
   const seenRun = useRef<string | null>(readSeenQuizRun(code))
+  const seenPoll = useRef<string | null>(readSeenPollId(code))
   const showNotice = useToastStore((state) => state.showNotice)
 
   // Somebody who hosts without being logged in does so with the key.
   const guestHost = isHost && authReady && !user
-  // Both side by side for a host with enough room.
+  const quizRunning = !!quiz && quiz.phase !== 'finished'
+  const openPolls = polls.filter((p) => !p.closed)
+  const unvotedOpenPolls = openPolls.filter((p) => !p.hasVoted)
+  const pollBadgeCount = isHost ? openPolls.length : unvotedOpenPolls.length
+
   const sections: Tab[] = [
-    ...(features.chat || features.polls ? (['chatwall'] as const) : []),
+    ...(features.chat ? (['chatwall'] as const) : []),
+    ...(features.polls ? (['polls'] as const) : []),
     ...(features.quiz ? (['quiz'] as const) : []),
   ]
   // The chosen one may just have been switched off.
   const active = sections.includes(tab) ? tab : sections[0]
-  const canCollapseQuiz = wide && isHost && !guestHost && sections.length === 2
-  const split = canCollapseQuiz && !quizCollapsed
-  const chatShown = split || (canCollapseQuiz && quizCollapsed) || active === 'chatwall'
-  const quizShown = split || (!canCollapseQuiz && active === 'quiz')
 
-  const toggleQuizPanel = () => {
-    setQuizCollapsed((prev) => {
+  const hasRightPane = features.quiz || features.polls
+  const canCollapseRight = wide && isHost && features.chat && hasRightPane
+  const split = canCollapseRight && !rightCollapsed
+  const showRightSwitcher = !guestHost && features.quiz && features.polls
+  const activeRightPane: RightPane =
+    guestHost && features.polls
+      ? 'polls'
+      : showRightSwitcher
+        ? rightPane
+        : features.quiz
+          ? 'quiz'
+          : 'polls'
+
+  const chatShown = split || (canCollapseRight && rightCollapsed) || (!canCollapseRight && active === 'chatwall')
+  const pollsShown = split ? activeRightPane === 'polls' : !canCollapseRight && active === 'polls'
+  const quizShown = split ? activeRightPane === 'quiz' : !canCollapseRight && active === 'quiz'
+
+  const toggleRightPanel = () => {
+    setRightCollapsed((prev) => {
       const next = !prev
       saveHostQuizCollapsed(next)
       return next
@@ -103,17 +127,29 @@ function Room({ code }: { code: string }) {
     }
   }, [runId, quizPhase, isHost, features.quiz, code, room?.code, showNotice])
 
-  const quizRunning = !!quiz && quiz.phase !== 'finished'
+  // One-time auto-switch to Polls when a new open poll arrives (never interrupt a running quiz).
+  const newestOpenPollId = openPolls[openPolls.length - 1]?.id
+  useEffect(() => {
+    if (!newestOpenPollId || isHost || !features.polls || quizRunning) return
+    if (seenPoll.current === newestOpenPollId) return
+    seenPoll.current = newestOpenPollId
+    saveSeenPollId(code, newestOpenPollId)
+    setTab('polls')
+    if (readDraft(room?.code ?? code).trim()) {
+      showNotice('room.poll.draftSaved')
+    }
+  }, [newestOpenPollId, isHost, features.polls, quizRunning, code, room?.code, showNotice])
+
   const showTab = (next: Tab) => setTab(next)
 
-  const panel = (id: Tab, label: string) => ({
-    ...(split || canCollapseQuiz || sections.length < 2
+  const panel = (id: Tab, label: string, visible: boolean) => ({
+    ...(split || canCollapseRight || sections.length < 2
       ? { role: 'region', 'aria-label': label }
       : tabPanelProps(GROUP, id)),
-    hidden: id === 'chatwall' ? !chatShown : !quizShown,
+    hidden: !visible,
   })
 
-  const chatLabel = t(features.chat ? 'room.tabs.chatwall' : 'room.tabs.polls')
+  const rightHasActivity = quizRunning || openPolls.length > 0
 
   return (
     <div className="flex h-dvh flex-col bg-canvas">
@@ -137,30 +173,39 @@ function Room({ code }: { code: string }) {
           </p>
         </div>
         {guestHost && <CopyHostLink code={code} />}
-        {canCollapseQuiz && (
+        {canCollapseRight && (
           <Button
-            onClick={toggleQuizPanel}
-            aria-pressed={!quizCollapsed}
-            title={t('room.quizPanelToggleHint')}
+            onClick={toggleRightPanel}
+            aria-pressed={!rightCollapsed}
+            title={t('room.sidePanelToggleHint')}
             className="relative"
           >
-            {quizCollapsed ? (
+            {rightCollapsed ? (
               <PanelRightOpen aria-hidden className="h-4 w-4" />
             ) : (
               <PanelRightClose aria-hidden className="h-4 w-4" />
             )}
-            <span>{t(quizCollapsed ? 'room.showQuiz' : 'room.hideQuiz')}</span>
-            {quizCollapsed && quizRunning && (
+            <span>{t(rightCollapsed ? 'room.showSidePanel' : 'room.hideSidePanel')}</span>
+            {rightCollapsed && rightHasActivity && (
               <>
                 <span aria-hidden className="h-2 w-2 rounded-full bg-primary" />
-                <span className="sr-only">{t('room.tabs.quizRunning')}</span>
+                <span className="sr-only">{t(quizRunning ? 'room.tabs.quizRunning' : 'room.tabs.openPolls', { count: openPolls.length })}</span>
               </>
             )}
           </Button>
         )}
         {isHost && features.polls && (
           <Suspense fallback={null}>
-            <CreatePoll />
+            <CreatePoll
+              onCreated={() => {
+                if (canCollapseRight) {
+                  setRightPane('polls')
+                  if (rightCollapsed) toggleRightPanel()
+                } else {
+                  setTab('polls')
+                }
+              }}
+            />
           </Suspense>
         )}
         <RoomMenu code={code} />
@@ -185,25 +230,39 @@ function Room({ code }: { code: string }) {
         <p className="bg-primary-soft px-4 py-1 text-xs text-primary-text">{t('room.memberNotice')}</p>
       )}
 
-      {!canCollapseQuiz && sections.length === 2 && (
+      {!canCollapseRight && sections.length >= 2 && (
         <Tabs
           group={GROUP}
           label={t('room.tabs.label')}
           active={active}
           onChange={showTab}
-          tabs={[
-            {
-              id: 'chatwall',
-              label: chatLabel,
-              badge: unread > 0 && (
-                <Badge tone="primary">
-                  <span aria-hidden>{unread > 99 ? '99+' : unread}</span>
-                  <span className="sr-only">{t('room.tabs.unread', { count: unread })}</span>
-                </Badge>
-              ),
-            },
-            {
-              id: 'quiz',
+          tabs={sections.map((section) => {
+            if (section === 'chatwall') {
+              return {
+                id: 'chatwall' as const,
+                label: t('room.tabs.chatwall'),
+                badge: unread > 0 && (
+                  <Badge tone="primary">
+                    <span aria-hidden>{unread > 99 ? '99+' : unread}</span>
+                    <span className="sr-only">{t('room.tabs.unread', { count: unread })}</span>
+                  </Badge>
+                ),
+              }
+            }
+            if (section === 'polls') {
+              return {
+                id: 'polls' as const,
+                label: t('room.tabs.polls'),
+                badge: pollBadgeCount > 0 && (
+                  <Badge tone="primary">
+                    <span aria-hidden>{pollBadgeCount > 99 ? '99+' : pollBadgeCount}</span>
+                    <span className="sr-only">{t('room.tabs.openPolls', { count: pollBadgeCount })}</span>
+                  </Badge>
+                ),
+              }
+            }
+            return {
+              id: 'quiz' as const,
               label: t('room.tabs.quiz'),
               badge: quizRunning && (
                 <>
@@ -211,34 +270,114 @@ function Room({ code }: { code: string }) {
                   <span className="sr-only">{t('room.tabs.quizRunning')}</span>
                 </>
               ),
-            },
-          ]}
+            }
+          })}
         />
       )}
 
-      {/* Both stay in the page, so that nothing typed or chosen is lost. */}
+      {/* Panels stay mounted so typed drafts or choices are never lost. */}
       <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 overflow-y-auto">
-        {sections.includes('chatwall') && (
-          <div ref={chatPanel} {...panel('chatwall', chatLabel)} className="min-w-0 flex-1">
+        {features.chat && (
+          <div ref={chatPanel} {...panel('chatwall', t('room.tabs.chatwall'), chatShown)} className="min-w-0 flex-1">
             <div className="flex h-full flex-col">
-              {features.polls && <PollBoard fill={!features.chat} />}
-              {features.chat && <Chatwall />}
+              <Chatwall />
             </div>
           </div>
         )}
-        {sections.includes('quiz') && (
-          <div {...panel('quiz', t('room.tabs.quiz'))} className={`min-w-0 flex-1 ${split ? 'border-l border-line' : ''}`}>
-            {guestHost ? (
-              <p className="p-8 text-center text-muted">{t('guest.needsAccount')}</p>
-            ) : isHost ? (
-              <Suspense fallback={<Spinner />}>
-                <AdminQuizControl />
-              </Suspense>
-            ) : (
-              <StudentQuizView />
+
+        {split ? (
+          <div className="flex min-w-0 flex-1 flex-col border-l border-line">
+            {showRightSwitcher && (
+              <div
+                role="tablist"
+                aria-label={t('room.tabs.label')}
+                className="flex shrink-0 gap-1 border-b border-line bg-surface px-3 py-1.5"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeRightPane === 'quiz'}
+                  onClick={() => setRightPane('quiz')}
+                  className={`flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors ${
+                    activeRightPane === 'quiz'
+                      ? 'bg-primary text-white'
+                      : 'bg-subtle text-fg-soft hover:bg-line'
+                  }`}
+                >
+                  {t('room.tabs.quiz')}
+                  {quizRunning && (
+                    <span
+                      aria-hidden
+                      className={`h-2 w-2 rounded-full ${activeRightPane === 'quiz' ? 'bg-white' : 'bg-primary'}`}
+                    />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeRightPane === 'polls'}
+                  onClick={() => setRightPane('polls')}
+                  className={`flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors ${
+                    activeRightPane === 'polls'
+                      ? 'bg-primary text-white'
+                      : 'bg-subtle text-fg-soft hover:bg-line'
+                  }`}
+                >
+                  {t('room.tabs.polls')}
+                  {openPolls.length > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 text-xs font-semibold tabular-nums ${
+                        activeRightPane === 'polls' ? 'bg-white/20 text-white' : 'bg-primary-soft text-primary-text'
+                      }`}
+                    >
+                      {openPolls.length}
+                    </span>
+                  )}
+                </button>
+              </div>
             )}
+            <div className="flex min-h-0 flex-1 flex-col">
+              {features.polls && (
+                <div role="region" aria-label={t('room.tabs.polls')} hidden={!pollsShown} className="flex min-h-0 flex-1 flex-col">
+                  <PollBoard fill />
+                </div>
+              )}
+              {features.quiz && (
+                <div role="region" aria-label={t('room.tabs.quiz')} hidden={!quizShown} className="min-h-0 flex-1">
+                  {guestHost ? (
+                    <p className="p-8 text-center text-muted">{t('guest.needsAccount')}</p>
+                  ) : (
+                    <Suspense fallback={<Spinner />}>
+                      <AdminQuizControl />
+                    </Suspense>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
+        ) : (
+          <>
+            {features.polls && (
+              <div {...panel('polls', t('room.tabs.polls'), pollsShown)} className="flex min-w-0 flex-1 flex-col">
+                <PollBoard fill />
+              </div>
+            )}
+            {features.quiz && (
+              <div {...panel('quiz', t('room.tabs.quiz'), quizShown)} className="min-w-0 flex-1">
+                {guestHost ? (
+                  <p className="p-8 text-center text-muted">{t('guest.needsAccount')}</p>
+                ) : isHost ? (
+                  <Suspense fallback={<Spinner />}>
+                    <AdminQuizControl />
+                  </Suspense>
+                ) : (
+                  <StudentQuizView />
+                )}
+              </div>
+            )}
+          </>
         )}
+
         {sections.length === 0 &&
           (!isHost && features.pulse ? (
             <PulseButtons large />

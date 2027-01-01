@@ -77,7 +77,15 @@ export const saveSeenQuizRun = (code: string, runId: string) => {
   if (code) storage(() => sessionStorage.setItem(seenQuizKey(code), runId))
 }
 
-/** Local host preference to collapse the Quiz panel for full-screen chat. */
+/** Tracks which poll already auto-switched this tab (survives reloads). */
+const seenPollKey = (code: string) => `lf-seen-poll:${code.toLowerCase()}`
+export const readSeenPollId = (code: string): string | null =>
+  code ? (storage(() => sessionStorage.getItem(seenPollKey(code))) ?? null) : null
+export const saveSeenPollId = (code: string, pollId: string) => {
+  if (code) storage(() => sessionStorage.setItem(seenPollKey(code), pollId))
+}
+
+/** Local host preference to collapse the right panel (Quiz/Polls) for full-screen chat. */
 const HOST_QUIZ_COLLAPSED_KEY = 'lf-host-quiz-collapsed'
 export const readHostQuizCollapsed = () => storage(() => localStorage.getItem(HOST_QUIZ_COLLAPSED_KEY)) === '1'
 export const saveHostQuizCollapsed = (collapsed: boolean) =>

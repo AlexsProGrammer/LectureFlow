@@ -5,6 +5,7 @@ import { AppError } from "../lib/errors.js";
 import { featuresOf, pulseKindsOf, saveRoomDefaults } from "../services/features.js";
 import { ownPresses, press, pressCounts, resetPresses } from "../services/pulse.js";
 import { onRoomClose, updateSettings, type Room } from "../services/rooms.js";
+import { throttleRoom } from "../services/throttle.js";
 import { handle } from "./handler.js";
 import { countParticipants } from "./presence.js";
 import type { Viewer } from "./snapshot.js";
@@ -86,6 +87,7 @@ export function registerPulseEvents(socket: AppSocket) {
         mine: await ownPresses(room.code, participantId),
       });
       watchPulse(io, room.code);
+      throttleRoom(room.code, "pulse:emit", 250, async () => notifyPulsePresence(io, room.code));
       return {};
     },
   );

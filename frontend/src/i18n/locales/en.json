@@ -310,7 +310,9 @@
       "unread_one": "{{count}} new message",
       "unread_other": "{{count}} new messages",
       "quizRunning": "Quiz running",
-      "polls": "Polls"
+      "polls": "Polls",
+      "openPolls_one": "{{count}} open poll",
+      "openPolls_other": "{{count}} open polls"
     },
     "chatwall": {
       "placeholder": "Type your question...",
@@ -399,7 +401,8 @@
       "reopen": "Reopen",
       "delete": "Delete",
       "deleteConfirm": "Delete this poll and all its votes?",
-      "none": "No poll yet"
+      "none": "No poll yet",
+      "draftSaved": "New poll started — your draft is saved in Chat."
     },
     "quiz": {
       "start": "Start Quiz",
@@ -476,7 +479,10 @@
       "closeInLabel": "Start countdown and auto-reveal",
       "autoRevealHint": "Auto-reveals at 0:00.",
       "closing": "Closing voting…",
-      "draftSaved": "Quiz started — your draft is saved in Chat."
+      "draftSaved": "Quiz started — your draft is saved in Chat.",
+      "showSolution": "Show answer",
+      "hideSolution": "Hide answer",
+      "answerHiddenHint": "Hidden by default so screensharing does not spoil the solution."
     },
     "closed": "This room has ended",
     "reconnecting": "Connection lost. Trying again...",
@@ -519,7 +525,10 @@
     },
     "hideQuiz": "Hide Quiz",
     "showQuiz": "Show Quiz",
-    "quizPanelToggleHint": "Hides the Quiz panel in your view only; quizzes stay active for students."
+    "quizPanelToggleHint": "Hides the Quiz panel in your view only; quizzes stay active for students.",
+    "hideSidePanel": "Hide panel",
+    "showSidePanel": "Show panel",
+    "sidePanelToggleHint": "Hides the Quiz & Polls panel in your view only; both stay active for students."
   },
   "legal": {
     "imprint": "Legal notice",
@@ -666,6 +675,13 @@
     "fullscreen": "Full screen",
     "denied": "Only the host of this room can open the presenter view.",
     "noPoll": "No active poll yet",
-    "noQuiz": "Waiting for a quiz…"
+    "noQuiz": "Waiting for a quiz…",
+    "backToRoom": "Back to room",
+    "hideControls": "Hide controls",
+    "showControls": "Show controls",
+    "showResults": "Show results",
+    "hideResults": "Hide results",
+    "votingOpen": "Voting open",
+    "exitFullscreen": "Exit full screen"
   }
 }

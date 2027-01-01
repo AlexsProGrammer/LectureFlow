@@ -15,6 +15,7 @@ const DEFAULTS: PresentSettings = {
   auto: true,
   messageId: null,
   pollId: null,
+  showPollResults: false,
 };
 
 const roomKey = (code: string) => `room:${code}`;

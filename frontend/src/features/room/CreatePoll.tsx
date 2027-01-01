@@ -9,7 +9,7 @@ import { useRoomStore } from '../../store/room'
 import type { ShowResults } from './types'
 
 /** The host's button for a new poll, with its dialog. */
-export function CreatePoll() {
+export function CreatePoll({ onCreated }: { onCreated?: () => void }) {
   const { t } = useTranslation()
   const createPoll = useRoomStore((state) => state.createPoll)
   const [open, setOpen] = useState(false)
@@ -33,6 +33,7 @@ export function CreatePoll() {
     setOptions(['', ''])
     setShowResults('afterVote')
     setOpen(false)
+    onCreated?.()
   }
 
   return (

@@ -162,6 +162,8 @@ export interface PresentState {
   pollId: string | null
   /** Open answers the host released for the projector. */
   answerIds: string[]
+  /** Whether the projector shows poll vote counts while voting is still open. */
+  showPollResults: boolean
   /** How many projectors are connected. */
   screens: number
 }

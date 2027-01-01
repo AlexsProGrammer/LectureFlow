@@ -40,9 +40,12 @@ export const createPollSlice: Slice<PollSlice> = (set) => {
 }
 
 export function listenToPolls(socket: RoomSocket, set: SetRoom) {
-  const patch = (pollId: string, change: (poll: Poll, isHost: boolean) => Partial<Poll>) =>
-    set(({ polls, isHost }) => ({
-      polls: polls.map((p) => (p.id === pollId ? { ...p, ...change(p, isHost) } : p)),
+  const patch = (
+    pollId: string,
+    change: (poll: Poll, isHost: boolean, showPollResults: boolean) => Partial<Poll>,
+  ) =>
+    set(({ polls, isHost, present }) => ({
+      polls: polls.map((p) => (p.id === pollId ? { ...p, ...change(p, isHost, !!present?.showPollResults) } : p)),
     }))
 
   socket.on('poll:created', (poll) => {
@@ -50,9 +53,10 @@ export function listenToPolls(socket: RoomSocket, set: SetRoom) {
   })
   socket.on('poll:closed', ({ pollId }) => patch(pollId, () => ({ closed: true })))
   socket.on('poll:reopened', ({ pollId }) => {
-    patch(pollId, (poll, isHost) => {
+    patch(pollId, (poll, isHost, showPollResults) => {
       // The numbers were visible because it was closed; some lose them again.
-      const visible = isHost || poll.showResults === 'live' || (poll.showResults === 'afterVote' && poll.hasVoted)
+      const visible =
+        isHost || showPollResults || poll.showResults === 'live' || (poll.showResults === 'afterVote' && poll.hasVoted)
       return visible ? { closed: false } : { closed: false, counts: null, total: null }
     })
   })

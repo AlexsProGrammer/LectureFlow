@@ -100,6 +100,8 @@ export const PresentSetSchema = z
     messageId: id.nullable().optional(),
     /** The poll to show, `null` for the newest open one. */
     pollId: id.nullable().optional(),
+    /** Whether the projector shows poll counts while voting is still open. */
+    showPollResults: z.boolean().optional(),
     /** Releases one open answer for the projector, or takes it back. */
     answer: z.strictObject({ id, shown: z.boolean() }).optional(),
   })
